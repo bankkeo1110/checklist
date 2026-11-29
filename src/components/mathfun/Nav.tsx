@@ -64,7 +64,7 @@ export default function Nav({ backHref }: { backHref: string }) {
         {link("/mathfun/learn", "📚 Học thêm")}
         {link("/mathfun/grow", "🌱 Grow")}
         {link("/mathfun/members", "Members")}
-        {link("/mathfun/report", "Progress")}
+        {link("/mathfun/report", "📒 Lịch sử")}
         {link("/mathfun/phan-tich", "📈 Phân tích")}
         {link("/mathfun/dictionary", "📖 Từ điển")}
       </div>

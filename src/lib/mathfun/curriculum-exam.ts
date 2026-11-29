@@ -489,7 +489,7 @@ export const EXAM_LEVEL: Record<string, ETpl[]> = {
     ['Nhân, chia số đo thời gian (phút – giây)', () => {
       const m = rand(1, 9), s = 10 * rand(1, 5), k = rand(3, 9), tot = (m * 60 + s) * k;
       const f = (x: number) => (x % 60 === 0 ? `${x / 60} phút` : x < 60 ? `${x} giây` : `${Math.floor(x / 60)} phút ${x % 60} giây`);
-      if (Math.random() < 0.5) return strQ(`Mẹ gói ${k} cái bánh, mỗi cái hết ${f(m * 60 + s)}. Hỏi mẹ gói xong ${k} cái bánh hết bao nhiêu thời gian?`, f(tot), [`${m * k} phút ${s * k} giây`, f(tot - 60), f(tot + 60)].filter((x) => x !== f(tot)),
+      if (Math.random() < 0.5) return strQ(`Mẹ gói ${k} cái bánh, mỗi cái hết ${f(m * 60 + s)}. Hỏi mẹ gói xong ${k} cái bánh hết bao nhiêu thời gian?`, f(tot), [`${m * k} phút ${s * k} giây`, f(tot - 60), f(tot + 60), f(tot + 30)].filter((x) => x !== f(tot)),
         `${f(m * 60 + s)} × ${k} = ${m * k} phút ${s * k} giây${s * k >= 60 ? ` = ${f(tot)} (đổi ${s * k} giây ra phút)` : ''}.`);
       return strQ(`Tính: ${f(tot)} : ${k} = ?`, f(m * 60 + s), [f(m * 60 + s + 60), f(m * 60 + s + 10), f(m * 60 + s + 20), f(m * 60 + s + 120)].filter((x) => x !== f(m * 60 + s)),
         `Chia lần lượt từ đơn vị lớn; số phút dư thì đổi ra giây rồi chia tiếp: ${f(m * 60 + s)}.`);
