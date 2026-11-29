@@ -76,6 +76,12 @@ export function blankRight(given: string, correct: string): boolean {
   return normalize(given) === normalize(correct) || (given.trim() !== "" && sameAnswer(given, correct));
 }
 
+/** Each blank of a fill question right or not (each blank is one ý, worth its share of the points). */
+export function blanksRight(q: ExamQuestion, given: unknown): boolean[] {
+  const g = Array.isArray(given) ? given : [];
+  return (q.blanks ?? []).map((c, i) => blankRight(String(g[i] ?? ""), c));
+}
+
 /** Points earned on one question: full marks, nothing, or (fill) a share per right blank. */
 export function scoreQuestion(q: ExamQuestion, given: number | number[] | string[] | undefined): number {
   const pts = q.points ?? 1;

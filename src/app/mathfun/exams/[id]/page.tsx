@@ -36,7 +36,7 @@ interface SubmitResult {
   total: number;
   finishedAt?: string | null;
   bySkill: Record<string, { correct: number; total: number }>;
-  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string; why?: string[] }>;
+  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string; why?: string[]; parts?: boolean[] }>;
 }
 
 type Answer = number | number[] | string[] | undefined;
@@ -319,6 +319,15 @@ export default function TakeExamPage() {
           <div className="text-6xl mb-2">{result.correct === result.total ? "🏆" : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "🎉" : "💪"}</div>
           {viewing !== null && <p className="text-sm font-black text-gray-400">Lần {viewing}{result.finishedAt ? ` · ${when(result.finishedAt)}` : ""}</p>}
           <p className="font-black text-2xl">Kết quả: {scoreLabel(result.correct, result.total)}</p>
+          {(() => {
+            const rs = Object.values(result.answers);
+            const full = rs.filter((r) => r.isCorrect).length, part = rs.filter((r) => !r.isCorrect && (r.earned ?? 0) > 0).length;
+            return (
+              <p className="text-sm font-bold text-gray-500">
+                ✅ Đúng hết {full}/{exam.questions.length} câu{part > 0 && <> · 🟡 đúng một phần {part} câu (ý đúng vẫn được tính điểm)</>}
+              </p>
+            );
+          })()}
           {justSubmitted && timedOut && (
             <p className="text-sm font-black text-red-600">⏰ Hết {exam.durationMinutes} phút — bài đã được tự động nộp.</p>
           )}
@@ -362,19 +371,28 @@ export default function TakeExamPage() {
       <div className="flex flex-col gap-4">
         {exam.questions.map((q, i) => {
           const qResult = result?.answers[i];
-          const borderClass = qResult ? (qResult.isCorrect ? "border-green-400" : "border-red-400") : "border-transparent";
+          const partial = !!qResult && !qResult.isCorrect && (qResult.earned ?? 0) > 0;
+          const borderClass = qResult ? (qResult.isCorrect ? "border-green-400" : partial ? "border-amber-400" : "border-red-400") : "border-transparent";
+          const parts = qResult?.parts;
+          const blankOk = (k: number) => (parts ? parts[k] : qResult?.isCorrect);
           return (
             <div key={i} className={`card-comic bg-white rounded-2xl p-5 border-4 ${borderClass}`}>
               <div className="flex items-center gap-2 mb-2">
                 <span className="font-black text-blue-600">Câu {i + 1}</span>
                 <span className="text-xs text-gray-400">{q.skill}</span>
                 {qResult?.points !== undefined && (
-                  <span className={`ml-auto text-xs font-black ${qResult.isCorrect ? "text-green-600" : "text-red-500"}`}>
+                  <span className={`ml-auto text-xs font-black ${qResult.isCorrect ? "text-green-600" : partial ? "text-amber-600" : "text-red-500"}`}>
                     {(qResult.earned ?? 0).toLocaleString("vi-VN")}/{qResult.points.toLocaleString("vi-VN")} điểm
                   </span>
                 )}
-                {qResult && <span className={qResult.points !== undefined ? "text-xl" : "ml-auto text-xl"}>{qResult.isCorrect ? "✅" : "❌"}</span>}
+                {qResult && <span className={qResult.points !== undefined ? "text-xl" : "ml-auto text-xl"}>{qResult.isCorrect ? "✅" : partial ? "🟡" : "❌"}</span>}
               </div>
+              {parts && qResult?.points !== undefined && !qResult.isCorrect && (
+                <p className={`-mt-1 mb-2 text-xs font-bold ${partial ? "text-amber-700" : "text-red-500"}`}>
+                  Đúng {parts.filter(Boolean).length}/{parts.length} ý → được {(qResult.earned ?? 0).toLocaleString("vi-VN")} điểm
+                  {" "}(mỗi ý {(qResult.points / parts.length).toLocaleString("vi-VN")} điểm — ý nào đúng tính điểm ý đó)
+                </p>
+              )}
 
               <MathText
                 content={q.content}
@@ -387,7 +405,8 @@ export default function TakeExamPage() {
                           value={(answers[i] as string[] | undefined)?.[blankIndex] ?? ""}
                           onChange={(e) => setBlank(i, blankIndex, e.target.value)}
                           inputMode="decimal"
-                          className="w-28 rounded-lg border-2 border-gray-300 px-2 py-1 text-center font-bold focus:border-blue-400 focus:outline-none disabled:opacity-60"
+                          className={`w-28 rounded-lg border-2 px-2 py-1 text-center font-bold focus:border-blue-400 focus:outline-none ${
+                            !qResult ? "border-gray-300" : blankOk(blankIndex) ? "border-green-500 bg-green-50 text-green-800" : "border-red-400 bg-red-50 text-red-700"}`}
                         />
                       )
                     : q.type === "choose"
