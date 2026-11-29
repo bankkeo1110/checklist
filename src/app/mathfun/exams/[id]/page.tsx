@@ -138,7 +138,7 @@ export default function TakeExamPage() {
           ) : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? (
             <p className="mt-2 text-sm font-bold text-gray-500">Đề này đã đạt từ trước nên lần làm lại không cộng thêm phút.</p>
           ) : (
-            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút đá bóng (10 điểm: 7 phút · 9 điểm: 5 phút · 8 điểm: 4 phút).</p>
+            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút đá bóng (10 điểm: 5 phút · 9 điểm: 4 phút · 8 điểm: 3 phút).</p>
           )}
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-left">
             {Object.entries(result.bySkill).map(([skill, s]) => (
