@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import MathText from "@/components/mathfun/MathText";
@@ -77,6 +77,9 @@ export default function TakeExamPage() {
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [resumed, setResumed] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [timedOut, setTimedOut] = useState(false);
+  const submitRef = useRef<(auto: boolean) => void>(() => {});
+  const autoSubmitted = useRef(false);
 
   // Papers already passed (on any device) are marked cleared before submitting, so a redo pays nothing.
   useEffect(() => { void loadExamScores(); }, []);
@@ -109,10 +112,19 @@ export default function TakeExamPage() {
     if (!key || !exam || result) return;
     const t = setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      setElapsed((s) => { writeSec(key, s + 1); return s + 1; });
+      setElapsed((s) => { const n = Math.min(s + 1, exam.durationMinutes * 60); writeSec(key, n); return n; });
     }, 1000);
     return () => clearInterval(t);
   }, [key, exam, result]);
+
+  // Time's up (the paper's full minutes, e.g. 40): hand the paper in automatically, once.
+  useEffect(() => {
+    if (!exam || result || submitting || autoSubmitted.current) return;
+    if (elapsed >= exam.durationMinutes * 60) {
+      autoSubmitted.current = true;
+      submitRef.current(true);
+    }
+  }, [elapsed, exam, result, submitting]);
 
   // Save every change to the paper being worked on.
   useEffect(() => {
@@ -122,6 +134,7 @@ export default function TakeExamPage() {
   function startOver() {
     if (key) dropDraft(key);
     setResult(null); setAnswers({}); setViewing(null); setJustSubmitted(false); setResumed(false); setRewardMin(0); setElapsed(0);
+    setTimedOut(false); autoSubmitted.current = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -154,7 +167,8 @@ export default function TakeExamPage() {
     });
   }
 
-  async function submit() {
+  submitRef.current = (auto) => { void submit(auto); };
+  async function submit(auto = false) {
     if (!exam) return;
     setSubmitting(true);
     setError("");
@@ -174,6 +188,7 @@ export default function TakeExamPage() {
       setHistory((h) => [data, ...h]);
       setViewing(history.length + 1);
       setJustSubmitted(true);
+      setTimedOut(auto);
       setResumed(false);
       // A passed paper counts toward the test island on the map and, the first time only,
       // pays football minutes (a redo of an already-passed paper earns nothing).
@@ -210,10 +225,10 @@ export default function TakeExamPage() {
 
       {!result && (
         <div className={`fixed right-3 top-24 z-40 card-comic-sm rounded-2xl px-3 py-2 text-center select-none ${
-          elapsed >= exam.durationMinutes * 60 ? "bg-red-100 text-red-700" : elapsed >= (exam.durationMinutes - 5) * 60 ? "bg-amber-100 text-amber-800" : "bg-white"}`}>
-          <div className="text-[10px] font-black text-gray-500">⏱ ĐÃ LÀM</div>
-          <div className="font-black text-xl tabular-nums leading-tight">{clock(elapsed)}</div>
-          <div className="text-[10px] font-bold text-gray-400">/ {exam.durationMinutes} phút</div>
+          elapsed >= (exam.durationMinutes - 1) * 60 ? "bg-red-100 text-red-700 animate-pulse" : elapsed >= (exam.durationMinutes - 5) * 60 ? "bg-amber-100 text-amber-800" : "bg-white"}`}>
+          <div className="text-[10px] font-black text-gray-500">⏱ CÒN LẠI</div>
+          <div className="font-black text-xl tabular-nums leading-tight">{clock(Math.max(0, exam.durationMinutes * 60 - elapsed))}</div>
+          <div className="text-[10px] font-bold text-gray-400">đã làm {clock(elapsed)}</div>
         </div>
       )}
 
@@ -252,7 +267,10 @@ export default function TakeExamPage() {
           <div className="text-6xl mb-2">{result.correct === result.total ? "🏆" : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "🎉" : "💪"}</div>
           {viewing !== null && <p className="text-sm font-black text-gray-400">Lần {viewing}{result.finishedAt ? ` · ${when(result.finishedAt)}` : ""}</p>}
           <p className="font-black text-2xl">Kết quả: {scoreLabel(result.correct, result.total)}</p>
-          {justSubmitted && elapsed > 0 && (
+          {justSubmitted && timedOut && (
+            <p className="text-sm font-black text-red-600">⏰ Hết {exam.durationMinutes} phút — bài đã được tự động nộp.</p>
+          )}
+          {justSubmitted && !timedOut && elapsed > 0 && (
             <p className="text-sm font-bold text-gray-500">⏱ Thời gian làm bài: {clock(elapsed)} (đề cho {exam.durationMinutes} phút)</p>
           )}
           {HK1_EXAM_IDS.includes(exam.id) && (
@@ -408,7 +426,7 @@ export default function TakeExamPage() {
       {!result && (
         <div className="sticky bottom-4 mt-6 flex justify-center">
           <button
-            onClick={submit}
+            onClick={() => submit()}
             disabled={submitting}
             className="card-comic bg-[#FFD015] text-[#1a1a1a] font-black px-8 py-3.5 rounded-xl text-lg hover:bg-yellow-300 transition disabled:opacity-60"
           >
