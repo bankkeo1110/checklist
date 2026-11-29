@@ -36,7 +36,7 @@ const label = (lessonId: string) => LESSONS.find((l) => l.id === lessonId)!.labe
 
 function single([id, kind]: Pick, points: number, prefix = ''): ExamQuestion {
   const q = ofKind(id, kind);
-  return { type: 'single', skill: label(id), content: prefix + q.question, choices: q.choices, correctChoices: [q.choices.indexOf(q.answer)], points };
+  return { type: 'single', skill: label(id), content: prefix + q.question, choices: q.choices, correctChoices: [q.choices.indexOf(q.answer)], points, explanation: q.explanation };
 }
 
 /** "Đặt tính rồi tính: 658,3 + 96,28 = ?" → "658,3 + 96,28 = {}"; "… = ... ha" → "… = {} ha". */
@@ -51,11 +51,12 @@ function fill(title: string, skill: string, picks: Pick[], points: number): Exam
     type: 'fill', skill, points,
     content: `${title}\n` + qs.map((q, i) => `${letters[i]}) ${asBlank(q)}`).join('\n'),
     blanks: qs.map((q) => q.answer),
+    explanation: qs.map((q, i) => `${letters[i]}) ${q.explanation}`).join('\n'),
   };
 }
 
 // ── Câu 9: bài toán có lời văn, the kid fills in each line of the bài giải ──────────────────
-type Written = () => { content: string; blanks: string[] };
+type Written = () => { content: string; blanks: string[]; explanation: string };
 const bg = (problem: string, lines: string[]) => `${problem}\n**Bài giải**\n${lines.join('\n')}`;
 
 const WRITTEN: Written[] = [
@@ -67,6 +68,7 @@ const WRITTEN: Written[] = [
       content: bg(`Một thửa ruộng hình thang có đáy lớn ${a} m, đáy bé ${b} m, chiều cao bằng trung bình cộng của hai đáy. Trung bình cứ 1 m² thu hoạch được ${dec(y, 1)} kg thóc.\na) Cả thửa ruộng thu hoạch được bao nhiêu tạ thóc?\nb) Bán hết số thóc với giá ${fmt(price)} đồng một ki-lô-gam thì được bao nhiêu tiền?`,
         ['Chiều cao thửa ruộng là: {} m', 'Diện tích thửa ruộng là: {} m²', 'Số thóc thu hoạch được là: {} kg = {} tạ', 'Số tiền bán thóc là: {} đồng']),
       blanks: [fmt(h), fmt(S), fmt(kg), dec(kg, 2), fmt(kg * price)],
+      explanation: `Chiều cao = (${a} + ${b}) : 2 = ${fmt(h)} (m).\nDiện tích hình thang = (đáy lớn + đáy bé) × chiều cao : 2 = (${a} + ${b}) × ${fmt(h)} : 2 = ${fmt(S)} (m²).\nSố thóc = ${fmt(S)} × ${dec(y, 1)} = ${fmt(kg)} (kg); 1 tạ = 100 kg nên ${fmt(kg)} kg = ${dec(kg, 2)} tạ.\nSố tiền = ${fmt(kg)} × ${fmt(price)} = ${fmt(kg * price)} (đồng).`,
     };
   },
   () => { // mảnh đất hình chữ nhật, chiều rộng theo phân số → m², ha, chu vi
@@ -75,6 +77,7 @@ const WRITTEN: Written[] = [
       content: bg(`Một khu đất hình chữ nhật có chiều dài ${L} m, chiều rộng bằng ${p}/${q} chiều dài.\na) Tính diện tích khu đất bằng mét vuông, bằng héc-ta.\nb) Người ta rào xung quanh khu đất. Hỏi hàng rào dài bao nhiêu mét?`,
         ['Chiều rộng khu đất là: {} m', 'Diện tích khu đất là: {} m² = {} ha', 'Chu vi khu đất là: {} m']),
       blanks: [fmt(W), fmt(L * W), dec(L * W, 4), fmt(2 * (L + W))],
+      explanation: `Chiều rộng = ${L} × ${p} : ${q} = ${fmt(W)} (m).\nDiện tích = ${L} × ${fmt(W)} = ${fmt(L * W)} (m²); 1 ha = 10 000 m² nên ${fmt(L * W)} m² = ${dec(L * W, 4)} ha.\nHàng rào dài bằng chu vi = (${L} + ${fmt(W)}) × 2 = ${fmt(2 * (L + W))} (m).`,
     };
   },
   () => { // ô tô – rút về đơn vị – thời gian
@@ -83,6 +86,7 @@ const WRITTEN: Written[] = [
       content: bg(`Một ô tô trong ${t1} giờ đi được ${v * t1} km. Với vận tốc như vậy, ô tô đi quãng đường ${dec(v * t2, 1)} km thì hết bao nhiêu giờ?`,
         ['Mỗi giờ ô tô đi được là: {} km', 'Thời gian ô tô đi quãng đường đó là: {} giờ']),
       blanks: [fmt(v), dec(t2, 1)],
+      explanation: `Rút về đơn vị: mỗi giờ ô tô đi ${v * t1} : ${t1} = ${fmt(v)} (km).\nThời gian = quãng đường : vận tốc = ${dec(v * t2, 1)} : ${fmt(v)} = ${dec(t2, 1)} (giờ).`,
     };
   },
   () => { // thành giếng – hình vành khăn
@@ -91,6 +95,7 @@ const WRITTEN: Written[] = [
       content: bg(`Miệng một cái giếng là hình tròn bán kính ${dec(r, 1)} m. Người ta xây thành giếng rộng ${dec(w, 1)} m bao quanh miệng giếng. Tính diện tích thành giếng (π = 3,14).`,
         ['Bán kính hình tròn lớn (cả thành giếng) là: {} m', 'Diện tích hình tròn lớn là: {} m²', 'Diện tích miệng giếng là: {} m²', 'Diện tích thành giếng là: {} m²']),
       blanks: [dec(R, 1), dec(314 * R * R, 4), dec(314 * r * r, 4), dec(314 * (R * R - r * r), 4)],
+      explanation: `Thành giếng là phần giữa hai hình tròn. Bán kính hình tròn lớn = ${dec(r, 1)} + ${dec(w, 1)} = ${dec(R, 1)} (m).\nDiện tích hình tròn = bán kính × bán kính × 3,14.\nHình tròn lớn: ${dec(R, 1)} × ${dec(R, 1)} × 3,14 = ${dec(314 * R * R, 4)} (m²). Miệng giếng: ${dec(r, 1)} × ${dec(r, 1)} × 3,14 = ${dec(314 * r * r, 4)} (m²).\nThành giếng = ${dec(314 * R * R, 4)} − ${dec(314 * r * r, 4)} = ${dec(314 * (R * R - r * r), 4)} (m²).`,
     };
   },
   () => { // bánh xe – chu vi – quãng đường – số vòng
@@ -99,6 +104,7 @@ const WRITTEN: Written[] = [
       content: bg(`Bánh xe của một chiếc xe đạp có đường kính ${d} cm (π = 3,14).\na) Bánh xe lăn ${n} vòng thì xe đi được bao nhiêu mét?\nb) Muốn đi được quãng đường dài gấp ${m} lần như thế thì bánh xe phải lăn bao nhiêu vòng?`,
         ['Chu vi bánh xe là: {} cm', 'Lăn ' + n + ' vòng, xe đi được: {} m', 'Số vòng bánh xe phải lăn là: {} vòng']),
       blanks: [dec(314 * d, 2), dec(314 * d * n, 4), fmt(n * m)],
+      explanation: `Chu vi bánh xe = đường kính × 3,14 = ${d} × 3,14 = ${dec(314 * d, 2)} (cm). Mỗi vòng lăn, xe đi đúng bằng chu vi bánh xe.\n${n} vòng: ${dec(314 * d, 2)} × ${n} = ${dec(314 * d * n, 2)} (cm) = ${dec(314 * d * n, 4)} m (1 m = 100 cm).\nQuãng đường gấp ${m} lần thì số vòng cũng gấp ${m} lần: ${n} × ${m} = ${fmt(n * m)} (vòng).`,
     };
   },
   () => { // mua hàng – số thập phân – tiền trả lại
@@ -108,6 +114,7 @@ const WRITTEN: Written[] = [
       content: bg(`Mẹ mua ${dec(a10, 1)} kg táo, giá ${fmt(x)} đồng một ki-lô-gam, và ${dec(b10, 1)} kg nho, giá ${fmt(y)} đồng một ki-lô-gam. Mẹ đưa cô bán hàng ${fmt(paid)} đồng. Hỏi cô bán hàng phải trả lại mẹ bao nhiêu tiền?`,
         ['Số tiền mua táo là: {} đồng', 'Số tiền mua nho là: {} đồng', 'Cô bán hàng phải trả lại mẹ: {} đồng']),
       blanks: [fmt(ca), fmt(cb), fmt(paid - ca - cb)],
+      explanation: `Tiền táo = ${dec(a10, 1)} × ${fmt(x)} = ${fmt(ca)} (đồng).\nTiền nho = ${dec(b10, 1)} × ${fmt(y)} = ${fmt(cb)} (đồng).\nTiền trả lại = ${fmt(paid)} − ${fmt(ca)} − ${fmt(cb)} = ${fmt(paid - ca - cb)} (đồng).`,
     };
   },
   () => { // tấm bìa hình chữ nhật cắt tam giác
@@ -119,6 +126,7 @@ const WRITTEN: Written[] = [
       content: bg(`Một tấm bìa hình chữ nhật dài ${L} cm, rộng ${W} cm. Bạn Lan cắt ra một hình tam giác có đáy là chiều dài tấm bìa và chiều cao ${h} cm. Tính diện tích phần bìa còn lại.`,
         ['Diện tích tấm bìa là: {} cm²', 'Diện tích hình tam giác là: {} cm²', 'Diện tích phần bìa còn lại là: {} cm²']),
       blanks: [fmt(S), fmt(T), fmt(S - T)],
+      explanation: `Diện tích tấm bìa = ${L} × ${W} = ${fmt(S)} (cm²).\nDiện tích tam giác = đáy × chiều cao : 2 = ${L} × ${h} : 2 = ${fmt(T)} (cm²).\nPhần còn lại = ${fmt(S)} − ${fmt(T)} = ${fmt(S - T)} (cm²).`,
     };
   },
   () => { // chia vào chai – phép chia có dư
@@ -127,6 +135,7 @@ const WRITTEN: Written[] = [
       content: bg(`Có ${dec(A, 2)} lít nước mắm, rót vào các chai, mỗi chai chứa ${dec(c, 2)} lít. Hỏi rót được nhiều nhất bao nhiêu chai đầy, còn thừa bao nhiêu lít, và cần ít nhất bao nhiêu chai để chứa hết số nước mắm?`,
         ['Số chai rót đầy được là: {} chai, còn thừa: {} lít', 'Số chai cần ít nhất là: {} chai']),
       blanks: [fmt(n), dec(r, 2), fmt(n + 1)],
+      explanation: `Lấy ${dec(A, 2)} : ${dec(c, 2)} = ${fmt(n)} (dư ${dec(r, 2)}): rót đầy được ${fmt(n)} chai, còn thừa ${dec(r, 2)} lít (kiểm tra: ${dec(c, 2)} × ${fmt(n)} + ${dec(r, 2)} = ${dec(A, 2)}).\nPhần thừa vẫn cần thêm 1 chai nữa nên cần ít nhất ${fmt(n)} + 1 = ${fmt(n + 1)} (chai).`,
     };
   },
   () => { // vườn hình vuông có bồn hoa hình tròn
@@ -135,6 +144,7 @@ const WRITTEN: Written[] = [
       content: bg(`Một mảnh vườn hình vuông có cạnh ${a} m. Ở giữa vườn người ta xây một bồn hoa hình tròn bán kính ${r} m. Tính diện tích phần vườn còn lại (π = 3,14).`,
         ['Diện tích mảnh vườn là: {} m²', 'Diện tích bồn hoa là: {} m²', 'Diện tích phần vườn còn lại là: {} m²']),
       blanks: [fmt(S), dec(C, 2), dec(100 * S - C, 2)],
+      explanation: `Diện tích hình vuông = cạnh × cạnh = ${a} × ${a} = ${fmt(S)} (m²).\nDiện tích bồn hoa = ${r} × ${r} × 3,14 = ${dec(C, 2)} (m²).\nPhần còn lại = ${fmt(S)} − ${dec(C, 2)} = ${dec(100 * S - C, 2)} (m²).`,
     };
   },
   () => { // tổng – hiệu với số thập phân
@@ -143,6 +153,7 @@ const WRITTEN: Written[] = [
       content: bg(`Hai bao gạo cân nặng tất cả ${dec(S, 1)} kg. Bao thứ nhất nặng hơn bao thứ hai ${dec(d, 1)} kg. Hỏi mỗi bao cân nặng bao nhiêu ki-lô-gam?`,
         ['Bao thứ nhất cân nặng là: {} kg', 'Bao thứ hai cân nặng là: {} kg']),
       blanks: [dec(big, 1), dec(small, 1)],
+      explanation: `Bài toán tổng – hiệu: số lớn = (tổng + hiệu) : 2.\nBao thứ nhất = (${dec(S, 1)} + ${dec(d, 1)}) : 2 = ${dec(big, 1)} (kg).\nBao thứ hai = ${dec(big, 1)} − ${dec(d, 1)} = ${dec(small, 1)} (kg).`,
     };
   },
 ];
@@ -180,7 +191,7 @@ function paper(n: number): Exam {
     ], 2));
     questions.push(fill('**Điền số thích hợp vào chỗ chấm:**', SKILL_CONVERT, shuffle(CONV).slice(0, 4), 2));
     const w = WRITTEN[(n - 1) % WRITTEN.length]();
-    questions.push({ type: 'fill', skill: SKILL_WRITTEN, content: w.content, blanks: w.blanks, points: 2 });
+    questions.push({ type: 'fill', skill: SKILL_WRITTEN, content: w.content, blanks: w.blanks, points: 2, explanation: w.explanation });
     questions.push(fill('**a) Tính bằng cách thuận tiện. b) Tìm x.**', SKILL_SMART, [SMART[n % SMART.length], FINDX[n % FINDX.length]], 1));
 
     const skills: { label: string; count: number }[] = [];

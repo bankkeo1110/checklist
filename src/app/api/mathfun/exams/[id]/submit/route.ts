@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const skills = skillPerQuestion(exam);
 
   const bySkill: Record<string, { correct: number; total: number }> = {};
-  const answerDetails: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number }> = {};
+  const answerDetails: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string }> = {};
   let correct = 0, earned = 0;
 
   exam.questions.forEach((q, i) => {
@@ -29,18 +29,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (isCorrect) bySkill[skill].correct++;
     const got = scoreQuestion(q, given[i]);
     earned += got;
-    answerDetails[i] = { given: given[i] ?? null, isCorrect, correctAnswer: correctAnswerSummary(q), ...(exam.scored ? { points: q.points ?? 1, earned: got } : {}) };
+    answerDetails[i] = { given: given[i] ?? null, isCorrect, correctAnswer: correctAnswerSummary(q), ...(exam.scored ? { points: q.points ?? 1, earned: got } : {}), ...(q.explanation ? { explanation: q.explanation } : {}) };
   });
   // Scored papers: points × 100 out of 1 000, so "8,5 điểm" survives the integer columns.
   const stored = exam.scored ? { correct: Math.round(earned * 100), total: SCORE_TOTAL } : { correct, total: exam.questions.length };
 
-  await db.insert(examAttempts).values({
+  const [row] = await db.insert(examAttempts).values({
     studentId: user.studentId,
     examId: exam.id,
     ...stored,
     answers: JSON.stringify(answerDetails),
     bySkill: JSON.stringify(bySkill),
-  });
+  }).returning({ id: examAttempts.id, finishedAt: examAttempts.finishedAt });
 
-  return NextResponse.json({ ...stored, bySkill, answers: answerDetails });
+  return NextResponse.json({ ...stored, bySkill, answers: answerDetails, id: row?.id, finishedAt: row?.finishedAt });
 }

@@ -9,6 +9,7 @@ import { EXAM_PASS_SCORE, HK1_EXAM_IDS } from "@/lib/mathfun/islands";
 import { addCredit, hasClearedBefore, markCleared } from "@/lib/mathfun/footballCredit";
 import { examRewardMinutes } from "@/lib/mathfun/practice-logic";
 import { loadExamScores } from "@/lib/mathfun/examProgress";
+import { skillNote } from "@/lib/mathfun/exams/skills";
 
 type QuestionType = "single" | "multi" | "fill" | "choose";
 
@@ -29,13 +30,30 @@ interface SafeExam {
 }
 
 interface SubmitResult {
+  id?: number;
   correct: number;
   total: number;
+  finishedAt?: string | null;
   bySkill: Record<string, { correct: number; total: number }>;
-  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number }>;
+  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string }>;
 }
 
 type Answer = number | number[] | string[] | undefined;
+type Answers = Record<number, Answer>;
+
+// The paper being worked on is kept in this browser, so leaving and coming back resumes it.
+const draftKey = (sid: number | null, examId: string) => `mathfun_exam_draft_v1:${sid ?? "x"}:${examId}`;
+function readDraft(key: string): Answers | null {
+  try { const d = JSON.parse(localStorage.getItem(key) ?? "null"); return d && Object.keys(d).length ? d : null; } catch { return null; }
+}
+const writeDraft = (key: string, a: Answers) => { try { localStorage.setItem(key, JSON.stringify(a)); } catch { /* storage blocked */ } };
+const dropDraft = (key: string) => { try { localStorage.removeItem(key); } catch { /* storage blocked */ } };
+
+/** An attempt's saved answers back into the shape the inputs use. */
+const givenOf = (r: SubmitResult): Answers =>
+  Object.fromEntries(Object.entries(r.answers).filter(([, d]) => d.given !== null && d.given !== undefined).map(([k, d]) => [Number(k), d.given as Answer]));
+const when = (d?: string | null) =>
+  d ? new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
 
 export default function TakeExamPage() {
   const { id } = useParams<{ id: string }>();
@@ -45,15 +63,60 @@ export default function TakeExamPage() {
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [rewardMin, setRewardMin] = useState(0);
   const [error, setError] = useState("");
+  const [key, setKey] = useState<string | null>(null);
+  const [history, setHistory] = useState<SubmitResult[]>([]); // newest first
+  /** Which lần is on screen: null = the paper being worked on / just submitted. */
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [justSubmitted, setJustSubmitted] = useState(false);
+  const [resumed, setResumed] = useState(false);
 
   // Papers already passed (on any device) are marked cleared before submitting, so a redo pays nothing.
   useEffect(() => { void loadExamScores(); }, []);
 
   useEffect(() => {
-    fetch(`/api/mathfun/exams/${id}`)
-      .then((r) => r.json())
-      .then((d) => setExam(d.exam ?? null));
+    let alive = true;
+    (async () => {
+      const [e, me, h] = await Promise.all([
+        fetch(`/api/mathfun/exams/${id}`).then((r) => r.json()).catch(() => ({})),
+        fetch("/api/mathfun/me").then((r) => r.json()).catch(() => ({})),
+        fetch(`/api/mathfun/exams/attempts?examId=${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => ({})),
+      ]);
+      if (!alive) return;
+      const k = draftKey(me?.user?.studentId ?? null, id);
+      const past: SubmitResult[] = h?.attempts ?? [];
+      setKey(k);
+      setHistory(past);
+      // Coming back: carry on with an unfinished paper; otherwise show the last result.
+      const draft = readDraft(k);
+      if (draft) { setAnswers(draft); setResumed(true); }
+      else if (past.length) { setResult(past[0]); setAnswers(givenOf(past[0])); setViewing(past.length); }
+      setExam(e?.exam ?? null);
+    })();
+    return () => { alive = false; };
   }, [id]);
+
+  // Save every change to the paper being worked on.
+  useEffect(() => {
+    if (key && !result && Object.keys(answers).length) writeDraft(key, answers);
+  }, [key, result, answers]);
+
+  function startOver() {
+    if (key) dropDraft(key);
+    setResult(null); setAnswers({}); setViewing(null); setJustSubmitted(false); setResumed(false); setRewardMin(0);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function showAttempt(n: number) {
+    const r = history[history.length - n];
+    if (!r) return;
+    setResult(r); setAnswers(givenOf(r)); setViewing(n); setJustSubmitted(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function continueDraft() {
+    const d = key ? readDraft(key) : null;
+    setResult(null); setAnswers(d ?? {}); setViewing(null); setJustSubmitted(false); setResumed(!!d);
+  }
 
   function setBlank(qIndex: number, blankIndex: number, value: string) {
     setAnswers((a) => {
@@ -87,7 +150,12 @@ export default function TakeExamPage() {
         setError(data?.error ?? "Không nộp được bài.");
         return;
       }
+      if (key) dropDraft(key);
       setResult(data);
+      setHistory((h) => [data, ...h]);
+      setViewing(history.length + 1);
+      setJustSubmitted(true);
+      setResumed(false);
       // A passed paper counts toward the test island on the map and, the first time only,
       // pays football minutes (a redo of an already-passed paper earns nothing).
       const score10 = scoreOf10(data.correct, data.total);
@@ -105,6 +173,7 @@ export default function TakeExamPage() {
 
   if (!exam) return <div className="text-center py-20 text-2xl">Đang tải… ⏳</div>;
 
+  const hasDraft = !!result && !!key && !!readDraft(key);
   const answeredCount = exam.questions.filter((_, i) => {
     const a = answers[i];
     return a !== undefined && (!Array.isArray(a) || a.every((x) => x !== undefined && x !== ""));
@@ -120,9 +189,40 @@ export default function TakeExamPage() {
         <span className="text-sm font-bold text-gray-400">{exam.durationMinutes} phút</span>
       </div>
 
+      {history.length > 0 && (
+        <div className="card-comic-sm bg-white rounded-2xl px-3 py-2.5 mb-4">
+          <div className="text-xs font-black text-gray-500 mb-1.5">📜 Lịch sử làm đề này — bấm để xem lại bài và lời giải</div>
+          <div className="flex flex-wrap gap-1.5">
+            {[...history].reverse().map((h, i) => {
+              const n = i + 1, s10 = scoreOf10(h.correct, h.total);
+              return (
+                <button key={h.id ?? n} onClick={() => showAttempt(n)}
+                  className={`rounded-xl border-2 px-2.5 py-1 text-xs font-black transition ${viewing === n ? "border-blue-500 bg-blue-50" : "border-gray-200 hover:border-blue-300"}`}>
+                  Lần {n} · <span className={s10 >= EXAM_PASS_SCORE ? "text-green-600" : "text-amber-600"}>{scoreLabel(h.correct, h.total)}</span>
+                  {h.finishedAt && <span className="block text-[10px] font-bold text-gray-400">{when(h.finishedAt)}</span>}
+                </button>
+              );
+            })}
+            {!result ? (
+              <span className="rounded-xl border-2 border-dashed border-blue-400 bg-blue-50 px-2.5 py-1 text-xs font-black text-blue-700 self-center">Lần {history.length + 1} · đang làm</span>
+            ) : hasDraft ? (
+              <button onClick={continueDraft} className="rounded-xl border-2 border-dashed border-blue-400 px-2.5 py-1 text-xs font-black text-blue-700">▶️ Làm tiếp bài đang dở</button>
+            ) : null}
+          </div>
+        </div>
+      )}
+
+      {resumed && !result && (
+        <div className="rounded-xl bg-blue-50 border-2 border-blue-300 px-3 py-2 mb-4 text-sm font-bold text-blue-800 flex items-center gap-2">
+          <span className="flex-1">▶️ Bé đang làm dở đề này — đã khôi phục các câu đã làm. Làm tiếp rồi nộp bài nhé!</span>
+          <button onClick={startOver} className="text-xs underline shrink-0">Làm lại từ đầu</button>
+        </div>
+      )}
+
       {result && (
         <div className="card-comic bg-white rounded-2xl p-6 mb-5 text-center">
           <div className="text-6xl mb-2">{result.correct === result.total ? "🏆" : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "🎉" : "💪"}</div>
+          {viewing !== null && <p className="text-sm font-black text-gray-400">Lần {viewing}{result.finishedAt ? ` · ${when(result.finishedAt)}` : ""}</p>}
           <p className="font-black text-2xl">Kết quả: {scoreLabel(result.correct, result.total)}</p>
           {HK1_EXAM_IDS.includes(exam.id) && (
             <p className={`mt-1 font-black ${scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "text-green-600" : "text-amber-600"}`}>
@@ -131,7 +231,7 @@ export default function TakeExamPage() {
                 : `Cần từ ${EXAM_PASS_SCORE} điểm để đề được tính vào đảo Thi học kì 1 — xem lại câu sai rồi làm lại nhé!`}
             </p>
           )}
-          {rewardMin > 0 ? (
+          {!justSubmitted ? null : rewardMin > 0 ? (
             <p className="mt-2 inline-block rounded-xl bg-green-100 border-2 border-green-400 px-3 py-1 font-black text-green-700">
               ⚽ +{rewardMin} phút đá bóng!
             </p>
@@ -253,10 +353,20 @@ export default function TakeExamPage() {
               )}
 
               {qResult && !qResult.isCorrect && (
-                <p className="mt-3 text-sm font-bold text-green-700">
-                  Đáp án đúng: <MathText content={qResult.correctAnswer} />
-                </p>
+                <div className="mt-3 text-sm font-bold text-green-700 flex flex-wrap gap-1">
+                  <span>Đáp án đúng:</span> <MathText content={qResult.correctAnswer} />
+                </div>
               )}
+              {qResult && (() => {
+                const expl = qResult.explanation ?? skillNote(q.skill);
+                if (!expl) return null;
+                return (
+                  <details key={`${viewing}-${i}`} open={!qResult.isCorrect} className="mt-3 rounded-xl bg-blue-50 border-2 border-blue-200 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-black text-blue-700">💡 {qResult.explanation ? "Lời giải" : "Cách làm"}</summary>
+                    <div className="mt-1 text-sm font-semibold text-gray-800"><MathText content={expl} /></div>
+                  </details>
+                );
+              })()}
             </div>
           );
         })}
@@ -278,12 +388,13 @@ export default function TakeExamPage() {
 
       {result && (
         <div className="mt-6 flex justify-center">
+          {hasDraft && (
+            <button onClick={continueDraft} className="card-comic-sm bg-blue-100 text-blue-800 font-black py-2.5 px-5 rounded-xl mr-2">
+              ▶️ Làm tiếp bài đang dở
+            </button>
+          )}
           <button
-            onClick={() => {
-              setResult(null);
-              setAnswers({});
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onClick={startOver}
             className="card-comic-sm bg-white text-[#1a1a1a] font-black py-2.5 px-5 rounded-xl hover:bg-gray-50 transition"
           >
             🔄 Làm lại đề này

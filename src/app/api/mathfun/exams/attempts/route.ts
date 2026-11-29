@@ -1,44 +1,60 @@
-import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { NextRequest, NextResponse } from "next/server";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { getMathfunUser } from "@/lib/mathfun/auth";
 import { db, ready } from "@/lib/mathfun/db";
 import { examAttempts, students } from "@/lib/mathfun/db/schema";
-import { EXAMS } from "@/lib/mathfun/exams";
+import { EXAMS, getExam } from "@/lib/mathfun/exams";
 
-export async function GET() {
+type Detail = { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string };
+
+/**
+ * A child's own attempts (a parent: everyone's). `?examId=` narrows to one paper and adds each
+ * attempt's per-question answers, so the exam page can replay any earlier lần làm.
+ */
+export async function GET(req: NextRequest) {
   const session = await getSession();
   if (!session) return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
 
   await ready;
   const user = await getMathfunUser();
+  const examId = new URL(req.url).searchParams.get("examId");
 
-  const rows = user
-    ? await db
-        .select({ attempt: examAttempts, studentName: students.name })
-        .from(examAttempts)
-        .innerJoin(students, eq(examAttempts.studentId, students.id))
-        .where(eq(examAttempts.studentId, user.studentId))
-        .orderBy(desc(examAttempts.finishedAt))
-    : // Parent session: every student's attempts.
-      await db
-        .select({ attempt: examAttempts, studentName: students.name })
-        .from(examAttempts)
-        .innerJoin(students, eq(examAttempts.studentId, students.id))
-        .orderBy(desc(examAttempts.finishedAt));
+  const where: SQL[] = [];
+  if (user) where.push(eq(examAttempts.studentId, user.studentId));
+  if (examId) where.push(eq(examAttempts.examId, examId));
 
-  const examTitle = (examId: string) => EXAMS.find((e) => e.id === examId)?.title ?? examId;
+  const rows = await db
+    .select({ attempt: examAttempts, studentName: students.name })
+    .from(examAttempts)
+    .innerJoin(students, eq(examAttempts.studentId, students.id))
+    .where(where.length ? and(...where) : undefined)
+    .orderBy(desc(examAttempts.finishedAt));
+
+  const examTitle = (id: string) => EXAMS.find((e) => e.id === id)?.title ?? id;
 
   return NextResponse.json({
-    attempts: rows.map(({ attempt, studentName }) => ({
-      id: attempt.id,
-      studentName,
-      examId: attempt.examId,
-      examTitle: examTitle(attempt.examId),
-      correct: attempt.correct,
-      total: attempt.total,
-      bySkill: JSON.parse(attempt.bySkill),
-      finishedAt: attempt.finishedAt,
-    })),
+    attempts: rows.map(({ attempt, studentName }) => {
+      const base = {
+        id: attempt.id,
+        studentName,
+        examId: attempt.examId,
+        examTitle: examTitle(attempt.examId),
+        correct: attempt.correct,
+        total: attempt.total,
+        bySkill: JSON.parse(attempt.bySkill),
+        finishedAt: attempt.finishedAt,
+      };
+      if (!examId) return base;
+      // Attempts saved before explanations existed get them from the paper (papers are fixed).
+      const exam = getExam(attempt.examId);
+      let answers: Record<string, Detail> = {};
+      try { answers = JSON.parse(attempt.answers); } catch { /* keep empty */ }
+      for (const [k, d] of Object.entries(answers)) {
+        d.isCorrect = d.isCorrect ?? (d as { correct?: boolean }).correct ?? false;
+        if (!d.explanation && exam?.questions[Number(k)]?.explanation) d.explanation = exam.questions[Number(k)].explanation;
+      }
+      return { ...base, answers };
+    }),
   });
 }

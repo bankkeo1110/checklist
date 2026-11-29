@@ -29,6 +29,8 @@ export type ExamQuestion = {
   /** Points this question is worth on a 10-point paper (scored exams only). A fill question earns
    *  them in proportion to the blanks it gets right, like partial marks on a paper test. */
   points?: number;
+  /** Worked solution shown after submitting (never sent with the paper itself). */
+  explanation?: string;
 };
 
 export type Exam = {
@@ -99,8 +101,8 @@ export function sanitizeExam(exam: Exam): SafeExam {
   return {
     ...exam,
     questions: exam.questions.map((q) => {
-      const { correctChoices: _cc, blanks, dropdowns, ...rest } = q;
-      void _cc;
+      const { correctChoices: _cc, explanation: _ex, blanks, dropdowns, ...rest } = q;
+      void _cc; void _ex;
       return {
         ...rest,
         ...(blanks ? { blankCount: blanks.length } : {}),
