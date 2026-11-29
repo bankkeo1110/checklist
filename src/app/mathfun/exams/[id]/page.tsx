@@ -47,7 +47,14 @@ function readDraft(key: string): Answers | null {
   try { const d = JSON.parse(localStorage.getItem(key) ?? "null"); return d && Object.keys(d).length ? d : null; } catch { return null; }
 }
 const writeDraft = (key: string, a: Answers) => { try { localStorage.setItem(key, JSON.stringify(a)); } catch { /* storage blocked */ } };
-const dropDraft = (key: string) => { try { localStorage.removeItem(key); } catch { /* storage blocked */ } };
+const dropDraft = (key: string) => { try { localStorage.removeItem(key); localStorage.removeItem(`${key}:sec`); } catch { /* storage blocked */ } };
+/** Seconds spent on the paper so far (only while the page is open and visible). */
+const readSec = (key: string) => { try { return Math.max(0, Number(localStorage.getItem(`${key}:sec`)) || 0); } catch { return 0; } };
+const writeSec = (key: string, sec: number) => { try { localStorage.setItem(`${key}:sec`, String(sec)); } catch { /* storage blocked */ } };
+const clock = (sec: number) => {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`;
+};
 
 /** An attempt's saved answers back into the shape the inputs use. */
 const givenOf = (r: SubmitResult): Answers =>
@@ -69,6 +76,7 @@ export default function TakeExamPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [resumed, setResumed] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
 
   // Papers already passed (on any device) are marked cleared before submitting, so a redo pays nothing.
   useEffect(() => { void loadExamScores(); }, []);
@@ -88,12 +96,23 @@ export default function TakeExamPage() {
       setHistory(past);
       // Coming back: carry on with an unfinished paper; otherwise show the last result.
       const draft = readDraft(k);
-      if (draft) { setAnswers(draft); setResumed(true); }
+      if (draft) { setAnswers(draft); setResumed(true); setElapsed(readSec(k)); }
       else if (past.length) { setResult(past[0]); setAnswers(givenOf(past[0])); setViewing(past.length); }
+      else setElapsed(readSec(k));
       setExam(e?.exam ?? null);
     })();
     return () => { alive = false; };
   }, [id]);
+
+  // Stopwatch for the paper being worked on: ticks while the tab is visible, survives leaving.
+  useEffect(() => {
+    if (!key || !exam || result) return;
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      setElapsed((s) => { writeSec(key, s + 1); return s + 1; });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [key, exam, result]);
 
   // Save every change to the paper being worked on.
   useEffect(() => {
@@ -102,7 +121,7 @@ export default function TakeExamPage() {
 
   function startOver() {
     if (key) dropDraft(key);
-    setResult(null); setAnswers({}); setViewing(null); setJustSubmitted(false); setResumed(false); setRewardMin(0);
+    setResult(null); setAnswers({}); setViewing(null); setJustSubmitted(false); setResumed(false); setRewardMin(0); setElapsed(0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -115,7 +134,7 @@ export default function TakeExamPage() {
 
   function continueDraft() {
     const d = key ? readDraft(key) : null;
-    setResult(null); setAnswers(d ?? {}); setViewing(null); setJustSubmitted(false); setResumed(!!d);
+    setResult(null); setAnswers(d ?? {}); setViewing(null); setJustSubmitted(false); setResumed(!!d); setElapsed(d && key ? readSec(key) : 0);
   }
 
   function setBlank(qIndex: number, blankIndex: number, value: string) {
@@ -189,6 +208,15 @@ export default function TakeExamPage() {
         <span className="text-sm font-bold text-gray-400">{exam.durationMinutes} phút</span>
       </div>
 
+      {!result && (
+        <div className={`fixed right-3 top-24 z-40 card-comic-sm rounded-2xl px-3 py-2 text-center select-none ${
+          elapsed >= exam.durationMinutes * 60 ? "bg-red-100 text-red-700" : elapsed >= (exam.durationMinutes - 5) * 60 ? "bg-amber-100 text-amber-800" : "bg-white"}`}>
+          <div className="text-[10px] font-black text-gray-500">⏱ ĐÃ LÀM</div>
+          <div className="font-black text-xl tabular-nums leading-tight">{clock(elapsed)}</div>
+          <div className="text-[10px] font-bold text-gray-400">/ {exam.durationMinutes} phút</div>
+        </div>
+      )}
+
       {history.length > 0 && (
         <div className="card-comic-sm bg-white rounded-2xl px-3 py-2.5 mb-4">
           <div className="text-xs font-black text-gray-500 mb-1.5">📜 Lịch sử làm đề này — bấm để xem lại bài và lời giải</div>
@@ -224,6 +252,9 @@ export default function TakeExamPage() {
           <div className="text-6xl mb-2">{result.correct === result.total ? "🏆" : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "🎉" : "💪"}</div>
           {viewing !== null && <p className="text-sm font-black text-gray-400">Lần {viewing}{result.finishedAt ? ` · ${when(result.finishedAt)}` : ""}</p>}
           <p className="font-black text-2xl">Kết quả: {scoreLabel(result.correct, result.total)}</p>
+          {justSubmitted && elapsed > 0 && (
+            <p className="text-sm font-bold text-gray-500">⏱ Thời gian làm bài: {clock(elapsed)} (đề cho {exam.durationMinutes} phút)</p>
+          )}
           {HK1_EXAM_IDS.includes(exam.id) && (
             <p className={`mt-1 font-black ${scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "text-green-600" : "text-amber-600"}`}>
               {scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE
