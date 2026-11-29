@@ -1,3 +1,4 @@
+import { diagnose } from "@/lib/mathfun/exams/diagnose";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/mathfun/db";
 import { examAttempts } from "@/lib/mathfun/db/schema";
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const skills = skillPerQuestion(exam);
 
   const bySkill: Record<string, { correct: number; total: number }> = {};
-  const answerDetails: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string }> = {};
+  const answerDetails: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string; why?: string[] }> = {};
   let correct = 0, earned = 0;
 
   exam.questions.forEach((q, i) => {
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (isCorrect) bySkill[skill].correct++;
     const got = scoreQuestion(q, given[i]);
     earned += got;
-    answerDetails[i] = { given: given[i] ?? null, isCorrect, correctAnswer: correctAnswerSummary(q), ...(exam.scored ? { points: q.points ?? 1, earned: got } : {}), ...(q.explanation ? { explanation: q.explanation } : {}) };
+    answerDetails[i] = { given: given[i] ?? null, isCorrect, correctAnswer: correctAnswerSummary(q), ...(exam.scored ? { points: q.points ?? 1, earned: got } : {}), ...(q.explanation ? { explanation: q.explanation } : {}), ...(isCorrect ? {} : { why: diagnose(q, given[i]) }) };
   });
   // Scored papers: points × 100 out of 1 000, so "8,5 điểm" survives the integer columns.
   const stored = exam.scored ? { correct: Math.round(earned * 100), total: SCORE_TOTAL } : { correct, total: exam.questions.length };

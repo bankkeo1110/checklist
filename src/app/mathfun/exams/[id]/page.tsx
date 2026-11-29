@@ -10,6 +10,7 @@ import { addCredit, hasClearedBefore, markCleared } from "@/lib/mathfun/football
 import { examRewardMinutes } from "@/lib/mathfun/practice-logic";
 import { loadExamScores } from "@/lib/mathfun/examProgress";
 import { skillNote } from "@/lib/mathfun/exams/skills";
+import { formulasFor } from "@/lib/mathfun/exams/formulas";
 
 type QuestionType = "single" | "multi" | "fill" | "choose";
 
@@ -35,7 +36,7 @@ interface SubmitResult {
   total: number;
   finishedAt?: string | null;
   bySkill: Record<string, { correct: number; total: number }>;
-  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string }>;
+  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string; why?: string[] }>;
 }
 
 type Answer = number | number[] | string[] | undefined;
@@ -61,6 +62,57 @@ const givenOf = (r: SubmitResult): Answers =>
   Object.fromEntries(Object.entries(r.answers).filter(([, d]) => d.given !== null && d.given !== undefined).map(([k, d]) => [Number(k), d.given as Answer]));
 const when = (d?: string | null) =>
   d ? new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
+
+type QResult = SubmitResult["answers"][number];
+
+/** Under each graded question: why it's right/wrong, the formulas it uses, the worked solution. */
+function ReviewBox({ skill, r }: { skill: string; r: QResult }) {
+  const formulas = formulasFor(skill);
+  const solution = r.explanation ?? skillNote(skill);
+  const partial = !r.isCorrect && (r.earned ?? 0) > 0;
+  return (
+    <details open={!r.isCorrect} className={`mt-3 rounded-xl border-2 px-3 py-2 ${r.isCorrect ? "bg-green-50 border-green-200" : "bg-red-50 border-red-200"}`}>
+      <summary className={`cursor-pointer text-sm font-black ${r.isCorrect ? "text-green-700" : "text-red-600"}`}>
+        🔍 {r.isCorrect ? "Vì sao đúng" : partial ? "Đúng một phần — vì sao còn sai" : "Vì sao sai"} · công thức · lời giải
+      </summary>
+      <div className="mt-2 flex flex-col gap-2.5 text-sm">
+        {!r.isCorrect && (
+          <div className="font-bold text-green-700"><MathText content={`✔ Đáp án đúng: ${r.correctAnswer}`} /></div>
+        )}
+        {!r.isCorrect && r.why && r.why.length > 0 && (
+          <div>
+            <div className="font-black text-red-600 mb-0.5">❌ Vì sao sai</div>
+            <ul className="list-disc pl-5 flex flex-col gap-1 font-semibold text-gray-800">
+              {r.why.map((w, k) => <li key={k}><MathText content={w} /></li>)}
+            </ul>
+          </div>
+        )}
+        {r.isCorrect && (
+          <div className="font-semibold text-gray-800">
+            <span className="font-black text-green-700">✅ Bé làm đúng</span>
+            {formulas.length > 0 && <> vì đã áp dụng đúng: <b>{formulas.map((f) => f.name.toLowerCase()).slice(0, 2).join(", ")}</b></>}. Xem lại các bước bên dưới để nhớ lâu hơn.
+          </div>
+        )}
+        {formulas.length > 0 && (
+          <div className="rounded-lg bg-white border border-amber-200 px-2.5 py-2">
+            <div className="font-black text-amber-700 mb-1">📐 Công thức cần nhớ</div>
+            <ul className="flex flex-col gap-1">
+              {formulas.map((f) => (
+                <li key={f.name} className="font-semibold text-gray-800"><MathText content={`**${f.name}:** ${f.f}`} /></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {solution && (
+          <div className="rounded-lg bg-white border border-blue-200 px-2.5 py-2">
+            <div className="font-black text-blue-700 mb-1">💡 {r.explanation ? "Lời giải từng bước" : "Cách làm"}</div>
+            <div className="font-semibold text-gray-800"><MathText content={solution} /></div>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
 
 export default function TakeExamPage() {
   const { id } = useParams<{ id: string }>();
@@ -297,7 +349,9 @@ export default function TakeExamPage() {
             ))}
           </div>
           <Link
-            href="/mathfun/learn"
+            href={`/mathfun/learn?exam=${encodeURIComponent(id)}&miss=${encodeURIComponent(
+              [...new Set(exam.questions.filter((_, qi) => result.answers[qi] && !result.answers[qi].isCorrect).map((q) => q.skill))].join("|"),
+            )}`}
             className="mt-4 inline-block card-comic-sm bg-[#4A6CF7] text-white font-black py-2.5 px-5 rounded-xl hover:opacity-90 transition"
           >
             🌱 Ôn lại kĩ năng còn yếu
@@ -401,21 +455,7 @@ export default function TakeExamPage() {
                 </div>
               )}
 
-              {qResult && !qResult.isCorrect && (
-                <div className="mt-3 text-sm font-bold text-green-700 flex flex-wrap gap-1">
-                  <span>Đáp án đúng:</span> <MathText content={qResult.correctAnswer} />
-                </div>
-              )}
-              {qResult && (() => {
-                const expl = qResult.explanation ?? skillNote(q.skill);
-                if (!expl) return null;
-                return (
-                  <details key={`${viewing}-${i}`} open={!qResult.isCorrect} className="mt-3 rounded-xl bg-blue-50 border-2 border-blue-200 px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-black text-blue-700">💡 {qResult.explanation ? "Lời giải" : "Cách làm"}</summary>
-                    <div className="mt-1 text-sm font-semibold text-gray-800"><MathText content={expl} /></div>
-                  </details>
-                );
-              })()}
+              {qResult && <ReviewBox key={`${viewing}-${i}`} skill={q.skill} r={qResult} />}
             </div>
           );
         })}

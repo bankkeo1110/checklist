@@ -5,8 +5,9 @@ import { getMathfunUser } from "@/lib/mathfun/auth";
 import { db, ready } from "@/lib/mathfun/db";
 import { examAttempts, students } from "@/lib/mathfun/db/schema";
 import { EXAMS, getExam } from "@/lib/mathfun/exams";
+import { diagnose } from "@/lib/mathfun/exams/diagnose";
 
-type Detail = { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string };
+type Detail = { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string; why?: string[] };
 
 /**
  * A child's own attempts (a parent: everyone's). `?examId=` narrows to one paper and adds each
@@ -52,7 +53,9 @@ export async function GET(req: NextRequest) {
       try { answers = JSON.parse(attempt.answers); } catch { /* keep empty */ }
       for (const [k, d] of Object.entries(answers)) {
         d.isCorrect = d.isCorrect ?? (d as { correct?: boolean }).correct ?? false;
-        if (!d.explanation && exam?.questions[Number(k)]?.explanation) d.explanation = exam.questions[Number(k)].explanation;
+        const q = exam?.questions[Number(k)];
+        if (!d.explanation && q?.explanation) d.explanation = q.explanation;
+        if (!d.isCorrect && !d.why && q) d.why = diagnose(q, d.given as Parameters<typeof diagnose>[1]);
       }
       return { ...base, answers };
     }),

@@ -72,7 +72,7 @@ function normalize(s: string): string {
 }
 
 /** A blank matches by value when both sides are numbers ("2,50" = "2,5", "76800" = "76 800"). */
-function blankRight(given: string, correct: string): boolean {
+export function blankRight(given: string, correct: string): boolean {
   return normalize(given) === normalize(correct) || (given.trim() !== "" && sameAnswer(given, correct));
 }
 
