@@ -372,6 +372,9 @@ model sessions {
   topic       String    @db.VarChar(50)
   started_at  DateTime? @default(now()) @db.Timestamp(6)
   finished_at DateTime? @db.Timestamp(6)
+  correct     Int?
+  total       Int?
+  by_kind     String?
   answers     answers[]
   students    students? @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
@@ -386,6 +389,8 @@ model answers {
   student_answer String
   is_correct     Boolean
   answered_at    DateTime? @default(now()) @db.Timestamp(6)
+  kind           String?   @db.VarChar(120)
+  is_retry       Boolean?
   sessions       sessions? @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   students       students? @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
