@@ -76,6 +76,38 @@ export function decQ(question: string, ans: number, p: number, explanation: stri
   return { question, answer: a, choices: shuffle([a, ...[...wrong].slice(0, 3)]), explanation };
 }
 
+/** "**Bước 1:** … \n**Bước 2:** …" — a worked solution, one line per step. */
+export const steps = (...xs: string[]) => xs.map((s, i) => `**Bước ${i + 1}:** ${s}`).join('\n');
+/** A duration in minutes: 45 → "45 phút", 75 → "1 giờ 15 phút", 120 → "2 giờ". */
+export const dur = (min: number) => {
+  const h = Math.floor(min / 60), m = min % 60;
+  return h === 0 ? `${m} phút` : m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`;
+};
+/** A clock time in minutes after midnight: 455 → "7 giờ 35 phút". */
+export const clock = (min: number) => (min % 60 === 0 ? `${min / 60} giờ` : `${Math.floor(min / 60)} giờ ${min % 60} phút`);
+export const isInt = (x: number) => Number.isInteger(x);
+/** A numerator in 1…den−1 that makes num/den already in lowest terms. */
+export const coprime = (den: number) => pick(Array.from({ length: den - 1 }, (_, i) => i + 1).filter((n) => gcd(n, den) === 1));
+
+/**
+ * A typed answer as a number, Vietnamese style: "1 234,5" → 1234.5. A lone "." is read as the
+ * decimal mark too (kids type it on a keyboard). Units and % are ignored. NaN if it isn't a number.
+ */
+export function parseVN(s: string): number {
+  let t = s.replace(/[\s\u00a0]/g, '').replace(/%$/, '').replace(/(m²|m³|cm²|dm²|km²|mm²|cm³|dm³|ha|kg|km|m|cm|dm|lít|l|đồng)$/i, '');
+  if (!t.includes(',') && (t.match(/\./g) ?? []).length === 1) t = t.replace('.', ',');
+  if (!/^-?\d+(,\d+)?$/.test(t)) return NaN;
+  return Number(t.replace(',', '.'));
+}
+
+/** Does a typed (or picked) answer match? Numbers compare by value ("2,50" = "2,5"), text by words. */
+export function sameAnswer(given: string, answer: string): boolean {
+  const a = parseVN(given), b = parseVN(answer);
+  if (!Number.isNaN(a) && !Number.isNaN(b)) return Math.abs(a - b) < 1e-9;
+  const norm = (x: string) => x.trim().toLowerCase().replace(/\s+/g, ' ');
+  return norm(given) === norm(answer);
+}
+
 /** Like numQ but every choice carries a % sign. */
 export function pctQ(question: string, ans: number, explanation: string, near: number[] = []): Question {
   const q = numQ(question, ans, explanation, near);

@@ -2,26 +2,36 @@
 // Each one names its dạng ("Tư duy: …"), explains every step, and offers the typical wrong
 // answers (the slip a kid makes when skipping a step or misreading "ít hơn", "còn lại", "không").
 import type { Question } from './questions';
-import { fmt, dec, numQ, strQ, fracQ, decQ, rand, pick, shuffle, gcd, lcm, longFirst } from './qutil';
+import { fmt, dec, numQ, strQ, fracQ, decQ, rand, pick, shuffle, gcd, lcm, longFirst, steps, dur, clock, isInt, coprime } from './qutil';
 
 type Tpl = [kind: string, gen: () => Question];
 
-/** "**Bước 1:** … \n**Bước 2:** …" */
-const B = (...steps: string[]) => steps.map((s, i) => `**Bước ${i + 1}:** ${s}`).join('\n');
-/** A duration: 45 → "45 phút", 75 → "1 giờ 15 phút", 120 → "2 giờ". */
-const dur = (min: number) => {
-  const h = Math.floor(min / 60), m = min % 60;
-  return h === 0 ? `${m} phút` : m === 0 ? `${h} giờ` : `${h} giờ ${m} phút`;
-};
-/** A clock time in minutes after midnight: 455 → "7 giờ 35 phút". */
-const hm = (min: number) => (min % 60 === 0 ? `${min / 60} giờ` : `${Math.floor(min / 60)} giờ ${min % 60} phút`);
+const B = steps;
+const hm = clock;
 /** Distinct wrong clock times, never equal to the answer. */
 const wrongTimes = (ans: number, cands: number[]) => [...new Set(cands.filter((t) => t !== ans && t > 0))].map(hm);
-const isInt = (x: number) => Number.isInteger(x);
-/** A numerator in 1…den−1 that makes num/den already in lowest terms. */
-const coprime = (den: number) => pick(Array.from({ length: den - 1 }, (_, i) => i + 1).filter((n) => gcd(n, den) === 1));
 
 export const TU_DUY: Record<string, Tpl[]> = {
+  'kn-on-tap-so-tu-nhien': [
+    ['Tư duy: ba khối lớp – "nhiều hơn", "ít hơn"', () => {
+      const k3 = rand(80, 150), d1 = rand(5, 30), d2 = rand(3, 20), k4 = k3 + d1, k5 = k4 - d2, total = k3 + k4 + k5;
+      return numQ(
+        `Khối lớp Ba có ${k3} học sinh. Khối lớp Bốn nhiều hơn khối lớp Ba ${d1} học sinh. Khối lớp Năm ÍT HƠN khối lớp Bốn ${d2} học sinh. Hỏi cả ba khối có bao nhiêu học sinh?`,
+        total,
+        B(`Khối Bốn: ${k3} + ${d1} = ${k4} học sinh.`, `Khối Năm: ${k4} − ${d2} = ${k5} học sinh.`, `Cả ba khối: ${k3} + ${k4} + ${k5} = ${total} học sinh.`),
+        [k3 + k4 + (k4 + d2), k3 + k4, 3 * k3 + d1 - d2 + 1],
+      );
+    }],
+    ['Tư duy: tìm hai số khi biết tổng và hiệu', () => {
+      const small = rand(40, 400), d = 2 * rand(5, 50), big = small + d, S = big + small;
+      return numQ(
+        `Hai thùng có tất cả ${S} lít dầu. Thùng thứ nhất nhiều hơn thùng thứ hai ${d} lít. Hỏi thùng thứ nhất có bao nhiêu lít dầu?`,
+        big,
+        B(`Số lớn = (tổng + hiệu) : 2.`, `Thùng thứ nhất: (${S} + ${d}) : 2 = ${big} lít (thử lại: thùng thứ hai ${S} − ${big} = ${small} lít, hơn kém ${d} lít).`),
+        [small, S / 2, S - d],
+      );
+    }],
+  ],
   'hk1-on-tap-phan-so': [
     ['Tư duy: phân số của phần còn lại', () => {
       const b = pick([3, 4, 5]), a = coprime(b), d = pick([2, 3, 4]), c = coprime(d), k = rand(2, 6);
@@ -644,4 +654,4 @@ export const TU_DUY: Record<string, Tpl[]> = {
 };
 
 /** Share of questions in a lesson that are tư duy (multi-step reading) problems. */
-export const THINK_SHARE = 0.3;
+export const THINK_SHARE = 0.25;

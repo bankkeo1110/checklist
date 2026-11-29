@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import MathText from "@/components/mathfun/MathText";
+import { scoreLabel, scoreOf10 } from "@/lib/mathfun/exams/types";
+import { EXAM_PASS_SCORE, HK1_EXAM_IDS } from "@/lib/mathfun/islands";
+import { markCleared } from "@/lib/mathfun/footballCredit";
 
 type QuestionType = "single" | "multi" | "fill" | "choose";
 
@@ -27,7 +30,7 @@ interface SubmitResult {
   correct: number;
   total: number;
   bySkill: Record<string, { correct: number; total: number }>;
-  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string }>;
+  answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number }>;
 }
 
 type Answer = number | number[] | string[] | undefined;
@@ -79,6 +82,8 @@ export default function TakeExamPage() {
         return;
       }
       setResult(data);
+      // A passed paper counts toward the test island on the map.
+      if (scoreOf10(data.correct, data.total) >= EXAM_PASS_SCORE) markCleared(exam.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError("Lỗi kết nối. Thử lại nhé.");
@@ -97,8 +102,8 @@ export default function TakeExamPage() {
   return (
     <div className="max-w-2xl mx-auto">
       <div className="flex items-center justify-between mb-4">
-        <Link href="/mathfun/exams" className="card-comic-sm bg-white font-black text-sm px-3 py-1.5 rounded-lg hover:bg-gray-50 transition">
-          ← Danh sách đề
+        <Link href={HK1_EXAM_IDS.includes(id) ? "/mathfun" : "/mathfun/exams"} className="card-comic-sm bg-white font-black text-sm px-3 py-1.5 rounded-lg hover:bg-gray-50 transition">
+          {HK1_EXAM_IDS.includes(id) ? "← Bản đồ" : "← Danh sách đề"}
         </Link>
         <h1 className="font-black text-xl text-center">{exam.title}</h1>
         <span className="text-sm font-bold text-gray-400">{exam.durationMinutes} phút</span>
@@ -106,10 +111,15 @@ export default function TakeExamPage() {
 
       {result && (
         <div className="card-comic bg-white rounded-2xl p-6 mb-5 text-center">
-          <div className="text-6xl mb-2">{result.correct === result.total ? "🏆" : result.correct / result.total >= 0.7 ? "🎉" : "💪"}</div>
-          <p className="font-black text-2xl">
-            Kết quả: {result.correct}/{result.total} ({Math.round((result.correct / result.total) * 100)}%)
-          </p>
+          <div className="text-6xl mb-2">{result.correct === result.total ? "🏆" : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "🎉" : "💪"}</div>
+          <p className="font-black text-2xl">Kết quả: {scoreLabel(result.correct, result.total)}</p>
+          {HK1_EXAM_IDS.includes(exam.id) && (
+            <p className={`mt-1 font-black ${scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? "text-green-600" : "text-amber-600"}`}>
+              {scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE
+                ? `✅ Đạt! Đề này được tính vào đảo Thi học kì 1.`
+                : `Cần từ ${EXAM_PASS_SCORE} điểm để đề được tính vào đảo Thi học kì 1 — xem lại câu sai rồi làm lại nhé!`}
+            </p>
+          )}
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-left">
             {Object.entries(result.bySkill).map(([skill, s]) => (
               <div key={skill} className={`rounded-xl border-2 px-2.5 py-1.5 text-xs font-bold ${s.correct === s.total ? "border-green-300 bg-green-50 text-green-700" : "border-amber-300 bg-amber-50 text-amber-800"}`}>
@@ -135,7 +145,12 @@ export default function TakeExamPage() {
               <div className="flex items-center gap-2 mb-2">
                 <span className="font-black text-blue-600">Câu {i + 1}</span>
                 <span className="text-xs text-gray-400">{q.skill}</span>
-                {qResult && <span className="ml-auto text-xl">{qResult.isCorrect ? "✅" : "❌"}</span>}
+                {qResult?.points !== undefined && (
+                  <span className={`ml-auto text-xs font-black ${qResult.isCorrect ? "text-green-600" : "text-red-500"}`}>
+                    {(qResult.earned ?? 0).toLocaleString("vi-VN")}/{qResult.points.toLocaleString("vi-VN")} điểm
+                  </span>
+                )}
+                {qResult && <span className={qResult.points !== undefined ? "text-xl" : "ml-auto text-xl"}>{qResult.isCorrect ? "✅" : "❌"}</span>}
               </div>
 
               <MathText
@@ -148,7 +163,8 @@ export default function TakeExamPage() {
                           disabled={!!result}
                           value={(answers[i] as string[] | undefined)?.[blankIndex] ?? ""}
                           onChange={(e) => setBlank(i, blankIndex, e.target.value)}
-                          className="w-24 rounded-lg border-2 border-gray-300 px-2 py-1 text-center font-bold focus:border-blue-400 focus:outline-none disabled:opacity-60"
+                          inputMode="decimal"
+                          className="w-28 rounded-lg border-2 border-gray-300 px-2 py-1 text-center font-bold focus:border-blue-400 focus:outline-none disabled:opacity-60"
                         />
                       )
                     : q.type === "choose"

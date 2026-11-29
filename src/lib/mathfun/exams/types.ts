@@ -9,6 +9,8 @@
 //   - [U:full-url]    image from a full URL
 //   - {}              a blank, filled in order by `blanks`/`dropdowns`
 
+import { sameAnswer } from "../qutil";
+
 export type QuestionType = "single" | "multi" | "fill" | "choose";
 
 export type ExamQuestion = {
@@ -24,6 +26,9 @@ export type ExamQuestion = {
   blanks?: string[];
   /** "choose" — one entry per {} blank: the options for that blank's dropdown, and the correct index. */
   dropdowns?: { options: string[]; correct: number }[];
+  /** Points this question is worth on a 10-point paper (scored exams only). A fill question earns
+   *  them in proportion to the blanks it gets right, like partial marks on a paper test. */
+  points?: number;
 };
 
 export type Exam = {
@@ -34,7 +39,22 @@ export type Exam = {
   /** Skills in question order, each with how many consecutive questions cover it — drives the overview table. */
   skills: { label: string; count: number }[];
   questions: ExamQuestion[];
+  /** Graded out of 10 points (question `points`) instead of by questions right. */
+  scored?: boolean;
+  /** Shown on the exam list, e.g. "Học kì 1 · Kết nối tri thức". */
+  group?: string;
 };
+
+/** Scored exams store points × 100 out of 1000 in the attempts table. */
+export const SCORE_TOTAL = 1000;
+
+/** "8,5 điểm" for a scored attempt, "12/40 (30%)" for a counted one. */
+export function scoreLabel(correct: number, total: number): string {
+  if (total === SCORE_TOTAL) return `${(correct / 100).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm`;
+  return `${correct}/${total} (${Math.round((correct / total) * 100)}%)`;
+}
+/** Points out of 10 for any attempt, so counted and scored exams compare. */
+export const scoreOf10 = (correct: number, total: number) => (total ? (correct / total) * 10 : 0);
 
 /** Expands `skills` (run-length by question order) into one skill label per question. */
 export function skillPerQuestion(exam: Exam): string[] {
@@ -47,6 +67,21 @@ export function skillPerQuestion(exam: Exam): string[] {
 
 function normalize(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** A blank matches by value when both sides are numbers ("2,50" = "2,5", "76800" = "76 800"). */
+function blankRight(given: string, correct: string): boolean {
+  return normalize(given) === normalize(correct) || (given.trim() !== "" && sameAnswer(given, correct));
+}
+
+/** Points earned on one question: full marks, nothing, or (fill) a share per right blank. */
+export function scoreQuestion(q: ExamQuestion, given: number | number[] | string[] | undefined): number {
+  const pts = q.points ?? 1;
+  if (q.type === "fill" && Array.isArray(given) && q.blanks?.length) {
+    const right = q.blanks.filter((c, i) => blankRight(String(given[i] ?? ""), c)).length;
+    return (pts * right) / q.blanks.length;
+  }
+  return gradeQuestion(q, given) ? pts : 0;
 }
 
 /** Grades one question against a student's given answer(s); see submitted shape per type below. */
@@ -80,11 +115,12 @@ export function correctAnswerSummary(q: ExamQuestion): string {
   switch (q.type) {
     case "single":
     case "multi":
-      return (q.correctChoices ?? []).map((i) => q.choices?.[i] ?? "").join(", ");
+      return (q.correctChoices ?? []).map((i) => q.choices?.[i] ?? "").join("; ");
     case "fill":
-      return (q.blanks ?? []).join(", ");
+      // "; " not ", " — Vietnamese decimals use the comma ("954,65; 3,911").
+      return (q.blanks ?? []).join("; ");
     case "choose":
-      return (q.dropdowns ?? []).map((d) => d.options[d.correct]).join(", ");
+      return (q.dropdowns ?? []).map((d) => d.options[d.correct]).join("; ");
     default:
       return "";
   }
@@ -106,7 +142,7 @@ export function gradeQuestion(
     }
     case "fill": {
       if (!Array.isArray(given) || !q.blanks) return false;
-      return q.blanks.every((correct, i) => normalize(String(given[i] ?? "")) === normalize(correct));
+      return q.blanks.every((correct, i) => blankRight(String(given[i] ?? ""), correct));
     }
     case "choose": {
       if (!Array.isArray(given) || !q.dropdowns) return false;

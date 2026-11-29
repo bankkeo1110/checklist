@@ -38,6 +38,8 @@ export interface Question {
   explanation: string;
   /** Dạng toán — what skill this question tests, used to report strengths and weaknesses. */
   kind?: string;
+  /** Answered by typing the number (điền số), as on a paper test, rather than picking a choice. */
+  typed?: boolean;
 }
 
 export interface TopicMeta {

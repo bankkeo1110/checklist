@@ -6,6 +6,7 @@ import { rand } from './qutil';
  * Labels are unique across the whole curriculum so stats can group by label alone.
  */
 export const KINDS: Record<string, string[]> = {
+  soTuNhien: ["Giá trị chữ số trong số tự nhiên", "Làm tròn số tự nhiên", "Thứ tự thực hiện phép tính", "Tìm thành phần chưa biết (số tự nhiên)", "So sánh số có nhiều chữ số"],
   onTapPhanSo: ["Cộng, trừ phân số khác mẫu", "Nhân, chia phân số", "Đổi hỗn số ra phân số", "Đổi phân số ra hỗn số", "Phân số thập phân ra số thập phân"],
   soThapPhan: ["Hàng của chữ số trong số thập phân", "Giá trị của chữ số trong số thập phân", "Đổi hỗn số ra số thập phân", "Số thập phân ra phân số thập phân", "Viết số thập phân từ các hàng", "Số thập phân bằng nhau"],
   soSanhLamTron: ["So sánh hai số thập phân", "Sắp xếp số thập phân", "Làm tròn số thập phân", "Tìm số lớn nhất/bé nhất", "Tìm số thập phân nằm giữa hai số"],

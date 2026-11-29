@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { generateQuestion, type Question } from '@/lib/mathfun/questions';
 import { LESSONS } from '@/lib/mathfun/curriculum';
-import { ISLANDS } from '@/lib/mathfun/islands';
+import { LESSON_ISLANDS, sceneryOf } from '@/lib/mathfun/islands';
 import { POWERS, STREAK_FOR_POWER, VH, VW, answer, drain, newRace, stars, step, type Race } from '@/lib/race/sim';
 import { CARS, carById, type CarModel } from '@/lib/race/cars';
 import { draw, drawCarThumb, newView, onEvents } from './raceDraw';
@@ -41,7 +41,7 @@ export default function MathRaceGame() {
   const nextTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const lesson = LESSONS.find((l) => l.id === stage) ?? LESSONS[0];
-  const island = ISLANDS.find((i) => i.lessonIds.includes(stage));
+  const island = LESSON_ISLANDS.find((i) => i.lessonIds.includes(stage));
 
   useEffect(() => {
     try {
@@ -65,7 +65,7 @@ export default function MathRaceGame() {
     if (phase !== 'race') return;
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
-    const r = newRace(stage, island?.n ?? 1);
+    const r = newRace(stage, sceneryOf(island));
     raceRef.current = r;
     const others = CARS.filter((c) => c.id !== carId);
     const v = newView(carById(carId), others[Math.floor(Math.random() * others.length)]);
@@ -154,7 +154,7 @@ export default function MathRaceGame() {
         </div>
 
         <div className="flex flex-col gap-3">
-          {ISLANDS.map((isl) => (
+          {LESSON_ISLANDS.map((isl) => (
             <div key={isl.n} className="rounded-2xl bg-white p-3 shadow">
               <div className="mb-2 flex items-center gap-2">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#FFD015] text-xs font-black">{isl.n}</span>

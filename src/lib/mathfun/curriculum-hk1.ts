@@ -425,9 +425,9 @@ export const LESSONS_HK1: Lesson[] = [
     gen: gen.donVi,
   },
   {
-    id: 'hk1-dien-tich-ha', semester: 1, label: 'Héc-ta, ki-lô-mét vuông', emoji: '🌾', color: 'bg-lime-100 border-lime-400 text-lime-800',
-    description: 'Đổi ha, km², m² và diện tích thửa ruộng',
-    rule: '$1\\,ha=10\\,000\\,m^2$ (héc-ta là diện tích hình vuông cạnh $100$ m). $1\\,km^2=100\\,ha=1\\,000\\,000\\,m^2$.\nĐổi sang đơn vị nhỏ hơn thì nhân; đổi sang đơn vị lớn hơn thì chia. Muốn tính diện tích theo ha, tính diện tích theo $m^2$ rồi chia cho $10\\,000$.',
+    id: 'hk1-dien-tich-ha', semester: 1, label: 'Các đơn vị đo diện tích (km², ha)', emoji: '🌾', color: 'bg-lime-100 border-lime-400 text-lime-800',
+    description: 'mm², cm², dm², m², ha, km²; đổi số đo hai đơn vị ra số thập phân',
+    rule: 'Mỗi đơn vị đo diện tích gấp $100$ lần đơn vị bé hơn liền sau: $1\\,km^2=100\\,ha$ ($hm^2$) $;\\ 1\\,ha=100\\,dam^2=10\\,000\\,m^2;\\ 1\\,m^2=100\\,dm^2;\\ 1\\,dm^2=100\\,cm^2;\\ 1\\,cm^2=100\\,mm^2$.\nVì vậy **mỗi đơn vị đo diện tích ứng với hai chữ số**: $5\\,ha\\,28\\,m^2=5{,}0028\\,ha$ (vì $1\\,m^2=0{,}0001\\,ha$); $3\\,m^2\\,25\\,dm^2=3{,}25\\,m^2$.\nĐổi sang đơn vị nhỏ hơn thì nhân; đổi sang đơn vị lớn hơn thì chia.',
     examples: [
       { q: '$3\\,ha=\\dots m^2$', a: '$30\\,000\\,m^2$.' },
       { q: '$50\\,000\\,m^2=\\dots ha$', a: '$5\\,ha$.' },

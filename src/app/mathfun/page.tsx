@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { clearedTopics, getCredit } from '@/lib/mathfun/footballCredit';
+import { loadExamScores } from '@/lib/mathfun/examProgress';
 import { LESSONS } from '@/lib/mathfun/curriculum';
 import { CHALLENGE_BONUS_MIN, CHALLENGE_TOPIC } from '@/lib/mathfun/practice-logic';
-import { allIslandsComplete, currentIslandNumber, ISLANDS, islandOfLesson, islandProgress, withLocalClears } from '@/lib/mathfun/islands';
+import { allIslandsComplete, currentIslandNumber, EXAM_PASS_SCORE, ISLANDS, islandOfLesson, islandProgress, withLocalClears } from '@/lib/mathfun/islands';
 import IslandMap from '@/components/mathfun/IslandMap';
 
 interface Badge { topic: string; badge: string; bestScore: number; attempts: number; }
@@ -19,6 +20,7 @@ export default function Home() {
   const [lastTopic, setLastTopic] = useState<string | null>(null);
   const [creditSec, setCreditSec] = useState(0);
   const [localCleared, setLocalCleared] = useState<string[]>([]);
+  const [examScores, setExamScores] = useState<Record<string, number>>({});
 
   useEffect(() => {
     const topic = localStorage.getItem('mathapp_last_topic');
@@ -42,6 +44,8 @@ export default function Home() {
           });
       })
       .catch(() => { /* not signed in: the map still works, nothing is recorded */ });
+    // Mock-test scores drive the HK1 test island; passed papers are recorded as cleared.
+    loadExamScores().then((s) => { setExamScores(s); setLocalCleared(clearedTopics()); });
   }, []);
 
   const lessonIds = new Set(LESSONS.map(l => l.id));
@@ -66,7 +70,7 @@ export default function Home() {
           <h2 className="font-black text-2xl text-[#1a1a1a]">
             {studentName ? `Chào ${studentName}! 🧮` : 'Toán lớp 5 — Kho báu trong rừng sâu 🧮'}
           </h2>
-          <p className="text-gray-500 mt-1 font-semibold">Đi qua 7 hòn đảo, hạ hết quái vật để lấy kho báu.</p>
+          <p className="text-gray-500 mt-1 font-semibold">Đi qua 8 hòn đảo — học kì 1, thi học kì, rồi học kì 2 — hạ hết quái vật để lấy kho báu.</p>
         </div>
         <div className="card-comic bg-green-500 text-white font-black text-center px-7 py-3 rounded-2xl shrink-0">
           <div className="text-4xl leading-none">{doneCount}/{LESSONS.length}</div>
@@ -79,10 +83,31 @@ export default function Home() {
         <span>🗺️</span><span>HÀNH TRÌNH TOÁN LỚP 5</span>
         <span className="text-gray-400 font-bold">(chạm vào đảo để chọn bài)</span>
       </h2>
-      <div className="mb-6"><IslandMap badges={done.map(d => badges.find(b => b.topic === d.topic) ?? d)} /></div>
+      <div className="mb-6"><IslandMap badges={done.map(d => badges.find(b => b.topic === d.topic) ?? d)} examScores={examScores} /></div>
 
       {/* Row 2 — continue + mixed challenge */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+        {island.examIds ? (
+          // On the test island: the next step is a mock paper, not a lesson.
+          <div className="card-comic bg-[#4A6CF7] text-white rounded-2xl p-6 flex flex-col justify-between min-h-[170px]">
+            <div>
+              <span className="bg-[#FFD015] text-[#1a1a1a] font-black text-xs px-3 py-1 rounded-full uppercase tracking-wide">Đến kì thi rồi!</span>
+              <h3 className="font-black text-2xl mt-3 mb-1">📝 Thi học kì 1</h3>
+              <p className="text-blue-200 text-sm font-semibold">
+                10 đề tổng hợp từ đầu năm · đạt từ {EXAM_PASS_SCORE} điểm ở {island.passNeeded} đề để sang học kì 2 · đã đạt {islandProgress(island, done).done}/{island.passNeeded}
+              </p>
+            </div>
+            {(() => {
+              const next = island.examIds.find((id) => (examScores[id] ?? -1) < EXAM_PASS_SCORE) ?? island.examIds[0];
+              return (
+                <Link href={`/mathfun/exams/${next}`}
+                  className="mt-4 bg-[#FFD015] text-[#1a1a1a] font-black px-5 py-2.5 rounded-xl inline-flex items-center gap-2 hover:bg-yellow-300 transition w-fit">
+                  📝 LÀM ĐỀ {island.examIds.indexOf(next) + 1}
+                </Link>
+              );
+            })()}
+          </div>
+        ) : (
         <div className="card-comic bg-[#4A6CF7] text-white rounded-2xl p-6 flex flex-col justify-between min-h-[170px]">
           <div>
             <span className="bg-[#FFD015] text-[#1a1a1a] font-black text-xs px-3 py-1 rounded-full uppercase tracking-wide">
@@ -99,6 +124,7 @@ export default function Home() {
             ⚔️ VÀO TRẬN
           </Link>
         </div>
+        )}
 
         {challengeOpen ? (
           <div className="card-comic bg-[#E85555] text-white rounded-2xl p-6 flex flex-col justify-between min-h-[170px]">
@@ -115,7 +141,7 @@ export default function Home() {
           <div className="card-comic bg-gray-200 text-gray-600 rounded-2xl p-6 flex flex-col justify-between min-h-[170px]">
             <div>
               <h3 className="font-black text-2xl mb-2 tracking-wide">🔒 THỬ THÁCH TỔNG HỢP</h3>
-              <p className="font-semibold">Vượt qua cả 7 đảo để mở rồng thử thách — hạ được rồng thưởng thêm {CHALLENGE_BONUS_MIN} phút đá bóng.</p>
+              <p className="font-semibold">Vượt qua cả 8 đảo để mở rồng thử thách — hạ được rồng thưởng thêm {CHALLENGE_BONUS_MIN} phút đá bóng.</p>
             </div>
             <div className="mt-4">
               <div className="h-3 bg-white rounded-full border-2 border-gray-400 overflow-hidden">

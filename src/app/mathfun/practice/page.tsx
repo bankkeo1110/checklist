@@ -3,6 +3,8 @@
 import { Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { parseVN, sameAnswer } from '@/lib/mathfun/qutil';
+import { loadExamScores } from '@/lib/mathfun/examProgress';
 import { freshQuestion, TOPICS, TOPIC_CATEGORIES, type Topic, type Question, type Category } from '@/lib/mathfun/questions';
 import { shuffle } from '@/lib/mathfun/qutil';
 import { addCredit, clearedTopics, hasClearedBefore, markCleared } from '@/lib/mathfun/footballCredit';
@@ -222,6 +224,9 @@ function PracticeApp() {
     }).catch(() => { setLoaded(true); /* not signed in / offline: practice still works, nothing is recorded */ });
   }, []);
 
+  // Passed mock tests count toward the test island (and so toward the challenge lock).
+  useEffect(() => { void loadExamScores().then(() => setLocalCleared(clearedTopics())); }, []);
+
   useEffect(() => {
     if (phase !== 'setup') return;
     /* eslint-disable react-hooks/set-state-in-effect -- localStorage is only readable after mount */
@@ -307,7 +312,7 @@ function PracticeApp() {
   const handleAnswer = (choice: string) => {
     if (chosen || !question) return;
     setChosen(choice);
-    const correct = choice === question.answer;
+    const correct = sameAnswer(choice, question.answer);
     setIsCorrect(correct);
 
     const newTotal = totalAnswered + 1;
@@ -482,6 +487,19 @@ function PracticeApp() {
         <div className="flex flex-col gap-4 mb-5">
           {ISLANDS.map((island) => {
             const prog = islandProgress(island, done);
+            if (island.examIds) return (
+              <Link key={island.n} href="/mathfun/exams"
+                className={`card-comic rounded-2xl p-4 flex items-center gap-3 hover:-translate-y-0.5 transition ${prog.complete ? 'bg-amber-50' : 'bg-indigo-50'}`}>
+                <span className={`w-7 h-7 rounded-full border-2 border-[#1a1a1a] font-black text-sm flex items-center justify-center shrink-0 ${prog.complete ? 'bg-green-500 text-white' : 'bg-[#FFD015]'}`}>
+                  {prog.complete ? '✓' : island.n}
+                </span>
+                <span className="font-black">{island.icon} {island.title}</span>
+                <span className="text-sm font-bold text-gray-500">10 đề tổng hợp · đạt từ 8 điểm ở {island.passNeeded} đề để qua đảo</span>
+                <span className={`ml-auto shrink-0 text-xs font-black px-2 py-0.5 rounded-full ${prog.complete ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                  {prog.complete ? '👑 ĐÃ VƯỢT QUA' : `${prog.done}/${prog.need} đề đạt`}
+                </span>
+              </Link>
+            );
             return (
             <div key={island.n} className={`card-comic rounded-2xl p-4 ${prog.complete ? 'bg-amber-50' : 'bg-white'}`}>
               <div className="flex items-center gap-2 mb-2.5">
@@ -526,9 +544,9 @@ function PracticeApp() {
           </button>
         ) : (
           <div className="card-comic w-full bg-gray-200 text-gray-500 font-black py-4 px-4 rounded-2xl text-center mb-5">
-            🔒 Thử thách tổng hợp — vượt qua cả 7 đảo để mở
+            🔒 Thử thách tổng hợp — vượt qua cả 8 đảo để mở
             <span className="block text-sm font-bold mt-1">
-              Đã vượt qua {ISLANDS.filter((i) => islandProgress(i, done).complete).length}/7 đảo · mở ra được thưởng thêm {CHALLENGE_BONUS_MIN} phút
+              Đã vượt qua {ISLANDS.filter((i) => islandProgress(i, done).complete).length}/{ISLANDS.length} đảo · mở ra được thưởng thêm {CHALLENGE_BONUS_MIN} phút
             </span>
           </div>
         )}
@@ -680,6 +698,9 @@ function PracticeApp() {
             <p className="text-center font-black text-sm text-amber-600 mb-2">🔁 Câu lúc nãy làm sai — thử lại nào!</p>
           )}
           <p className="font-black text-2xl text-center text-[#1a1a1a] mb-8 leading-snug">{question.question}</p>
+          {question.typed && !Number.isNaN(parseVN(question.answer)) ? (
+            <TypedAnswer key={question.question} chosen={chosen} answer={question.answer} correct={isCorrect} onSubmit={handleAnswer} />
+          ) : (
           <div className="grid grid-cols-2 gap-3">
             {question.choices.map((c) => {
               let cls = 'card-comic-sm border-[#1a1a1a] bg-white hover:bg-yellow-50 hover:border-yellow-400';
@@ -696,6 +717,7 @@ function PracticeApp() {
               );
             })}
           </div>
+          )}
 
           {chosen && (
             <div className="mt-5">
@@ -730,6 +752,50 @@ function PracticeApp() {
           ? `🔁 Còn ${retryLeft} câu sai phải làm lại mới hạ được quái!`
           : points >= 60 ? `Sắp hạ được rồi! Còn ${TARGET_POINTS - points} HP 🔥` : `✅ ${correctCount} · ❌ ${totalAnswered - correctCount}`}
       </div>
+    </div>
+  );
+}
+
+/**
+ * "Điền số": the kid types the number, as on a paper test — no choices to eliminate. On-screen
+ * keys cover phones; the physical keyboard works too ("." is taken as the decimal comma).
+ */
+function TypedAnswer({ chosen, correct, onSubmit }: {
+  chosen: string | null; answer: string; correct: boolean | null; onSubmit: (v: string) => void;
+}) {
+  const [v, setV] = useState('');
+  const clean = (x: string) => x.replace(/\./g, ',').replace(/[^0-9,\s]/g, '').replace(/,(?=.*,)/g, '');
+  const send = () => { if (v.trim() && !chosen) onSubmit(v.trim()); };
+  const key = (k: string) => { if (chosen) return; if (k === '⌫') setV((x) => x.slice(0, -1)); else if (k === 'OK') send(); else setV((x) => clean(x + k)); };
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <div className="flex items-center gap-2 w-full max-w-xs">
+        <input
+          value={chosen ?? v}
+          onChange={(e) => setV(clean(e.target.value))}
+          onKeyDown={(e) => { if (e.key === 'Enter') send(); }}
+          disabled={!!chosen}
+          inputMode="decimal"
+          autoFocus
+          placeholder="Gõ đáp án…"
+          aria-label="Đáp án"
+          className={`flex-1 min-w-0 rounded-xl border-[3px] px-4 py-3 text-center text-2xl font-black outline-none ${
+            chosen ? (correct ? 'border-green-500 bg-green-100' : 'border-red-400 bg-red-100') : 'border-[#1a1a1a] bg-white focus:border-yellow-400'}`}
+        />
+        <button onClick={send} disabled={!!chosen || !v.trim()}
+          className="card-comic-sm bg-[#FFD015] font-black text-lg px-4 py-3 rounded-xl disabled:opacity-40">Trả lời</button>
+      </div>
+      {!chosen && (
+        <>
+          <div className="grid grid-cols-6 gap-1.5 w-full max-w-xs">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ',', '⌫'].map((k) => (
+              <button key={k} onClick={() => key(k)}
+                className="card-comic-sm bg-white rounded-lg py-2 font-black text-lg hover:bg-yellow-50">{k}</button>
+            ))}
+          </div>
+          <p className="text-xs font-semibold text-gray-400">Viết số thập phân bằng dấu phẩy, ví dụ 5,0028. Không cần ghi đơn vị.</p>
+        </>
+      )}
     </div>
   );
 }

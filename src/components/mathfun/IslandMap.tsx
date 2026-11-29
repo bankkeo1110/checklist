@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { LESSONS } from '@/lib/mathfun/curriculum';
 import {
-  ISLANDS, MAP_H, MAP_W, MAP_TITLE, currentIslandNumber, islandProgress,
+  ISLANDS, MAP_H, MAP_W, MAP_TITLE, EXAM_PASS_SCORE, currentIslandNumber, islandProgress,
   type Island,
 } from '@/lib/mathfun/islands';
 
@@ -141,7 +141,8 @@ function IslandNode({
   island: Island; active: boolean; current: boolean;
   progress: ReturnType<typeof islandProgress>; onOpen: () => void;
 }) {
-  const { x, y, n, title, icon, scenery } = island;
+  const { x, y, n, icon, scenery } = island;
+  const title = island.label ?? island.title;
   const labelW = Math.max(90, title.length * 11.5 + 34);
   const iconR = icon.length > 2 ? 26 : 22;
   return (
@@ -217,7 +218,10 @@ function IslandNode({
   );
 }
 
-export default function IslandMap({ badges }: { badges: Cleared[] }) {
+/** Best score (out of 10) per mock exam id, for the test island's sheet. */
+export type ExamScores = Record<string, number>;
+
+export default function IslandMap({ badges, examScores = {} }: { badges: Cleared[]; examScores?: ExamScores }) {
   const [open, setOpen] = useState<number | null>(null);
   const forest = useMemo(() => buildForest(), []);
   const trail = useMemo(() => pathThrough(ISLANDS), []);
@@ -331,7 +335,9 @@ export default function IslandMap({ badges }: { badges: Cleared[] }) {
       </svg>
 
       {selected && (
-        <LessonSheet island={selected} badges={badges} onClose={() => setOpen(null)} />
+        selected.examIds
+          ? <ExamSheet island={selected} scores={examScores} badges={badges} onClose={() => setOpen(null)} />
+          : <LessonSheet island={selected} badges={badges} onClose={() => setOpen(null)} />
       )}
     </div>
   );
@@ -384,6 +390,51 @@ function LessonSheet({ island, badges, onClose }: { island: Island; badges: Clea
                       <div className="text-green-700 mt-0.5">{b.badge ? `${BADGE_EMOJI[b.badge]} ${b.bestScore}%` : ''}</div></>
                     : <span className="text-gray-400">CHƠI ▶</span>}
                 </div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The test island: its mock papers, best score on each, and how many passes are still needed. */
+function ExamSheet({ island, scores, badges, onClose }: { island: Island; scores: ExamScores; badges: Cleared[]; onClose: () => void }) {
+  const prog = islandProgress(island, badges);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-3 sm:p-6" onClick={onClose} role="presentation">
+      <div role="dialog" aria-modal="true" aria-label={`Đảo ${island.n}: ${island.title}`}
+        className="card-comic bg-[#fffaf0] rounded-2xl w-full max-w-lg max-h-full overflow-y-auto p-4 sm:p-5 mf-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start gap-3 mb-3">
+          <div className="w-11 h-11 rounded-full bg-[#FFD015] border-[3px] border-[#1a1a1a] flex items-center justify-center font-black text-xl shrink-0">
+            {prog.complete ? '✓' : island.n}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-black text-xl leading-tight">Đảo {island.n}: {island.title}</h3>
+            <p className="text-sm font-semibold text-gray-500">
+              {island.guard} {island.guardName} · 10 đề tổng hợp từ đầu năm đến cuối học kì 1 · 40 phút · thang điểm 10
+            </p>
+            <p className={`text-sm font-black mt-1 ${prog.complete ? 'text-green-700' : 'text-indigo-700'}`}>
+              {prog.complete ? `🎉 Đã vượt qua kì thi! (${prog.done} đề từ ${EXAM_PASS_SCORE} điểm)` : `Đạt từ ${EXAM_PASS_SCORE} điểm ở ${prog.need} đề để qua đảo · đã đạt ${prog.done}/${prog.need}`}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="card-comic-sm bg-white rounded-lg w-9 h-9 font-black shrink-0 hover:bg-gray-100">✕</button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {(island.examIds ?? []).map((id, i) => {
+            const best = scores[id], passed = best !== undefined && best >= EXAM_PASS_SCORE;
+            return (
+              <Link key={id} href={`/mathfun/exams/${id}`}
+                className={`card-comic-sm rounded-xl p-3 flex items-center gap-2 hover:-translate-y-0.5 transition-all ${passed ? 'bg-green-50 border-green-600' : best !== undefined ? 'bg-amber-50 border-amber-500' : 'bg-white'}`}>
+                <span className="text-xl">{passed ? '✅' : '📝'}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block font-black text-sm">Đề {i + 1}</span>
+                  <span className={`block text-xs font-bold ${passed ? 'text-green-700' : best !== undefined ? 'text-amber-700' : 'text-gray-400'}`}>
+                    {best === undefined ? 'Chưa làm' : `Tốt nhất: ${best.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} điểm`}
+                  </span>
+                </span>
+                <span className="font-black text-xs text-gray-400">LÀM ▶</span>
               </Link>
             );
           })}

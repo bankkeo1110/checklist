@@ -12,6 +12,8 @@ export async function GET() {
       title: e.title,
       grade: e.grade,
       durationMinutes: e.durationMinutes,
+      group: e.group ?? `Toán lớp ${e.grade}`,
+      scored: !!e.scored,
       questionCount: e.questions.length,
       skills: e.skills,
     })),

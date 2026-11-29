@@ -1,3 +1,5 @@
+import { LESSONS } from "../curriculum";
+
 // Short, kid-friendly explanations for every skill tested across the exams —
 // the "Learn" page's content. Keyed by the exact skill label used in each
 // exam's `skills`/question `skill` fields.
@@ -58,6 +60,19 @@ export const SKILL_NOTES: Record<string, string> = {
     "Khi vẽ hai đường thẳng vuông góc, dùng ê-ke: đặt một cạnh góc vuông của ê-ke trùng với đường thẳng đã cho, cạnh còn lại chính là đường vuông góc cần vẽ. Khối hộp chữ nhật xếp từ các khối lập phương có số khối $=$ chiều dài $\\times$ chiều rộng $\\times$ chiều cao (tính theo số khối mỗi chiều).",
 };
 
+// Toán 5 mock-test skills: the written parts of the paper.
+Object.assign(SKILL_NOTES, {
+  "Đặt tính rồi tính (số thập phân)":
+    "Đặt các chữ số cùng hàng thẳng cột, **dấu phẩy thẳng dấu phẩy** khi cộng, trừ (viết thêm chữ số $0$ cho đủ chữ số thập phân). Nhân như số tự nhiên rồi đếm tổng số chữ số thập phân của hai thừa số để đặt dấu phẩy. Chia cho số thập phân: dời dấu phẩy ở số chia sang phải cho hết, dời ở số bị chia cũng bấy nhiêu chữ số.",
+  "Điền số thích hợp (đổi đơn vị)":
+    "Độ dài, khối lượng: mỗi đơn vị gấp $10$ lần đơn vị liền sau (một chữ số). Diện tích: gấp $100$ lần (**hai chữ số**): $5\\,ha\\,28\\,m^2=5{,}0028\\,ha$. Thể tích: gấp $1\\,000$ lần (ba chữ số).",
+  "Giải bài toán có lời văn":
+    "Đọc kĩ đề, gạch chân cái đã cho và cái phải tìm. Viết từng bước: mỗi dòng một câu trả lời, một phép tính, đúng đơn vị. Chú ý các từ \"còn lại\", \"ít hơn\", \"gấp\", \"trung bình cộng\" và đổi cùng đơn vị trước khi tính.",
+  "Tính thuận tiện, tìm x":
+    "Tìm hai số có tổng tròn ($a\\times c+b\\times c=(a+b)\\times c$; nhóm $0{,}25\\times4=1$, $1{,}25\\times8=10$). Tìm x: thừa số $=$ tích $:$ thừa số kia; số bị trừ $=$ hiệu $+$ số trừ; số trừ $=$ số bị trừ $-$ hiệu.",
+});
+
 export function skillNote(skill: string): string | undefined {
-  return SKILL_NOTES[skill];
+  // Lớp 5 papers label their trắc nghiệm questions by lesson: fall back to that lesson's rule.
+  return SKILL_NOTES[skill] ?? LESSONS.find((l) => l.label === skill)?.rule;
 }

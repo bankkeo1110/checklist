@@ -51,11 +51,14 @@ export default function MathText({
   renderBlank?: (index: number) => ReactNode;
 }) {
   const lines = content.split("\n");
+  // Blanks are numbered across the whole content, not per line: a question with one blank on
+  // each of several lines must fill answers[0], answers[1], … rather than answers[0] each time.
+  const offsets = lines.map((_, i) => lines.slice(0, i).reduce((n, l) => n + (l.match(/\{\}/g) ?? []).length, 0));
   return (
     <>
       {lines.map((line, i) => (
         <p key={i} className={i === 0 ? "font-semibold" : "mt-1.5"}>
-          {tokenize(line).map((t, j) => {
+          {tokenize(line).map((t) => (t.kind === "blank" ? { ...t, index: t.index + offsets[i] } : t)).map((t, j) => {
             switch (t.kind) {
               case "text":
                 return <Fragment key={j}>{t.value}</Fragment>;

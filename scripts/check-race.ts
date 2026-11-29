@@ -1,7 +1,7 @@
 // Headless check for the maths race: `npx tsx scripts/check-race.ts`
 // A scripted child drives each stage so the pacing, the rewards and the rival stay honest.
 import { LESSONS } from '../src/lib/mathfun/curriculum';
-import { ISLANDS } from '../src/lib/mathfun/islands';
+import { ISLANDS, LESSON_ISLANDS, sceneryOf } from '../src/lib/mathfun/islands';
 import { generateQuestion } from '../src/lib/mathfun/questions';
 import { CARS, carById } from '../src/lib/race/cars';
 import { POWERS, STREAK_FOR_POWER, THEMES, TRACK, answer, drain, newRace, stars, step, type PowerId } from '../src/lib/race/sim';
@@ -62,11 +62,11 @@ for (const p of POWERS) {
 }
 
 // One stage per lesson, each with scenery, and every stage must produce questions.
-if (THEMES.length !== ISLANDS.length) fail('every island needs its own scenery');
+if (THEMES.length !== LESSON_ISLANDS.length) fail('every lesson island needs its own scenery');
 for (const l of LESSONS) {
   const isl = ISLANDS.find((i) => i.lessonIds.includes(l.id));
   if (!isl) { fail(`${l.id} is on no island, so the race has no scenery for it`); continue; }
-  const r = newRace(l.id, isl.n);
+  const r = newRace(l.id, sceneryOf(isl));
   if (!r.theme) fail(`${l.id}: no theme`);
   const q = generateQuestion(l.id);
   if (!q.choices.includes(q.answer)) fail(`${l.id}: question has no right answer`);
