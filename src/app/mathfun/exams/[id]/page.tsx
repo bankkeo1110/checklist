@@ -6,7 +6,9 @@ import Link from "next/link";
 import MathText from "@/components/mathfun/MathText";
 import { scoreLabel, scoreOf10 } from "@/lib/mathfun/exams/types";
 import { EXAM_PASS_SCORE, HK1_EXAM_IDS } from "@/lib/mathfun/islands";
-import { markCleared } from "@/lib/mathfun/footballCredit";
+import { addCredit, hasClearedBefore, markCleared } from "@/lib/mathfun/footballCredit";
+import { examRewardMinutes } from "@/lib/mathfun/practice-logic";
+import { loadExamScores } from "@/lib/mathfun/examProgress";
 
 type QuestionType = "single" | "multi" | "fill" | "choose";
 
@@ -41,7 +43,11 @@ export default function TakeExamPage() {
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
+  const [rewardMin, setRewardMin] = useState(0);
   const [error, setError] = useState("");
+
+  // Papers already passed (on any device) are marked cleared before submitting, so a redo pays nothing.
+  useEffect(() => { void loadExamScores(); }, []);
 
   useEffect(() => {
     fetch(`/api/mathfun/exams/${id}`)
@@ -82,8 +88,13 @@ export default function TakeExamPage() {
         return;
       }
       setResult(data);
-      // A passed paper counts toward the test island on the map.
-      if (scoreOf10(data.correct, data.total) >= EXAM_PASS_SCORE) markCleared(exam.id);
+      // A passed paper counts toward the test island on the map and, the first time only,
+      // pays football minutes (a redo of an already-passed paper earns nothing).
+      const score10 = scoreOf10(data.correct, data.total);
+      const minutes = hasClearedBefore(exam.id) ? 0 : examRewardMinutes(score10);
+      if (minutes > 0) addCredit(minutes * 60);
+      setRewardMin(minutes);
+      if (score10 >= EXAM_PASS_SCORE) markCleared(exam.id);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setError("Lỗi kết nối. Thử lại nhé.");
@@ -119,6 +130,15 @@ export default function TakeExamPage() {
                 ? `✅ Đạt! Đề này được tính vào đảo Thi học kì 1.`
                 : `Cần từ ${EXAM_PASS_SCORE} điểm để đề được tính vào đảo Thi học kì 1 — xem lại câu sai rồi làm lại nhé!`}
             </p>
+          )}
+          {rewardMin > 0 ? (
+            <p className="mt-2 inline-block rounded-xl bg-green-100 border-2 border-green-400 px-3 py-1 font-black text-green-700">
+              ⚽ +{rewardMin} phút đá bóng!
+            </p>
+          ) : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? (
+            <p className="mt-2 text-sm font-bold text-gray-500">Đề này đã đạt từ trước nên lần làm lại không cộng thêm phút.</p>
+          ) : (
+            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút đá bóng (10 điểm: 7 phút · 9 điểm: 5 phút · 8 điểm: 4 phút).</p>
           )}
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-left">
             {Object.entries(result.bySkill).map(([skill, s]) => (

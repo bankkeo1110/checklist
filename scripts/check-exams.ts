@@ -80,3 +80,11 @@ if (hash() !== hash()) fail('papers differ between two imports — server gradin
 
 console.log(`${papers.length} papers · ${resolved} blanks re-solved independently`);
 console.log(bad ? `${bad} problem(s)` : 'all ok');
+
+// Football minutes for a first pass of a paper.
+import { examRewardMinutes } from '../src/lib/mathfun/practice-logic';
+{
+  const cases: [number, number][] = [[10, 7], [9.75, 5], [9, 5], [8.75, 4], [8, 4], [7.75, 0], [0, 0]];
+  for (const [s, m] of cases) if (examRewardMinutes(s) !== m) { console.error(`examRewardMinutes(${s}) = ${examRewardMinutes(s)}, want ${m}`); process.exit(1); }
+  console.log('exam reward minutes ok');
+}
