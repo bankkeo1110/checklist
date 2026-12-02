@@ -86,5 +86,7 @@ import { examRewardMinutes } from '../src/lib/mathfun/practice-logic';
 {
   const cases: [number, number][] = [[10, 5], [9.75, 4], [9, 4], [8.75, 3], [8, 3], [7.75, 0], [0, 0]];
   for (const [s, m] of cases) if (examRewardMinutes(s) !== m) { console.error(`examRewardMinutes(${s}) = ${examRewardMinutes(s)}, want ${m}`); process.exit(1); }
+  for (const [s, m] of [[10, 2.5], [9, 2], [8, 1.5], [7.75, 0]] as [number, number][])
+    if (examRewardMinutes(s, true) !== m) { console.error(`redo examRewardMinutes(${s}) = ${examRewardMinutes(s, true)}, want ${m}`); process.exit(1); }
   console.log('exam reward minutes ok');
 }

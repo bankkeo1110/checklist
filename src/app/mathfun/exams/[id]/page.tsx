@@ -121,6 +121,7 @@ export default function TakeExamPage() {
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [rewardMin, setRewardMin] = useState(0);
+  const [rewardRedo, setRewardRedo] = useState(false);
   const [error, setError] = useState("");
   const [key, setKey] = useState<string | null>(null);
   const [history, setHistory] = useState<SubmitResult[]>([]); // newest first
@@ -245,7 +246,8 @@ export default function TakeExamPage() {
       // A passed paper counts toward the test island on the map and, the first time only,
       // pays football minutes (a redo of an already-passed paper earns nothing).
       const score10 = scoreOf10(data.correct, data.total);
-      const minutes = hasClearedBefore(exam.id) ? 0 : examRewardMinutes(score10);
+      const minutes = examRewardMinutes(score10, history.length > 0 || hasClearedBefore(exam.id));
+      setRewardRedo(history.length > 0 || hasClearedBefore(exam.id));
       if (minutes > 0) addCredit(minutes * 60);
       setRewardMin(minutes);
       if (score10 >= EXAM_PASS_SCORE) markCleared(exam.id);
@@ -343,12 +345,10 @@ export default function TakeExamPage() {
           )}
           {!justSubmitted ? null : rewardMin > 0 ? (
             <p className="mt-2 inline-block rounded-xl bg-green-100 border-2 border-green-400 px-3 py-1 font-black text-green-700">
-              ⚽ +{rewardMin} phút đá bóng!
+              ⚽ +{rewardMin.toLocaleString("vi-VN")} phút đá bóng!{rewardRedo && " (làm lại nên được 1/2)"}
             </p>
-          ) : scoreOf10(result.correct, result.total) >= EXAM_PASS_SCORE ? (
-            <p className="mt-2 text-sm font-bold text-gray-500">Đề này đã đạt từ trước nên lần làm lại không cộng thêm phút.</p>
           ) : (
-            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút đá bóng (10 điểm: 5 phút · 9 điểm: 4 phút · 8 điểm: 3 phút).</p>
+            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút đá bóng (10 điểm: 5 phút · 9 điểm: 4 phút · 8 điểm: 3 phút; làm lại được 1/2).</p>
           )}
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-left">
             {Object.entries(result.bySkill).map(([skill, s]) => (

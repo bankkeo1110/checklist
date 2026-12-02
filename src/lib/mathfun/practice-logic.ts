@@ -44,11 +44,13 @@ export function rewardMinutes(wrong: number): number {
 }
 
 /**
- * Football minutes for the first pass (≥ 8 điểm) of an exam paper, by score out of 10:
- * 10 → 5, 9 – 9,75 → 4, 8 – 8,75 → 3; below 8 earns nothing (redo it to pass).
+ * Football minutes for an exam paper scoring ≥ 8 điểm, by score out of 10:
+ * 10 → 5, 9 – 9,75 → 4, 8 – 8,75 → 3; below 8 earns nothing. A redo (any attempt after the
+ * first on that paper) earns half: 2,5 / 2 / 1,5.
  */
-export function examRewardMinutes(score10: number): number {
-  return score10 >= 10 ? 5 : score10 >= 9 ? 4 : score10 >= 8 ? 3 : 0;
+export function examRewardMinutes(score10: number, redo = false): number {
+  const full = score10 >= 10 ? 5 : score10 >= 9 ? 4 : score10 >= 8 ? 3 : 0;
+  return redo ? full / 2 : full;
 }
 
 /** Extra minutes for beating the mixed challenge, which only opens once all 7 islands are done. */
