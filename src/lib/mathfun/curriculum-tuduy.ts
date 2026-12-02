@@ -32,6 +32,45 @@ export const TU_DUY: Record<string, Tpl[]> = {
       );
     }],
   ],
+  'kn-hon-so-phan-so': [
+    ['Tư duy: cộng hỗn số với phân số', () => {
+      const b = pick([3, 4, 5, 6, 8]), w = rand(1, 5), a = coprime(b), c = rand(b + 1, 3 * b), n = w * b + a, t = n + c;
+      const mix = (x: number) => { const g = gcd(x % b, b); return x % b === 0 ? `${x / b}` : `${Math.floor(x / b)} ${(x % b) / g}/${b / g}`; };
+      return strQ(
+        `Can thứ nhất có ${w} ${a}/${b} lít nước. Can thứ hai có ${c}/${b} lít nước. Hỏi cả hai can có bao nhiêu lít nước? (viết kết quả dạng hỗn số hoặc số tự nhiên)`,
+        mix(t), [mix(t + b), mix(w + a + c), `${w} ${a + c}/${b}`, mix(t - b)].filter((x) => x !== mix(t)),
+        B(`Đổi hỗn số ra phân số: ${w} ${a}/${b} = (${w} × ${b} + ${a})/${b} = ${n}/${b}.`, `Cộng hai phân số cùng mẫu: ${n}/${b} + ${c}/${b} = ${t}/${b}.`, `Đổi ra hỗn số (rút gọn nếu được): ${t} : ${b} = ${Math.floor(t / b)} dư ${t % b} → ${mix(t)} lít.`),
+      );
+    }],
+    ['Tư duy: cắt dây — thương là phần nguyên, số dư là phần thừa', () => {
+      const b = pick([4, 5, 6, 7, 8]), w = rand(3, 12), a = coprime(b), n = w * b + a;
+      return strQ(
+        `Một sợi dây dài ${n}/${b} m. Cắt thành các đoạn dài 1 m. Hỏi cắt được nhiều nhất bao nhiêu đoạn và còn thừa bao nhiêu mét?`,
+        `${w} đoạn, thừa ${a}/${b} m`, [`${w + 1} đoạn, thừa ${a}/${b} m`, `${a} đoạn, thừa ${w}/${b} m`, `${w} đoạn, thừa ${b - a}/${b} m`, `${n} đoạn, thừa 0 m`],
+        B(`Viết ${n}/${b} thành hỗn số: ${n} : ${b} = ${w} dư ${a}, nên ${n}/${b} m = ${w} ${a}/${b} m.`, `Phần nguyên ${w} là số đoạn 1 m cắt được; phần phân số ${a}/${b} m là đoạn còn thừa (ngắn hơn 1 m).`),
+      );
+    }],
+  ],
+  'kn-nhan-chia-nham': [
+    ['Tư duy: × 1 000 rồi chia 10', () => {
+      const g = pick([125, 25, 75, 35, 45, 65, 15, 175, 225]); // one bag = g/1000 kg
+      return decQ(
+        `Mỗi gói kẹo nặng ${dec(g, 3)} kg. Người ta xếp 1 000 gói kẹo đều vào 10 thùng. Hỏi mỗi thùng nặng bao nhiêu ki-lô-gam kẹo?`,
+        g, 1,
+        B(`1 000 gói nặng: ${dec(g, 3)} × 1 000 = ${fmt(g)} kg (dời phẩy sang phải 3 chữ số).`, `Mỗi thùng: ${fmt(g)} : 10 = ${dec(g, 1)} kg (dời phẩy sang trái 1 chữ số).`),
+        [g * 10, g * 100, Math.round(g / 10) || g + 10],
+      );
+    }],
+    ['Tư duy: × 100 rồi lấy 0,1 để giảm giá', () => {
+      const price = 500 * rand(9, 39), total = price * 100, off = total / 10, ans = total - off;
+      return numQ(
+        `Một quyển vở giá ${fmt(price)} đồng. Cô giáo mua 100 quyển và được giảm 0,1 tổng số tiền. Hỏi cô giáo phải trả bao nhiêu tiền?`,
+        ans,
+        B(`Tiền 100 quyển: ${fmt(price)} × 100 = ${fmt(total)} đồng.`, `Số tiền được giảm: ${fmt(total)} × 0,1 = ${fmt(off)} đồng (dời phẩy sang trái 1 chữ số).`, `Phải trả: ${fmt(total)} − ${fmt(off)} = ${fmt(ans)} đồng.`),
+        [off, total, total - price, total + off],
+      );
+    }],
+  ],
   'hk1-on-tap-phan-so': [
     ['Tư duy: phân số của phần còn lại', () => {
       const b = pick([3, 4, 5]), a = coprime(b), d = pick([2, 3, 4]), c = coprime(d), k = rand(2, 6);

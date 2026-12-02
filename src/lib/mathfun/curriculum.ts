@@ -1,6 +1,6 @@
 import { LESSONS_HK1 } from './curriculum-hk1';
 import { LESSONS_HK2 } from './curriculum-hk2';
-import { LESSON_SO_TU_NHIEN } from './curriculum-kn';
+import { LESSON_HON_SO, LESSON_NHAN_CHIA_NHAM, LESSON_SO_TU_NHIEN } from './curriculum-kn';
 import { THINK_SHARE, TU_DUY } from './curriculum-tuduy';
 import { EXAM_LEVEL, EXAM_SHARE } from './curriculum-exam';
 import { pick, type Lesson } from './qutil';
@@ -15,7 +15,7 @@ const KNTT_SEMESTER: Record<string, 1 | 2> = { 'hk2-hinh-tron': 1, 'hk1-ti-so-ph
  * Every lesson mixes three levels, like a real test: ~40% basic drill (nhận biết), ~35% exam-level
  * items (EXAM_LEVEL, mostly typed answers) and ~25% multi-step tư duy word problems.
  */
-export const LESSONS: Lesson[] = [LESSON_SO_TU_NHIEN, ...LESSONS_HK1, ...LESSONS_HK2].map((l) => {
+export const LESSONS: Lesson[] = [LESSON_SO_TU_NHIEN, LESSON_HON_SO, LESSON_NHAN_CHIA_NHAM, ...LESSONS_HK1, ...LESSONS_HK2].map((l) => {
   const think = TU_DUY[l.id] ?? [], exam = EXAM_LEVEL[l.id] ?? [];
   return {
     ...l,

@@ -4,6 +4,7 @@
 // motion problems. A template marked `true` is answered by typing the number (điền số),
 // as on paper, instead of picking one of four.
 import type { Question } from './questions';
+import { shift } from './curriculum-kn';
 import { fmt, dec, numQ, strQ, fracQ, decQ, rand, pick, shuffle, gcd, steps, dur, clock, isInt } from './qutil';
 
 export type ETpl = [kind: string, gen: () => Question, typed?: boolean];
@@ -23,6 +24,42 @@ const cmpQ = (q: string, left: number, right: number, expl: string) =>
   strQ(q, left > right ? '>' : left < right ? '<' : '=', CMP, expl);
 
 export const EXAM_LEVEL: Record<string, ETpl[]> = {
+  'kn-hon-so-phan-so': [
+    ['Viết hỗn số thành phân số (điền tử số)', () => {
+      const b = pick([3, 4, 5, 6, 7, 8, 9, 11, 12]), w = rand(2, 15);
+      let a = rand(1, b - 1); while (gcd(a, b) !== 1) a = rand(1, b - 1);
+      const n = w * b + a;
+      return numQ(`Điền số thích hợp: ${w} ${a}/${b} = ?/${b}`, n, `Tử số = ${w} × ${b} + ${a} = ${n}.`, [w * a + b, w + a, w * b, n - 1]);
+    }, TYPED],
+    ['Hỗn số nhân với mẫu số của nó', () => {
+      const b = pick([3, 4, 5, 6, 7, 8, 9]), w = rand(2, 12);
+      let a = rand(1, b - 1); while (gcd(a, b) !== 1) a = rand(1, b - 1);
+      const n = w * b + a;
+      return numQ(`Tính: ${w} ${a}/${b} × ${b} = ?`, n,
+        B(`Đổi hỗn số ra phân số: ${w} ${a}/${b} = ${n}/${b}.`, `${n}/${b} × ${b} = ${n}.`), [w * b, w * a, n + b, w + a]);
+    }, TYPED],
+  ],
+  'kn-nhan-chia-nham': [
+    ['Tính nhẩm với 10; 100; 1 000; 0,1; 0,01; 0,001', () => {
+      const p = rand(1, 3); let s0 = 0; do { s0 = rand(11, 99_999); } while (s0 % 10 === 0);
+      const k = rand(1, 3), mul = Math.random() < 0.5, small = Math.random() < 0.5;
+      const op = mul ? '×' : ':', by = small ? ['0,1', '0,01', '0,001'][k - 1] : ['10', '100', '1 000'][k - 1];
+      const right = mul !== small; // × 10… and : 0,1… move the comma right
+      const at = (j: number) => dec(...shift(s0, p, j));
+      const q = at(right ? k : -k);
+      // the slips: comma moved the wrong way or by one place too many / too few
+      return strQ(`Tính nhẩm: ${dec(s0, p)} ${op} ${by} = ?`, q, [at(right ? -k : k), at(right ? k + 1 : -k - 1), at(right ? k - 1 : 1 - k), at(right ? k + 2 : -k - 2)],
+        `${mul ? 'Nhân' : 'Chia'} ${mul ? 'với' : 'cho'} ${by}: dời dấu phẩy sang **${right ? 'phải' : 'trái'}** ${k} chữ số → ${q}.`);
+    }, TYPED],
+    ['Tính nhẩm hai bước (× 100 rồi : 0,1…)', () => {
+      const p = 2; let s0 = 0; do { s0 = rand(101, 9_999); } while (s0 % 10 === 0);
+      const [a, ka] = pick<[string, number]>([['10', 1], ['100', 2], ['1 000', 3]]), [b2, kb] = pick<[string, number]>([['0,1', 1], ['0,01', 2]]);
+      const mid = ka - p >= 0 ? s0 * 10 ** (ka - p) : s0, midP = Math.max(0, p - ka);
+      const ans = dec(mid * 10 ** kb, midP);
+      return strQ(`Tính nhẩm: ${dec(s0, p)} × ${a} : ${b2} = ?`, ans, [dec(mid, midP), dec(mid, midP + kb), dec(s0, p + kb), dec(mid * 10 ** (kb + 1), midP)].filter((x) => x !== ans),
+        B(`${dec(s0, p)} × ${a} = ${dec(mid, midP)} (dời phẩy sang phải ${ka} chữ số).`, `${dec(mid, midP)} : ${b2} = ${ans} (chia cho ${b2} là nhân với ${b2 === '0,1' ? '10' : '100'}).`));
+    }, TYPED],
+  ],
   'kn-on-tap-so-tu-nhien': [
     ['Tính thuận tiện: a × b + c × a (số tự nhiên)', () => {
       const a = rand(12, 2025), b = rand(11, 89), c = 100 - b, ans = a * 100;

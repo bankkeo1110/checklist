@@ -33,6 +33,11 @@ export const FORMULAS: Record<string, Formula[]> = {
     F('Hỗn số', '$w\\dfrac{a}{b}=\\dfrac{w\\times b+a}{b}$'),
     F('Phân số thập phân', 'Mẫu số $10;100;1000$: $\\dfrac{7}{25}=\\dfrac{7\\times4}{25\\times4}=\\dfrac{28}{100}=0{,}28$'),
   ],
+  'Đổi hỗn số và phân số': [
+    F('Hỗn số → phân số', '$w\\dfrac{a}{b}=\\dfrac{w\\times b+a}{b}$ (phần nguyên × mẫu + tử, giữ mẫu)'),
+    F('Phân số → hỗn số', 'Tử chia mẫu: **thương** là phần nguyên, **số dư** là tử số, giữ mẫu: $\\dfrac{17}{4}=4\\dfrac{1}{4}$'),
+  ],
+  'Nhân, chia nhẩm với 10; 100; 0,1; 0,01…': [X10, F('Chia cho 0,5; 0,25', '$:0{,}5=\\times2$; $:0{,}25=\\times4$')],
   'Khái niệm số thập phân': [
     F('Các hàng', 'Phần nguyên , phần mười – phần trăm – phần nghìn: $0{,}1=\\dfrac{1}{10}$; $0{,}01=\\dfrac{1}{100}$; $0{,}001=\\dfrac{1}{1000}$'),
     F('Giá trị chữ số', 'Chữ số ở hàng phần trăm có giá trị bằng chữ số đó $\\times0{,}01$ (ví dụ $5$ ở hàng phần trăm $=0{,}05$)'),

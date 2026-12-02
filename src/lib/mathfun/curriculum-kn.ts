@@ -1,7 +1,7 @@
 // Lessons the Kết nối tri thức book has that the older curriculum files don't:
 // Chủ đề 1, Bài 1–2 — ôn tập số tự nhiên và các phép tính với số tự nhiên.
 import { pickK } from './kinds';
-import { fmt, numQ, strQ, rand, pick, shuffle, type Lesson } from './qutil';
+import { fmt, dec, gcd, numQ, strQ, rand, pick, shuffle, type Lesson } from './qutil';
 
 const HANG = ['đơn vị', 'chục', 'trăm', 'nghìn', 'chục nghìn', 'trăm nghìn', 'triệu', 'chục triệu'];
 
@@ -73,4 +73,137 @@ export const LESSON_SO_TU_NHIEN: Lesson = {
     { q: 'Làm tròn $4\\,386\\,512$ đến hàng nghìn.', a: 'Chữ số hàng trăm là $5\\ge5$ nên làm tròn lên: $4\\,387\\,000$.' },
   ],
   gen: soTuNhien,
+};
+
+// ─── Hỗn số ⇄ phân số ────────────────────────────────────────────────────────
+
+/** A mixed number w a/b with 0 < a < b and a/b in lowest terms. */
+export function mixed(): [w: number, a: number, b: number] {
+  const b = rand(2, 12);
+  let a = rand(1, b - 1);
+  while (gcd(a, b) !== 1) a = rand(1, b - 1);
+  return [rand(1, 9), a, b];
+}
+
+const honSo = () => pickK('honSo', [
+  // Hỗn số → phân số
+  () => {
+    const [w, a, b] = mixed(), n = w * b + a;
+    return strQ(`Viết hỗn số ${w} ${a}/${b} thành phân số:`, `${n}/${b}`,
+      [`${w * a + b}/${b}`, `${w + a}/${b}`, `${w * b - a}/${b}`, `${n}/${b * w}`, `${n + b}/${b}`],
+      `Tử số = phần nguyên × mẫu số + tử số = ${w} × ${b} + ${a} = ${n}; giữ nguyên mẫu số ${b}. Vậy ${w} ${a}/${b} = ${n}/${b}.`);
+  },
+  // Phân số → hỗn số
+  () => {
+    const [w, a, b] = mixed(), n = w * b + a;
+    return strQ(`Viết phân số ${n}/${b} thành hỗn số:`, `${w} ${a}/${b}`,
+      [`${w + 1} ${a}/${b}`, `${a} ${w}/${b}`, `${w} ${b - a}/${b}`, `${w - 1 || w + 2} ${a}/${b}`, `${w} ${a}/${b + 1}`, `${w + 2} ${a}/${b}`],
+      `Lấy tử chia mẫu: ${n} : ${b} = ${w} (dư ${a}). Thương ${w} là phần nguyên, số dư ${a} là tử số, mẫu số giữ nguyên ${b}: ${n}/${b} = ${w} ${a}/${b}.`);
+  },
+  // Điền tử số còn thiếu
+  () => {
+    const [w, a, b] = mixed(), n = w * b + a;
+    return numQ(`Điền tử số thích hợp: ${w} ${a}/${b} = ?/${b}`, n,
+      `${w} × ${b} + ${a} = ${n}, nên ${w} ${a}/${b} = ${n}/${b}.`, [w * a + b, w + a, w * b, n + b]);
+  },
+  // Phần nguyên của phân số
+  () => {
+    const [w, a, b] = mixed(), n = w * b + a;
+    return numQ(`Phân số ${n}/${b} viết thành hỗn số thì phần nguyên là:`, w,
+      `${n} : ${b} = ${w} (dư ${a}), nên ${n}/${b} = ${w} ${a}/${b}: phần nguyên là ${w}.`, [w + 1, a, b, n - b]);
+  },
+  // So sánh hỗn số với phân số
+  () => {
+    const [w, a, b] = mixed(), n = w * b + a, m = n + pick([-2, -1, 0, 1, 2]);
+    const sign = n > m ? '>' : n < m ? '<' : '=';
+    return strQ(`Điền dấu thích hợp: ${w} ${a}/${b} ... ${m}/${b}`, sign, ['>', '<', '='],
+      `Đổi hỗn số ra phân số: ${w} ${a}/${b} = ${n}/${b}. Hai phân số cùng mẫu ${b}, so sánh tử số: ${n} ${sign} ${m}.`);
+  },
+]);
+
+export const LESSON_HON_SO: Lesson = {
+  id: 'kn-hon-so-phan-so', semester: 1, label: 'Đổi hỗn số và phân số', emoji: '🔁', color: 'bg-fuchsia-100 border-fuchsia-400 text-fuchsia-800',
+  description: 'Viết hỗn số thành phân số, phân số thành hỗn số, so sánh',
+  rule: '**Hỗn số → phân số**: tử số $=$ phần nguyên $\\times$ mẫu số $+$ tử số, mẫu số giữ nguyên: $2\\dfrac{3}{5}=\\dfrac{2\\times5+3}{5}=\\dfrac{13}{5}$.\n**Phân số → hỗn số** (tử lớn hơn mẫu): lấy tử chia mẫu; **thương** là phần nguyên, **số dư** là tử số, mẫu số giữ nguyên: $\\dfrac{17}{4}=4\\dfrac{1}{4}$ vì $17:4=4$ dư $1$.\n**So sánh, tính toán** với hỗn số: đổi ra phân số trước rồi làm như với phân số.',
+  examples: [
+    { q: 'Viết $3\\dfrac{2}{7}$ thành phân số.', a: '$3\\times7+2=23$, vậy $3\\dfrac{2}{7}=\\dfrac{23}{7}$.' },
+    { q: 'Viết $\\dfrac{29}{6}$ thành hỗn số.', a: '$29:6=4$ dư $5$, vậy $\\dfrac{29}{6}=4\\dfrac{5}{6}$.' },
+    { q: 'So sánh $2\\dfrac{1}{3}$ và $\\dfrac{8}{3}$.', a: '$2\\dfrac{1}{3}=\\dfrac{7}{3}<\\dfrac{8}{3}$.' },
+  ],
+  gen: honSo,
+};
+
+// ─── Nhân, chia nhẩm với 10; 100; 1 000 và 0,1; 0,01; 0,001 ───────────────────
+
+/** A decimal as [scaled, places] with a non-zero last digit, e.g. [4725, 2] = 47,25. */
+export function someDec(): [number, number] {
+  const p = rand(1, 3);
+  let s = 0;
+  do { s = rand(10 ** p / 10 + 1, 10 ** (p + 2)); } while (s % 10 === 0);
+  return [s, p];
+}
+/** The decimal [s, p] times 10^k (k < 0 divides), still as [scaled, places]. */
+export const shift = (s: number, p: number, k: number): [number, number] =>
+  p - k >= 0 ? [s, p - k] : [s * 10 ** (k - p), 0];
+const TEN = ['10', '100', '1 000'], TENTH = ['0,1', '0,01', '0,001'];
+const show = ([s, p]: [number, number]) => dec(s, p);
+/** Answer for "x × 10^k" and the slips: wrong number of places, wrong direction. */
+const shiftQ = (question: string, x: [number, number], k: number, how: string) => {
+  const ans = show(shift(...x, k));
+  const wrong = [k + 1, k - 1, -k, k + (k > 0 ? 2 : -2), k - (k > 0 ? 2 : -2)].map((j) => show(shift(...x, j)));
+  return strQ(question, ans, wrong, how);
+};
+
+const nhanChiaNham = () => pickK('nhanChiaNham', [
+  // × 10; 100; 1000
+  () => {
+    const x = someDec(), k = rand(1, 3);
+    return shiftQ(`Tính nhẩm: ${show(x)} × ${TEN[k - 1]} = ?`, x, k,
+      `Nhân với ${TEN[k - 1]} (có ${k} chữ số 0): dời dấu phẩy sang **phải** ${k} chữ số (thiếu thì viết thêm 0): ${show(x)} × ${TEN[k - 1]} = ${show(shift(...x, k))}.`);
+  },
+  // × 0,1; 0,01; 0,001
+  () => {
+    const x = someDec(), k = rand(1, 3);
+    return shiftQ(`Tính nhẩm: ${show(x)} × ${TENTH[k - 1]} = ?`, x, -k,
+      `Nhân với ${TENTH[k - 1]} cũng là chia cho ${TEN[k - 1]}: dời dấu phẩy sang **trái** ${k} chữ số (thiếu thì viết thêm 0 ở trước): ${show(shift(...x, -k))}.`);
+  },
+  // : 10; 100; 1000
+  () => {
+    const x = someDec(), k = rand(1, 3);
+    return shiftQ(`Tính nhẩm: ${show(x)} : ${TEN[k - 1]} = ?`, x, -k,
+      `Chia cho ${TEN[k - 1]}: dời dấu phẩy sang **trái** ${k} chữ số: ${show(x)} : ${TEN[k - 1]} = ${show(shift(...x, -k))}.`);
+  },
+  // : 0,1; 0,01; 0,001
+  () => {
+    const x = someDec(), k = rand(1, 3);
+    return shiftQ(`Tính nhẩm: ${show(x)} : ${TENTH[k - 1]} = ?`, x, k,
+      `Chia cho ${TENTH[k - 1]} cũng là nhân với ${TEN[k - 1]}: dời dấu phẩy sang **phải** ${k} chữ số: ${show(x)} : ${TENTH[k - 1]} = ${show(shift(...x, k))}.`);
+  },
+  // Tìm số còn thiếu: x × ? = y
+  () => {
+    const x = someDec(), k = pick([1, 2, 3, -1, -2, -3]), y = show(shift(...x, k));
+    const ans = k > 0 ? TEN[k - 1] : TENTH[-k - 1];
+    return strQ(`Điền số thích hợp: ${show(x)} × ? = ${y}`, ans, [...TEN, ...TENTH],
+      `Từ ${show(x)} đến ${y} dấu phẩy dời sang ${k > 0 ? 'phải' : 'trái'} ${Math.abs(k)} chữ số, tức là nhân với ${ans}.`);
+  },
+  // Chia nhẩm cho 0,5; 0,25
+  () => {
+    const x = someDec(), [d, m] = pick<[string, number]>([['0,5', 2], ['0,25', 4]]);
+    const [s, p] = x, ans = dec(s * m, p);
+    return strQ(`Tính nhẩm: ${show(x)} : ${d} = ?`, ans, [dec(s, p + 1), dec(s * m, p + 1), dec(s * 5, p + (m === 2 ? 1 : 2)), dec(s * m * 10, p), dec(s * m, p + 2), dec(s, Math.max(0, p - 1))],
+      `Chia cho ${d} bằng nhân với ${m} (vì ${d} = 1/${m}): ${show(x)} × ${m} = ${ans}.`);
+  },
+]);
+
+export const LESSON_NHAN_CHIA_NHAM: Lesson = {
+  id: 'kn-nhan-chia-nham', semester: 1, label: 'Nhân, chia nhẩm với 10; 100; 0,1; 0,01…', emoji: '🎯', color: 'bg-teal-100 border-teal-400 text-teal-800',
+  description: 'Dời dấu phẩy khi nhân, chia với 10; 100; 1 000; 0,1; 0,01; 0,001; chia cho 0,5; 0,25',
+  rule: '**Nhân với $10; 100; 1\\,000$** hoặc **chia cho $0{,}1; 0{,}01; 0{,}001$**: dời dấu phẩy sang **phải** $1; 2; 3$ chữ số (thiếu thì viết thêm $0$).\n**Chia cho $10; 100; 1\\,000$** hoặc **nhân với $0{,}1; 0{,}01; 0{,}001$**: dời dấu phẩy sang **trái** $1; 2; 3$ chữ số (thiếu thì viết thêm $0$ ở trước).\nSố chữ số dời $=$ số chữ số $0$ của $10; 100; 1\\,000$ $=$ số chữ số sau dấu phẩy của $0{,}1; 0{,}01; 0{,}001$.\n**Chia cho $0{,}5$** $=$ nhân với $2$; **chia cho $0{,}25$** $=$ nhân với $4$.',
+  examples: [
+    { q: '$3{,}47\\times100$', a: 'Dời phẩy sang phải $2$ chữ số: $347$.' },
+    { q: '$25{,}6\\times0{,}01$', a: 'Dời phẩy sang trái $2$ chữ số: $0{,}256$.' },
+    { q: '$4{,}5:0{,}1$', a: 'Chia cho $0{,}1$ là nhân với $10$: $45$.' },
+    { q: '$7{,}2:0{,}5$', a: 'Chia cho $0{,}5$ là nhân với $2$: $14{,}4$.' },
+  ],
+  gen: nhanChiaNham,
 };

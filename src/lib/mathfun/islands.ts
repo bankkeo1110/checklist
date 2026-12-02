@@ -35,11 +35,11 @@ export const MAP_TITLE = 'TOÁN LỚP 5 · KHO BÁU TRONG RỪNG SÂU';
 // end-of-HK1 test, 6–8 are học kì 2 (Chủ đề 7–12).
 export const ISLANDS: Island[] = [
   { n: 1, title: 'Ôn tập và bổ sung', label: 'Ôn tập', icon: '½', x: 120, y: 590, scenery: 'palm', guard: '🦀', guardName: 'Cua Kẹp Phân Số',
-    lessonIds: ['kn-on-tap-so-tu-nhien', 'hk1-on-tap-phan-so'] },
+    lessonIds: ['kn-on-tap-so-tu-nhien', 'hk1-on-tap-phan-so', 'kn-hon-so-phan-so'] },
   { n: 2, title: 'Số thập phân · Đo diện tích', label: 'Số thập phân', icon: '0,5', x: 315, y: 480, scenery: 'palm', guard: '🐙', guardName: 'Bạch Tuộc Dấu Phẩy',
     lessonIds: ['hk1-so-thap-phan', 'hk1-so-sanh-lam-tron-stp', 'hk1-don-vi-do', 'hk1-dien-tich-ha'] },
   { n: 3, title: 'Phép tính với số thập phân', label: 'Phép tính', icon: '×÷', x: 160, y: 300, scenery: 'palm', guard: '🐡', guardName: 'Cá Nóc Phép Tính',
-    lessonIds: ['hk1-cong-tru-stp', 'hk1-nhan-stp', 'hk1-chia-stp'] },
+    lessonIds: ['hk1-cong-tru-stp', 'hk1-nhan-stp', 'hk1-chia-stp', 'kn-nhan-chia-nham'] },
   { n: 4, title: 'Hình phẳng · Chu vi, diện tích', label: 'Hình phẳng', icon: '△', x: 415, y: 225, scenery: 'mountain', guard: '🦍', guardName: 'Khỉ Đột Thước Dây',
     lessonIds: ['hk1-hinh-tam-giac', 'hk1-hinh-thang', 'hk2-hinh-tron', 'hk1-bai-toan-tong-hop'] },
   { n: 5, title: 'Thi học kì 1', label: 'THI HỌC KÌ 1', icon: '📝', x: 640, y: 345, scenery: 'chest', guard: '🦉', guardName: 'Cú Mèo Giám Thị',
