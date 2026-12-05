@@ -4,6 +4,7 @@ import { LESSON_HON_SO, LESSON_NHAN_CHIA_NHAM, LESSON_SO_TU_NHIEN } from './curr
 import { THINK_SHARE, TU_DUY } from './curriculum-tuduy';
 import { EXAM_LEVEL, EXAM_SHARE } from './curriculum-exam';
 import { pick, type Lesson } from './qutil';
+import { THEORY } from './theory';
 
 /**
  * Topics the Kết nối tri thức book teaches in the other semester than the older curriculum files
@@ -19,6 +20,7 @@ export const LESSONS: Lesson[] = [LESSON_SO_TU_NHIEN, LESSON_HON_SO, LESSON_NHAN
   const think = TU_DUY[l.id] ?? [], exam = EXAM_LEVEL[l.id] ?? [];
   return {
     ...l,
+    ...THEORY[l.id],
     semester: KNTT_SEMESTER[l.id] ?? l.semester,
     gen: () => {
       const r = Math.random();

@@ -63,7 +63,12 @@ export default function MathText({
               case "text":
                 return <Fragment key={j}>{t.value}</Fragment>;
               case "bold":
-                return <strong key={j}>{t.value}</strong>;
+                // bold text may hold $..$ math ("**Nhân với $10;100$**")
+                return (
+                  <strong key={j}>
+                    {t.value.split(/\$([^$]+)\$/).map((part, k) => (k % 2 ? <Math key={k} tex={part} /> : part))}
+                  </strong>
+                );
               case "math":
                 return <Math key={j} tex={t.value} />;
               case "image":
