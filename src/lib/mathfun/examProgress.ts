@@ -16,8 +16,28 @@ export function bestScores(attempts: ExamAttemptLite[]): Record<string, number> 
   return best;
 }
 
-/** Fetch this student's attempts; mark passed papers cleared. Never throws. */
+const APPLIED_KEY = 'mathfun_resets_applied_v1';
+const PRACTICE_SAVES = 'mathapp_session_progress_v3';
+
+/** Phần a parent restarted since this device last looked: forget them as cleared and drop their saved fights. */
+export async function syncResets(): Promise<void> {
+  try {
+    const { resets } = await fetch('/api/mathfun/resets').then((r) => r.json()) as { resets: Record<string, string> };
+    const applied: Record<string, string> = JSON.parse(localStorage.getItem(APPLIED_KEY) ?? '{}');
+    const fresh = Object.entries(resets ?? {}).filter(([k, at]) => applied[k] !== at);
+    if (!fresh.length) return;
+    unmarkCleared(fresh.map(([k]) => k).filter((k) => k !== 'toan*'));
+    const saves = JSON.parse(localStorage.getItem(PRACTICE_SAVES) ?? '{}');
+    for (const [k, at] of fresh) if (saves[k] && saves[k].savedAt < Date.parse(at)) delete saves[k];
+    localStorage.setItem(PRACTICE_SAVES, JSON.stringify(saves));
+    for (const [k, at] of fresh) applied[k] = at;
+    localStorage.setItem(APPLIED_KEY, JSON.stringify(applied));
+  } catch { /* offline or storage blocked: try again next time */ }
+}
+
+/** Sync restarted phần, then fetch this student's attempts; mark passed papers cleared. Never throws. */
 export async function loadExamScores(): Promise<Record<string, number>> {
+  await syncResets();
   try {
     const d = await fetch('/api/mathfun/exams/attempts').then((r) => r.json());
     const best = bestScores(d.attempts ?? []);

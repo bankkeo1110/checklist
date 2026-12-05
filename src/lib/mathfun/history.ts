@@ -10,6 +10,7 @@ import { lessonLabel, kindOf } from './analysis';
 import { EXAMS } from './exams';
 import { scoreOf10 } from './exams/types';
 import { CHALLENGE_TOPIC } from './practice-logic';
+import { resetTime, type Resets } from './resets';
 
 export interface HAnswer {
   topic: string; kind: string | null; question: string; correctAnswer: string; studentAnswer: string;
@@ -113,7 +114,7 @@ export function buildExams(attempts: HAttempt[]): ExamRow[] {
   });
 }
 
-export function buildHistory(answers: HAnswer[], sessions: HSession[], attempts: HAttempt[], badges: { topic: string }[], examResetAt?: string | Date | null): History {
+export function buildHistory(answers: HAnswer[], sessions: HSession[], attempts: HAttempt[], badges: { topic: string }[], resets: Resets = {}): History {
   const luot = buildLuot(answers, sessions);
   const exams = buildExams(attempts);
   const cleared = new Set(badges.map((b) => b.topic));
@@ -130,7 +131,7 @@ export function buildHistory(answers: HAnswer[], sessions: HSession[], attempts:
     }),
     exams: (isl.examIds ?? []).map((id) => {
       // after a parent restarted the exams, only the new attempts count toward the island
-      const es = exams.filter((e) => e.examId === id && (!examResetAt || t(e.at) > t(examResetAt)));
+      const es = exams.filter((e) => e.examId === id && t(e.at) > resetTime(resets, id));
       const best = es.length ? Math.max(...es.map((e) => e.score)) : null;
       return { examId: id, title: examTitle(id), tries: es.length, best, passed: best !== null && best >= EXAM_PASS_SCORE, last: es[0]?.at ?? null };
     }),

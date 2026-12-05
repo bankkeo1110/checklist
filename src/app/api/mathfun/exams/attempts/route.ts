@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, gt, isNull, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
+import { parseResets, resetTime } from "@/lib/mathfun/resets";
 import { getSession } from "@/lib/auth";
 import { getMathfunUser } from "@/lib/mathfun/auth";
 import { db, ready } from "@/lib/mathfun/db";
@@ -21,23 +22,27 @@ export async function GET(req: NextRequest) {
   const user = await getMathfunUser();
   const examId = new URL(req.url).searchParams.get("examId");
 
-  // Attempts before a student's exam restart stay in the history page but don't count here.
-  const where: SQL[] = [or(isNull(students.examResetAt), gt(examAttempts.finishedAt, students.examResetAt))!];
+  const where: SQL[] = [];
   if (user) where.push(eq(examAttempts.studentId, user.studentId));
   if (examId) where.push(eq(examAttempts.examId, examId));
 
-  const rows = await db
-    .select({ attempt: examAttempts, studentName: students.name })
+  const all = await db
+    .select({ attempt: examAttempts, studentName: students.name, resets: students.progressResets, examResetAt: students.examResetAt })
     .from(examAttempts)
     .innerJoin(students, eq(examAttempts.studentId, students.id))
     .where(where.length ? and(...where) : undefined)
     .orderBy(desc(examAttempts.finishedAt));
+  // Attempts before a parent restarted that paper stay in the history page but don't count here.
+  const rows = all.filter((r) => (r.attempt.finishedAt?.getTime() ?? 0) > resetTime(parseResets(r.resets, r.examResetAt), r.attempt.examId));
 
   const examTitle = (id: string) => EXAMS.find((e) => e.id === id)?.title ?? id;
 
-  const resetAt = user
-    ? (await db.select({ at: students.examResetAt }).from(students).where(eq(students.id, user.studentId)))[0]?.at ?? null
-    : null;
+  let resetAt: string | null = null;
+  if (user && examId) {
+    const [s] = await db.select({ r: students.progressResets, e: students.examResetAt }).from(students).where(eq(students.id, user.studentId));
+    const t = resetTime(parseResets(s?.r, s?.e), examId);
+    resetAt = t ? new Date(t).toISOString() : null;
+  }
 
   return NextResponse.json({
     self: !!user,

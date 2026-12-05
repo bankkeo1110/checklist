@@ -11,7 +11,7 @@ interface Resp {
   studentId: number | null;
   name: string;
   history: History;
-  examResetAt?: string | null;
+  resets?: Record<string, string>;
   error?: string;
 }
 
@@ -71,15 +71,26 @@ export default function HistoryPage() {
   useEffect(() => { void load(studentId); }, [studentId, load]);
 
   const [resetting, setResetting] = useState(false);
-  async function resetExams() {
+  const isParent = !!data?.students?.length;
+  /** Parent: restart phần (lesson ids / exam ids) for this kid. */
+  async function reset(keys: string[], what: string) {
     if (!data?.studentId) return;
-    if (!window.confirm(`Cho bé ${data.name} làm lại tất cả đề thi từ đầu?\nĐiểm và tiến độ đảo Thi học kì về 0, bài đang làm dở bị bỏ. Lịch sử các lần thi cũ vẫn được giữ.`)) return;
+    if (!window.confirm(`Cho bé ${data.name} làm lại ${what} từ đầu?\nDấu ✓ XONG / điểm đề thi của phần này về 0 và bài đang làm dở bị bỏ. Lịch sử làm bài cũ vẫn được giữ.`)) return;
     setResetting(true);
-    const res = await fetch(`/api/mathfun/students/${data.studentId}/reset-exams`, { method: 'POST' }).catch(() => null);
+    const res = await fetch(`/api/mathfun/students/${data.studentId}/reset`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }),
+    }).catch(() => null);
     setResetting(false);
     if (!res?.ok) { window.alert('Không làm được, thử lại sau.'); return; }
     void load(data.studentId);
   }
+  const resetBtn = (keys: string[], what: string, label = '🔄') => isParent && (
+    <button onClick={() => void reset(keys, what)} disabled={resetting} title={`Làm lại ${what} từ đầu`}
+      className="ml-1 rounded-lg border border-red-200 bg-red-50 px-1.5 text-xs font-black text-red-600 hover:bg-red-100 disabled:opacity-50">
+      {label}
+    </button>
+  );
+  const lastReset = (key: string) => data?.resets?.[key] ?? (key.startsWith('toan') ? data?.resets?.['toan*'] : undefined);
 
   const exportUrl = (type: string) =>
     `/api/mathfun/history/export?type=${type}${data?.studentId ? `&studentId=${data.studentId}` : ''}`;
@@ -93,23 +104,12 @@ export default function HistoryPage() {
           <p className="font-semibold text-gray-500">{data?.name ? `Bé ${data.name} · ` : ''}từng đảo, từng lượt làm, câu đúng câu sai</p>
         </div>
         {data?.students && data.students.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <select value={data.studentId ?? ''} onChange={(e) => setStudentId(Number(e.target.value))}
-              className="card-comic-sm rounded-xl bg-white px-3 py-2 font-black text-sm">
-              {data.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <button onClick={() => void resetExams()} disabled={resetting}
-              className="card-comic-sm rounded-xl bg-red-50 text-red-700 px-3 py-2 font-black text-sm disabled:opacity-50">
-              🔄 Cho bé làm lại thi từ đầu
-            </button>
-          </div>
+          <select value={data.studentId ?? ''} onChange={(e) => setStudentId(Number(e.target.value))}
+            className="card-comic-sm rounded-xl bg-white px-3 py-2 font-black text-sm">
+            {data.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
         )}
       </div>
-      {data?.examResetAt && (
-        <p className="-mt-3 mb-4 text-xs font-bold text-gray-500">
-          Đề thi đã cho làm lại từ đầu lúc {fmt(data.examResetAt)} — các lần thi trước vẫn nằm trong lịch sử nhưng không còn tính vào đảo Thi học kì.
-        </p>
-      )}
 
       {loading && <p className="text-center font-black text-gray-400 py-10">Đang tải… ⏳</p>}
       {!loading && data?.error && <p className="text-center font-black text-red-500 py-10">{data.error}</p>}
@@ -149,7 +149,10 @@ export default function HistoryPage() {
             <div className="flex flex-col gap-4">
               {h.islands.map((isl) => (
                 <div key={isl.n}>
-                  <h3 className="font-black text-sm mb-1.5">{isl.icon} Đảo {isl.n} · {isl.title}</h3>
+                  <h3 className="font-black text-sm mb-1.5 flex items-center gap-1">
+                    {isl.icon} Đảo {isl.n} · {isl.title}
+                    {resetBtn([...isl.lessons.map((l) => l.topic), ...isl.exams.map((e) => e.examId)], `cả Đảo ${isl.n}`, '🔄 Làm lại cả đảo')}
+                  </h3>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm table-fixed min-w-[34rem]">
                       <thead>
@@ -158,7 +161,7 @@ export default function HistoryPage() {
                           <th className="pb-1 pr-2 text-right w-12">Lượt</th>
                           <th className="pb-1 pr-2 text-right w-32">{isl.exams.length ? 'Điểm cao nhất' : 'Đúng / Sai'}</th>
                           <th className="pb-1 pr-2 w-36">Gần nhất</th>
-                          <th className="pb-1 text-right w-16"></th>
+                          <th className={`pb-1 text-right ${isParent ? 'w-36' : 'w-16'}`}></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -170,7 +173,10 @@ export default function HistoryPage() {
                               {l.luot ? <><span className="text-green-600">{l.correct}</span> / <span className="text-red-500">{l.wrong}</span> <span className={`ml-1 px-1.5 rounded-full text-xs ${accBg(l.acc)}`}>{l.acc}%</span></> : '–'}
                             </td>
                             <td className="py-1.5 pr-2 text-gray-400 whitespace-nowrap">{fmt(l.last)}</td>
-                            <td className="py-1.5 text-right">{l.cleared ? <span className="text-xs px-2 rounded-full bg-[#FFD015] font-black">✓ XONG</span> : ''}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap">
+                              {l.cleared ? <span className="text-xs px-2 rounded-full bg-[#FFD015] font-black">✓ XONG</span> : lastReset(l.topic) ? <span className="text-[10px] text-gray-400">làm lại {fmt(lastReset(l.topic)!)}</span> : ''}
+                              {resetBtn([l.topic], `phần "${l.lesson}"`)}
+                            </td>
                           </tr>
                         ))}
                         {isl.exams.map((e) => (
@@ -179,7 +185,10 @@ export default function HistoryPage() {
                             <td className="py-1.5 pr-2 text-right">{e.tries || '–'}</td>
                             <td className="py-1.5 pr-2 text-right">{e.best === null ? '–' : `${score(e.best)} điểm`}</td>
                             <td className="py-1.5 pr-2 text-gray-400 whitespace-nowrap">{fmt(e.last)}</td>
-                            <td className="py-1.5 text-right">{e.passed ? <span className="text-xs px-2 rounded-full bg-[#FFD015] font-black">✓ ĐẠT</span> : ''}</td>
+                            <td className="py-1.5 text-right whitespace-nowrap">
+                              {e.passed ? <span className="text-xs px-2 rounded-full bg-[#FFD015] font-black">✓ ĐẠT</span> : lastReset(e.examId) && !e.tries ? <span className="text-[10px] text-gray-400">làm lại {fmt(lastReset(e.examId)!)}</span> : ''}
+                              {resetBtn([e.examId], `"${e.title}"`)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

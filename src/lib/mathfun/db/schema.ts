@@ -8,6 +8,8 @@ export const students = pgTable('students', {
   createdAt: timestamp('created_at').defaultNow(),
   /** Mock exams restart from here: earlier attempts stay in the history but no longer count. */
   examResetAt: timestamp('exam_reset_at'),
+  /** JSON { lesson or exam id: ISO time } — a parent restarted that phần; older progress no longer counts. */
+  progressResets: text('progress_resets'),
 });
 
 export const sessions = pgTable('sessions', {
