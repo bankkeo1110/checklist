@@ -38,7 +38,7 @@ export const FORMULAS: Record<string, Formula[]> = {
     F('Phân số → hỗn số', 'Tử chia mẫu: **thương** là phần nguyên, **số dư** là tử số, giữ mẫu: $\\dfrac{17}{4}=4\\dfrac{1}{4}$'),
   ],
   'Nhân, chia nhẩm với 10; 100; 0,1; 0,01…': [X10, F('Chia cho 0,5; 0,25', '$:0{,}5=\\times2$; $:0{,}25=\\times4$')],
-  'Đổi đơn vị bằng nhân, chia nhẩm': [LEN_UNITS, AREA_UNITS, F('Thể tích', '$1\\,m^3=1\\,000\\,dm^3$; $1\\,dm^3=1\\,000\\,cm^3$ (**3 chữ số**)'), F('Lớn ↔ bé', 'Sang đơn vị **bé**: nhân, dời phẩy sang phải; sang đơn vị **lớn**: chia, dời phẩy sang trái')],
+  'Đổi đơn vị bằng nhân, chia nhẩm': [LEN_UNITS, AREA_UNITS, F('Lớn ↔ bé', 'Sang đơn vị **bé**: nhân, dời phẩy sang phải; sang đơn vị **lớn**: chia, dời phẩy sang trái')],
   'Khái niệm số thập phân': [
     F('Các hàng', 'Phần nguyên , phần mười – phần trăm – phần nghìn: $0{,}1=\\dfrac{1}{10}$; $0{,}01=\\dfrac{1}{100}$; $0{,}001=\\dfrac{1}{1000}$'),
     F('Giá trị chữ số', 'Chữ số ở hàng phần trăm có giá trị bằng chữ số đó $\\times0{,}01$ (ví dụ $5$ ở hàng phần trăm $=0{,}05$)'),

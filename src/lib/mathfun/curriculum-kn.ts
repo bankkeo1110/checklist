@@ -215,7 +215,6 @@ const TABLES: { name: string; units: [string, number][] }[] = [
   { name: 'độ dài', units: [['km', 3], ['m', 0], ['dm', -1], ['cm', -2], ['mm', -3]] },
   { name: 'khối lượng', units: [['tấn', 6], ['tạ', 5], ['yến', 4], ['kg', 3], ['g', 0]] },
   { name: 'diện tích', units: [['km²', 6], ['ha', 4], ['m²', 0], ['dm²', -2], ['cm²', -4], ['mm²', -6]] },
-  { name: 'thể tích', units: [['m³', 3], ['dm³', 0], ['cm³', -3]] },
 ];
 
 /** A big and a small unit of one table, k = how many times 10 one big unit holds of the small. */
@@ -226,10 +225,10 @@ export function unitPair(): { table: string; big: string; small: string; k: numb
   return { table: t.name, big: t.units[i][0], small: t.units[j][0], k: t.units[i][1] - t.units[j][1] };
 }
 const per = (u: { table: string; k: number }) =>
-  u.table === 'diện tích' ? ' (diện tích: mỗi đơn vị 2 chữ số)' : u.table === 'thể tích' ? ' (thể tích: mỗi đơn vị 3 chữ số)' : '';
+  u.table === 'diện tích' ? ' (diện tích: mỗi đơn vị 2 chữ số)' : '';
 /** "1 m = 1 000 mm" */
 const oneIs = (u: { big: string; small: string; k: number }) => `1 ${u.big} = ${fmt(10 ** u.k)} ${u.small}`;
-/** Wrong shifts: one place off either way, and the length rule (1 digit per unit) used on area/volume. */
+/** Wrong shifts: one place off either way, and the length rule (1 digit per unit) used on area. */
 const slips = (k: number) => [...new Set([k - 1, k + 1, k > 2 ? k - 2 : k + 2, Math.ceil(k / 2), Math.ceil(k / 3)])].filter((j) => j !== k && j >= 0);
 
 /** "3 m 5 mm = ... m": the small part goes k digits after the comma. Returns [question, answer, explanation, wrong]. */
@@ -279,7 +278,7 @@ const doiDonViNham = () => pickK('doiDonViNham', [
 
 export const LESSON_DOI_DON_VI_NHAM: Lesson = {
   id: 'kn-doi-don-vi-nham', semester: 1, label: 'Đổi đơn vị bằng nhân, chia nhẩm', emoji: '📐', color: 'bg-cyan-100 border-cyan-400 text-cyan-800',
-  description: 'Đổi độ dài, khối lượng, diện tích, thể tích bằng cách dời dấu phẩy: 3 m 5 mm = 3,005 m',
+  description: 'Đổi độ dài, khối lượng, diện tích bằng cách dời dấu phẩy: 3 m 5 mm = 3,005 m',
   rule: 'Đổi đơn vị là nhân hoặc chia nhẩm với 10; 100; 1 000…',
   examples: [],
   gen: doiDonViNham,

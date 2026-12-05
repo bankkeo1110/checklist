@@ -257,11 +257,10 @@ $0{,}5=\dfrac{1}{2}$ nên $:0{,}5=\times2$; $0{,}25=\dfrac{1}{4}$ nên $:0{,}25=
 **① Đếm số chữ số cần dời**
 **Độ dài, khối lượng:** mỗi đơn vị liền nhau hơn kém $10$ lần → **$1$ chữ số** mỗi bậc. $km\to hm\to dam\to m\to dm\to cm\to mm$; tấn → tạ → yến → $kg\to hg\to dag\to g$.
 **Diện tích:** hơn kém $100$ lần → **$2$ chữ số** mỗi bậc ($km^2\to ha\to dam^2\to m^2\to dm^2\to cm^2\to mm^2$).
-**Thể tích:** hơn kém $1\,000$ lần → **$3$ chữ số** mỗi bậc ($m^3\to dm^3\to cm^3$).
 👉 $m$ đến $mm$ cách $3$ bậc → $3$ chữ số ($1\,m=1\,000\,mm$). $m^2$ đến $cm^2$ cách $2$ bậc → $4$ chữ số ($1\,m^2=10\,000\,cm^2$).
 **② Đơn vị lớn → đơn vị bé: NHÂN, dời phẩy sang PHẢI**
 Số đo to ra. Thiếu chữ số thì thêm $0$.
-👉 $4{,}5\,kg=4\,500\,g$ (nhân $1\,000$). $3{,}2\,m=320\,cm$ (nhân $100$). $1{,}5\,m^3=1\,500\,dm^3$.
+👉 $4{,}5\,kg=4\,500\,g$ (nhân $1\,000$). $3{,}2\,m=320\,cm$ (nhân $100$).
 **③ Đơn vị bé → đơn vị lớn: CHIA, dời phẩy sang TRÁI**
 Số đo nhỏ đi. Thiếu chữ số thì thêm $0$ ở trước.
 👉 $250\,cm=2{,}5\,m$ (chia $100$). $75\,g=0{,}075\,kg$ (chia $1\,000$). $9\,750\,ha=97{,}5\,km^2$.
@@ -271,11 +270,11 @@ Số đo nhỏ đi. Thiếu chữ số thì thêm $0$ ở trước.
 **⑤ Số thập phân → số đo hai đơn vị**
 Phần nguyên giữ đơn vị lớn; phần sau dấu phẩy (đủ số chữ số ở ①) là số đơn vị bé.
 👉 $3{,}05\,m=3\,m\ 5\,cm$ ($2$ chữ số $05$ ứng với $cm$). $2{,}025$ tấn $=2$ tấn $25\,kg$.
-⚠️ **Hay nhầm:** $3\,m\ 5\,mm$ viết $3{,}5\,m$ (thiếu số $0$); dùng $1$ chữ số mỗi bậc cho diện tích, thể tích; dời phẩy ngược chiều.`,
+⚠️ **Hay nhầm:** $3\,m\ 5\,mm$ viết $3{,}5\,m$ (thiếu số $0$); dùng $1$ chữ số mỗi bậc cho diện tích; dời phẩy ngược chiều.`,
     examples: [
       { q: r`$7\,kg\ 50\,g=\dots kg$`, a: r`$1\,kg=1\,000\,g$ → $3$ chữ số: $50\,g=0{,}050\,kg$ → $7{,}05\,kg$.` },
       { q: r`$0{,}36\,ha=\dots m^2$`, a: r`$1\,ha=10\,000\,m^2$ → nhân $10\,000$, dời phải $4$ chữ số: $3\,600\,m^2$.` },
-      { q: r`$4\,200\,cm^3=\dots dm^3$`, a: r`$1\,dm^3=1\,000\,cm^3$ → chia $1\,000$: $4{,}2\,dm^3$.` },
+      { q: r`$4\,200\,g=\dots kg$`, a: r`$1\,kg=1\,000\,g$ → chia $1\,000$, dời trái $3$ chữ số: $4{,}2\,kg$.` },
       { q: r`$6{,}08$ tạ $=\dots$ tạ $\dots kg$`, a: r`$1$ tạ $=100\,kg$ → $2$ chữ số sau phẩy là $08$: $6$ tạ $8\,kg$.` },
     ],
   },
