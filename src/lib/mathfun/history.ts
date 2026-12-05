@@ -113,7 +113,7 @@ export function buildExams(attempts: HAttempt[]): ExamRow[] {
   });
 }
 
-export function buildHistory(answers: HAnswer[], sessions: HSession[], attempts: HAttempt[], badges: { topic: string }[]): History {
+export function buildHistory(answers: HAnswer[], sessions: HSession[], attempts: HAttempt[], badges: { topic: string }[], examResetAt?: string | Date | null): History {
   const luot = buildLuot(answers, sessions);
   const exams = buildExams(attempts);
   const cleared = new Set(badges.map((b) => b.topic));
@@ -129,7 +129,8 @@ export function buildHistory(answers: HAnswer[], sessions: HSession[], attempts:
       };
     }),
     exams: (isl.examIds ?? []).map((id) => {
-      const es = exams.filter((e) => e.examId === id);
+      // after a parent restarted the exams, only the new attempts count toward the island
+      const es = exams.filter((e) => e.examId === id && (!examResetAt || t(e.at) > t(examResetAt)));
       const best = es.length ? Math.max(...es.map((e) => e.score)) : null;
       return { examId: id, title: examTitle(id), tries: es.length, best, passed: best !== null && best >= EXAM_PASS_SCORE, last: es[0]?.at ?? null };
     }),

@@ -47,8 +47,13 @@ const draftKey = (sid: number | null, examId: string) => `mathfun_exam_draft_v1:
 function readDraft(key: string): Answers | null {
   try { const d = JSON.parse(localStorage.getItem(key) ?? "null"); return d && Object.keys(d).length ? d : null; } catch { return null; }
 }
-const writeDraft = (key: string, a: Answers) => { try { localStorage.setItem(key, JSON.stringify(a)); } catch { /* storage blocked */ } };
-const dropDraft = (key: string) => { try { localStorage.removeItem(key); localStorage.removeItem(`${key}:sec`); } catch { /* storage blocked */ } };
+const writeDraft = (key: string, a: Answers) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(a));
+    if (!localStorage.getItem(`${key}:at`)) localStorage.setItem(`${key}:at`, String(Date.now()));
+  } catch { /* storage blocked */ }
+};
+const dropDraft = (key: string) => { try { localStorage.removeItem(key); localStorage.removeItem(`${key}:sec`); localStorage.removeItem(`${key}:at`); } catch { /* storage blocked */ } };
 /** Seconds spent on the paper so far (only while the page is open and visible). */
 const readSec = (key: string) => { try { return Math.max(0, Number(localStorage.getItem(`${key}:sec`)) || 0); } catch { return 0; } };
 const writeSec = (key: string, sec: number) => { try { localStorage.setItem(`${key}:sec`, String(sec)); } catch { /* storage blocked */ } };
@@ -151,6 +156,12 @@ export default function TakeExamPage() {
       setKey(k);
       setHistory(past);
       // Coming back: carry on with an unfinished paper; otherwise show the last result.
+      // A paper started before a parent restarted the exams is thrown away.
+      if (h?.resetAt) {
+        let at = 0;
+        try { at = Number(localStorage.getItem(`${k}:at`)) || 0; } catch { /* storage blocked */ }
+        if (at < Date.parse(h.resetAt)) dropDraft(k);
+      }
       const draft = readDraft(k);
       if (draft) { setAnswers(draft); setResumed(true); setElapsed(readSec(k)); }
       else if (past.length) { setResult(past[0]); setAnswers(givenOf(past[0])); setViewing(past.length); }

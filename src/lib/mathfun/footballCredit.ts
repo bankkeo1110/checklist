@@ -34,6 +34,15 @@ export function hasClearedBefore(topic: string): boolean {
   return readCleared().has(topic);
 }
 
+/** Forget these as cleared (after a parent restarts the mock exams). */
+export function unmarkCleared(ids: string[]) {
+  try {
+    const s = readCleared();
+    if (!ids.some((id) => s.delete(id))) return;
+    localStorage.setItem(CLEARED_KEY, JSON.stringify([...s]));
+  } catch { /* storage blocked */ }
+}
+
 /** Record that this topic is now cleared, so a future redo earns no more play time. */
 export function markCleared(topic: string) {
   try {

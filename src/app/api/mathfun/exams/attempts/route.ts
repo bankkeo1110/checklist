@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, type SQL } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { getMathfunUser } from "@/lib/mathfun/auth";
 import { db, ready } from "@/lib/mathfun/db";
@@ -21,7 +21,8 @@ export async function GET(req: NextRequest) {
   const user = await getMathfunUser();
   const examId = new URL(req.url).searchParams.get("examId");
 
-  const where: SQL[] = [];
+  // Attempts before a student's exam restart stay in the history page but don't count here.
+  const where: SQL[] = [or(isNull(students.examResetAt), gt(examAttempts.finishedAt, students.examResetAt))!];
   if (user) where.push(eq(examAttempts.studentId, user.studentId));
   if (examId) where.push(eq(examAttempts.examId, examId));
 
@@ -34,7 +35,13 @@ export async function GET(req: NextRequest) {
 
   const examTitle = (id: string) => EXAMS.find((e) => e.id === id)?.title ?? id;
 
+  const resetAt = user
+    ? (await db.select({ at: students.examResetAt }).from(students).where(eq(students.id, user.studentId)))[0]?.at ?? null
+    : null;
+
   return NextResponse.json({
+    self: !!user,
+    resetAt,
     attempts: rows.map(({ attempt, studentName }) => {
       const base = {
         id: attempt.id,

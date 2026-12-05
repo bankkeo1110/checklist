@@ -11,6 +11,7 @@ interface Resp {
   studentId: number | null;
   name: string;
   history: History;
+  examResetAt?: string | null;
   error?: string;
 }
 
@@ -69,6 +70,17 @@ export default function HistoryPage() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on filter change
   useEffect(() => { void load(studentId); }, [studentId, load]);
 
+  const [resetting, setResetting] = useState(false);
+  async function resetExams() {
+    if (!data?.studentId) return;
+    if (!window.confirm(`Cho bé ${data.name} làm lại tất cả đề thi từ đầu?\nĐiểm và tiến độ đảo Thi học kì về 0, bài đang làm dở bị bỏ. Lịch sử các lần thi cũ vẫn được giữ.`)) return;
+    setResetting(true);
+    const res = await fetch(`/api/mathfun/students/${data.studentId}/reset-exams`, { method: 'POST' }).catch(() => null);
+    setResetting(false);
+    if (!res?.ok) { window.alert('Không làm được, thử lại sau.'); return; }
+    void load(data.studentId);
+  }
+
   const exportUrl = (type: string) =>
     `/api/mathfun/history/export?type=${type}${data?.studentId ? `&studentId=${data.studentId}` : ''}`;
   const h = data?.history;
@@ -81,12 +93,23 @@ export default function HistoryPage() {
           <p className="font-semibold text-gray-500">{data?.name ? `Bé ${data.name} · ` : ''}từng đảo, từng lượt làm, câu đúng câu sai</p>
         </div>
         {data?.students && data.students.length > 0 && (
-          <select value={data.studentId ?? ''} onChange={(e) => setStudentId(Number(e.target.value))}
-            className="card-comic-sm rounded-xl bg-white px-3 py-2 font-black text-sm">
-            {data.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <select value={data.studentId ?? ''} onChange={(e) => setStudentId(Number(e.target.value))}
+              className="card-comic-sm rounded-xl bg-white px-3 py-2 font-black text-sm">
+              {data.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <button onClick={() => void resetExams()} disabled={resetting}
+              className="card-comic-sm rounded-xl bg-red-50 text-red-700 px-3 py-2 font-black text-sm disabled:opacity-50">
+              🔄 Cho bé làm lại thi từ đầu
+            </button>
+          </div>
         )}
       </div>
+      {data?.examResetAt && (
+        <p className="-mt-3 mb-4 text-xs font-bold text-gray-500">
+          Đề thi đã cho làm lại từ đầu lúc {fmt(data.examResetAt)} — các lần thi trước vẫn nằm trong lịch sử nhưng không còn tính vào đảo Thi học kì.
+        </p>
+      )}
 
       {loading && <p className="text-center font-black text-gray-400 py-10">Đang tải… ⏳</p>}
       {!loading && data?.error && <p className="text-center font-black text-red-500 py-10">{data.error}</p>}

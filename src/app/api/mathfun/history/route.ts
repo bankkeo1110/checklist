@@ -8,6 +8,7 @@ export async function GET(req: NextRequest) {
   if ('error' in d) return NextResponse.json({ error: d.error }, { status: d.status });
   return NextResponse.json({
     isChild: d.isChild, students: d.students, studentId: d.studentId, name: d.name,
-    history: buildHistory(d.answers, d.sessions, d.attempts, d.badges),
+    examResetAt: d.examResetAt,
+    history: buildHistory(d.answers, d.sessions, d.attempts, d.badges, d.examResetAt),
   });
 }

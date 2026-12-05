@@ -17,6 +17,7 @@ export type HistoryLoad =
       sessions: (typeof sessions.$inferSelect)[];
       attempts: (typeof examAttempts.$inferSelect)[];
       badges: { topic: string }[];
+      examResetAt: Date | null;
     };
 
 export async function loadHistory(wantedId: string | null): Promise<HistoryLoad> {
@@ -35,7 +36,7 @@ export async function loadHistory(wantedId: string | null): Promise<HistoryLoad>
     if (s) { studentId = s.id; name = s.name; }
   }
   const empty = { isChild: session.kind === 'child', students: session.kind === 'child' ? [] : all, studentId, name };
-  if (studentId === null) return { ...empty, answers: [], sessions: [], attempts: [], badges: [] };
+  if (studentId === null) return { ...empty, answers: [], sessions: [], attempts: [], badges: [], examResetAt: null };
 
   const [a, s, e, b] = await Promise.all([
     db.select().from(answers).where(eq(answers.studentId, studentId)),
@@ -43,5 +44,6 @@ export async function loadHistory(wantedId: string | null): Promise<HistoryLoad>
     db.select().from(examAttempts).where(eq(examAttempts.studentId, studentId)),
     db.select({ topic: studentBadges.topic }).from(studentBadges).where(eq(studentBadges.studentId, studentId)),
   ]);
-  return { ...empty, answers: a, sessions: s, attempts: e, badges: b };
+  const examResetAt = (await db.select({ at: students.examResetAt }).from(students).where(eq(students.id, studentId)))[0]?.at ?? null;
+  return { ...empty, answers: a, sessions: s, attempts: e, badges: b, examResetAt };
 }

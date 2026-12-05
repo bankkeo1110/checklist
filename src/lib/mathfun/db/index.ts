@@ -60,6 +60,7 @@ async function bootstrap() {
     )
   `);
   await db.execute(sql`ALTER TABLE students ADD COLUMN IF NOT EXISTS avatar VARCHAR(10)`);
+  await db.execute(sql`ALTER TABLE students ADD COLUMN IF NOT EXISTS exam_reset_at TIMESTAMP`);
   await db.execute(sql`ALTER TABLE answers ADD COLUMN IF NOT EXISTS kind VARCHAR(120)`);
   await db.execute(sql`ALTER TABLE answers ADD COLUMN IF NOT EXISTS is_retry BOOLEAN`);
   await db.execute(sql`ALTER TABLE sessions ADD COLUMN IF NOT EXISTS correct INTEGER`);

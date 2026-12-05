@@ -2,7 +2,7 @@
 // (≥ EXAM_PASS_SCORE) recorded as cleared, so the test island's progress shows on the map.
 import { scoreOf10 } from './exams/types';
 import { EXAM_PASS_SCORE } from './islands';
-import { markCleared } from './footballCredit';
+import { clearedTopics, markCleared, unmarkCleared } from './footballCredit';
 
 export interface ExamAttemptLite { examId: string; correct: number; total: number }
 
@@ -22,6 +22,8 @@ export async function loadExamScores(): Promise<Record<string, number>> {
     const d = await fetch('/api/mathfun/exams/attempts').then((r) => r.json());
     const best = bestScores(d.attempts ?? []);
     for (const [id, s] of Object.entries(best)) if (s >= EXAM_PASS_SCORE) markCleared(id);
+    // A child's own list is the truth: papers no longer passed (exams restarted) stop counting here too.
+    if (d.self) unmarkCleared(clearedTopics().filter((id) => id.startsWith('toan') && !(best[id] >= EXAM_PASS_SCORE)));
     return best;
   } catch { return {}; }
 }

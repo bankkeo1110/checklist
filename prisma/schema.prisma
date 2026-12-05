@@ -361,6 +361,7 @@ model students {
   password_hash  String?          @db.VarChar(100)
   avatar         String?          @db.VarChar(10)
   created_at     DateTime?        @default(now()) @db.Timestamp(6)
+  exam_reset_at  DateTime?        @db.Timestamp(6)
   answers        answers[]
   sessions       sessions[]
   student_badges student_badges[]

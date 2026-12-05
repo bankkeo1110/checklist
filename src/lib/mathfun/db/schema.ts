@@ -6,6 +6,8 @@ export const students = pgTable('students', {
   passwordHash: varchar('password_hash', { length: 100 }),
   avatar: varchar('avatar', { length: 10 }),
   createdAt: timestamp('created_at').defaultNow(),
+  /** Mock exams restart from here: earlier attempts stay in the history but no longer count. */
+  examResetAt: timestamp('exam_reset_at'),
 });
 
 export const sessions = pgTable('sessions', {
