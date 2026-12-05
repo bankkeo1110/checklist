@@ -51,6 +51,26 @@ export const TU_DUY: Record<string, Tpl[]> = {
       );
     }],
   ],
+  'kn-doi-don-vi-nham': [
+    ['Tư duy: đổi ra đơn vị bé rồi chia 100', () => {
+      const m = rand(2, 9), c = rand(1, 99), total = m * 100 + c; // cm
+      return decQ(
+        `Một cuộn dây dài ${m} m ${c} cm được cắt thành 100 đoạn dài bằng nhau. Hỏi mỗi đoạn dài bao nhiêu xăng-ti-mét?`,
+        total, 2,
+        B(`Đổi ra xăng-ti-mét: ${m} m ${c} cm = ${m} × 100 + ${c} = ${fmt(total)} cm.`, `Mỗi đoạn: ${fmt(total)} : 100 = ${dec(total, 2)} cm (dời dấu phẩy sang trái 2 chữ số).`),
+        [total * 10, total * 100, (m * 10 + c) * 10, total + 100],
+      );
+    }],
+    ['Tư duy: nhân 100 rồi đổi ra đơn vị lớn', () => {
+      const g = rand(105, 995); // one pack in grams
+      return decQ(
+        `Mỗi gói đường nặng ${fmt(g)} g. Hỏi 100 gói như thế nặng bao nhiêu ki-lô-gam?`,
+        g, 1,
+        B(`100 gói nặng: ${fmt(g)} × 100 = ${fmt(g * 100)} g.`, `Đổi ra ki-lô-gam: 1 kg = 1 000 g nên ${fmt(g * 100)} g = ${fmt(g * 100)} : 1 000 = ${dec(g, 1)} kg.`),
+        [g * 10, g * 100, g / 10 >= 1 ? Math.round(g / 10) : g + 1, g * 1000],
+      );
+    }],
+  ],
   'kn-nhan-chia-nham': [
     ['Tư duy: × 1 000 rồi chia 10', () => {
       const g = pick([125, 25, 75, 35, 45, 65, 15, 175, 225]); // one bag = g/1000 kg

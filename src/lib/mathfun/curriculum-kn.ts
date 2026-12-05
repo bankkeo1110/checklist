@@ -1,7 +1,7 @@
 // Lessons the Kết nối tri thức book has that the older curriculum files don't:
 // Chủ đề 1, Bài 1–2 — ôn tập số tự nhiên và các phép tính với số tự nhiên.
 import { pickK } from './kinds';
-import { fmt, dec, gcd, numQ, strQ, rand, pick, shuffle, type Lesson } from './qutil';
+import { fmt, dec, gcd, numQ, strQ, rand, pick, shuffle, steps, type Lesson } from './qutil';
 
 const HANG = ['đơn vị', 'chục', 'trăm', 'nghìn', 'chục nghìn', 'trăm nghìn', 'triệu', 'chục triệu'];
 
@@ -206,4 +206,81 @@ export const LESSON_NHAN_CHIA_NHAM: Lesson = {
     { q: '$7{,}2:0{,}5$', a: 'Chia cho $0{,}5$ là nhân với $2$: $14{,}4$.' },
   ],
   gen: nhanChiaNham,
+};
+
+// ─── Đổi đơn vị bằng nhân, chia nhẩm ─────────────────────────────────────────
+
+/** Units as powers of 10 of a base unit; the gap between two units = digits to shift the comma. */
+const TABLES: { name: string; units: [string, number][] }[] = [
+  { name: 'độ dài', units: [['km', 3], ['m', 0], ['dm', -1], ['cm', -2], ['mm', -3]] },
+  { name: 'khối lượng', units: [['tấn', 6], ['tạ', 5], ['yến', 4], ['kg', 3], ['g', 0]] },
+  { name: 'diện tích', units: [['km²', 6], ['ha', 4], ['m²', 0], ['dm²', -2], ['cm²', -4], ['mm²', -6]] },
+  { name: 'thể tích', units: [['m³', 3], ['dm³', 0], ['cm³', -3]] },
+];
+
+/** A big and a small unit of one table, k = how many times 10 one big unit holds of the small. */
+export function unitPair(): { table: string; big: string; small: string; k: number } {
+  const t = pick(TABLES);
+  let i = 0, j = 0;
+  do { i = rand(0, t.units.length - 2); j = rand(i + 1, t.units.length - 1); } while (t.units[i][1] - t.units[j][1] > 6);
+  return { table: t.name, big: t.units[i][0], small: t.units[j][0], k: t.units[i][1] - t.units[j][1] };
+}
+const per = (u: { table: string; k: number }) =>
+  u.table === 'diện tích' ? ' (diện tích: mỗi đơn vị 2 chữ số)' : u.table === 'thể tích' ? ' (thể tích: mỗi đơn vị 3 chữ số)' : '';
+/** "1 m = 1 000 mm" */
+const oneIs = (u: { big: string; small: string; k: number }) => `1 ${u.big} = ${fmt(10 ** u.k)} ${u.small}`;
+/** Wrong shifts: one place off either way, and the length rule (1 digit per unit) used on area/volume. */
+const slips = (k: number) => [...new Set([k - 1, k + 1, k > 2 ? k - 2 : k + 2, Math.ceil(k / 2), Math.ceil(k / 3)])].filter((j) => j !== k && j >= 0);
+
+/** "3 m 5 mm = ... m": the small part goes k digits after the comma. Returns [question, answer, explanation, wrong]. */
+export function convMixed(): [string, string, string, string[]] {
+  const u = unitPair(), w = rand(1, 25), digits = rand(1, u.k), p = rand(10 ** (digits - 1), 10 ** digits - 1) || 1;
+  const ans = dec(w * 10 ** u.k + p, u.k);
+  return [
+    `Điền số thích hợp: ${w} ${u.big} ${fmt(p)} ${u.small} = ... ${u.big}`, ans,
+    steps(`${oneIs(u)} nên ${fmt(p)} ${u.small} = ${fmt(p)} : ${fmt(10 ** u.k)} = ${dec(p, u.k)} ${u.big} (dời dấu phẩy sang trái ${u.k} chữ số, thiếu thì thêm 0)${per(u)}.`,
+      `${w} ${u.big} ${fmt(p)} ${u.small} = ${w} + ${dec(p, u.k)} = ${ans} ${u.big}.`),
+    // the slip: the small part written with too few / too many zeros after the comma
+    [digits, digits + 1, u.k - 1, u.k + 1, u.k + 2, u.k + 3].filter((j) => j >= digits && j !== u.k).map((j) => dec(w * 10 ** j + p, j)),
+  ];
+}
+/** "4,5 kg = ... g": big → small, × 10^k, comma right. */
+export function convDown(): [string, string, string, string[]] {
+  const u = unitPair(), [s, p] = someDec(), ans = dec(...shift(s, p, u.k));
+  return [
+    `Điền số thích hợp: ${dec(s, p)} ${u.big} = ... ${u.small}`, ans,
+    `${oneIs(u)}: đổi sang đơn vị bé thì số to ra → nhân ${fmt(10 ** u.k)}, dời dấu phẩy sang **phải** ${u.k} chữ số (thiếu thì thêm 0)${per(u)}: ${dec(s, p)} × ${fmt(10 ** u.k)} = ${ans}.`,
+    [...slips(u.k).map((j) => dec(...shift(s, p, j))), dec(...shift(s, p, -u.k))],
+  ];
+}
+/** "250 cm = ... m": small → big, : 10^k, comma left. */
+export function convUp(): [string, string, string, string[]] {
+  const u = unitPair(), n = rand(1, 10 ** Math.min(u.k + 1, 5)) * pick([1, 1, 5, 25]), ans = dec(n, u.k);
+  return [
+    `Điền số thích hợp: ${fmt(n)} ${u.small} = ... ${u.big}`, ans,
+    `${oneIs(u)}: đổi sang đơn vị lớn thì số nhỏ đi → chia ${fmt(10 ** u.k)}, dời dấu phẩy sang **trái** ${u.k} chữ số (thiếu thì thêm 0 ở trước)${per(u)}: ${fmt(n)} : ${fmt(10 ** u.k)} = ${ans}.`,
+    [...slips(u.k).map((j) => dec(n, j)), fmt(n * 10 ** u.k)],
+  ];
+}
+
+const doiDonViNham = () => pickK('doiDonViNham', [
+  () => { const [q, a, e, w] = convMixed(); return strQ(q, a, w, e); },
+  () => { const [q, a, e, w] = convDown(); return strQ(q, a, w, e); },
+  () => { const [q, a, e, w] = convUp(); return strQ(q, a, w, e); },
+  // 3,05 m = ... m ... cm
+  () => {
+    const u = unitPair(), w = rand(1, 25), p = rand(1, 10 ** u.k - 1), x = dec(w * 10 ** u.k + p, u.k);
+    const ans = `${w} ${u.big} ${fmt(p)} ${u.small}`;
+    return strQ(`${x} ${u.big} = ... ${u.big} ... ${u.small}. Chọn cách viết đúng:`, ans,
+      [`${w} ${u.big} ${fmt(p * 10)} ${u.small}`, `${w} ${u.big} ${fmt(Math.floor(p / 10) || p + 1)} ${u.small}`, `${fmt(p)} ${u.big} ${w} ${u.small}`, `${w + 1} ${u.big} ${fmt(p)} ${u.small}`],
+      `Phần nguyên ${w} là ${w} ${u.big}. Phần sau dấu phẩy ${dec(p, u.k).slice(dec(p, u.k).indexOf(',') + 1)} gồm ${u.k} chữ số ứng với ${u.small} (vì ${oneIs(u)}): ${dec(p, u.k)} ${u.big} = ${fmt(p)} ${u.small}${per(u)}.`);
+  },
+]);
+
+export const LESSON_DOI_DON_VI_NHAM: Lesson = {
+  id: 'kn-doi-don-vi-nham', semester: 1, label: 'Đổi đơn vị bằng nhân, chia nhẩm', emoji: '📐', color: 'bg-cyan-100 border-cyan-400 text-cyan-800',
+  description: 'Đổi độ dài, khối lượng, diện tích, thể tích bằng cách dời dấu phẩy: 3 m 5 mm = 3,005 m',
+  rule: 'Đổi đơn vị là nhân hoặc chia nhẩm với 10; 100; 1 000…',
+  examples: [],
+  gen: doiDonViNham,
 };

@@ -9,6 +9,7 @@ export const KINDS: Record<string, string[]> = {
   soTuNhien: ["Giá trị chữ số trong số tự nhiên", "Làm tròn số tự nhiên", "Thứ tự thực hiện phép tính", "Tìm thành phần chưa biết (số tự nhiên)", "So sánh số có nhiều chữ số"],
   honSo: ["Hỗn số thành phân số", "Phân số thành hỗn số", "Điền tử số khi đổi hỗn số", "Phần nguyên của phân số", "So sánh hỗn số với phân số"],
   nhanChiaNham: ["Nhân với 10; 100; 1 000 (dời phẩy sang phải)", "Nhân với 0,1; 0,01; 0,001 (dời phẩy sang trái)", "Chia cho 10; 100; 1 000 (dời phẩy sang trái)", "Chia cho 0,1; 0,01; 0,001 (dời phẩy sang phải)", "Tìm số nhân còn thiếu (10 hay 0,1…)", "Chia nhẩm cho 0,5; 0,25"],
+  doiDonViNham: ["Số đo hai đơn vị ra số thập phân (3 m 5 mm = … m)", "Đổi đơn vị lớn ra bé (× 10; 100; 1 000…)", "Đổi đơn vị bé ra lớn (: 10; 100; 1 000…)", "Số thập phân ra số đo hai đơn vị"],
   onTapPhanSo: ["Cộng, trừ phân số khác mẫu", "Nhân, chia phân số", "Đổi hỗn số ra phân số", "Đổi phân số ra hỗn số", "Phân số thập phân ra số thập phân"],
   soThapPhan: ["Hàng của chữ số trong số thập phân", "Giá trị của chữ số trong số thập phân", "Đổi hỗn số ra số thập phân", "Số thập phân ra phân số thập phân", "Viết số thập phân từ các hàng", "Số thập phân bằng nhau"],
   soSanhLamTron: ["So sánh hai số thập phân", "Sắp xếp số thập phân", "Làm tròn số thập phân", "Tìm số lớn nhất/bé nhất", "Tìm số thập phân nằm giữa hai số"],

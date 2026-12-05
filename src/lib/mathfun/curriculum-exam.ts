@@ -4,7 +4,7 @@
 // motion problems. A template marked `true` is answered by typing the number (điền số),
 // as on paper, instead of picking one of four.
 import type { Question } from './questions';
-import { shift } from './curriculum-kn';
+import { shift, convMixed, convDown, convUp } from './curriculum-kn';
 import { fmt, dec, numQ, strQ, fracQ, decQ, rand, pick, shuffle, gcd, steps, dur, clock, isInt } from './qutil';
 
 export type ETpl = [kind: string, gen: () => Question, typed?: boolean];
@@ -38,6 +38,11 @@ export const EXAM_LEVEL: Record<string, ETpl[]> = {
       return numQ(`Tính: ${w} ${a}/${b} × ${b} = ?`, n,
         B(`Đổi hỗn số ra phân số: ${w} ${a}/${b} = ${n}/${b}.`, `${n}/${b} × ${b} = ${n}.`), [w * b, w * a, n + b, w + a]);
     }, TYPED],
+  ],
+  'kn-doi-don-vi-nham': [
+    ['Điền số: số đo hai đơn vị → số thập phân', () => { const [q, a, e, w] = convMixed(); return strQ(q, a, w, e); }, TYPED],
+    ['Điền số: đơn vị lớn → bé', () => { const [q, a, e, w] = convDown(); return strQ(q, a, w, e); }, TYPED],
+    ['Điền số: đơn vị bé → lớn', () => { const [q, a, e, w] = convUp(); return strQ(q, a, w, e); }, TYPED],
   ],
   'kn-nhan-chia-nham': [
     ['Tính nhẩm với 10; 100; 1 000; 0,1; 0,01; 0,001', () => {
