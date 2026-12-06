@@ -35,6 +35,7 @@ interface SubmitResult {
   correct: number;
   total: number;
   finishedAt?: string | null;
+  variant?: number;
   bySkill: Record<string, { correct: number; total: number }>;
   answers: Record<number, { given: unknown; isCorrect: boolean; correctAnswer: string; points?: number; earned?: number; explanation?: string; why?: string[]; parts?: boolean[] }>;
 }
@@ -53,7 +54,7 @@ const writeDraft = (key: string, a: Answers) => {
     if (!localStorage.getItem(`${key}:at`)) localStorage.setItem(`${key}:at`, String(Date.now()));
   } catch { /* storage blocked */ }
 };
-const dropDraft = (key: string) => { try { localStorage.removeItem(key); localStorage.removeItem(`${key}:sec`); localStorage.removeItem(`${key}:at`); } catch { /* storage blocked */ } };
+const dropDraft = (key: string) => { try { localStorage.removeItem(key); localStorage.removeItem(`${key}:sec`); localStorage.removeItem(`${key}:at`); localStorage.removeItem(`${key}:v`); } catch { /* storage blocked */ } };
 /** Seconds spent on the paper so far (only while the page is open and visible). */
 const readSec = (key: string) => { try { return Math.max(0, Number(localStorage.getItem(`${key}:sec`)) || 0); } catch { return 0; } };
 const writeSec = (key: string, sec: number) => { try { localStorage.setItem(`${key}:sec`, String(sec)); } catch { /* storage blocked */ } };
@@ -61,6 +62,10 @@ const clock = (sec: number) => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s).padStart(2, "0")}`;
 };
+
+const draftVariant = (key: string) => { try { return Number(localStorage.getItem(`${key}:v`)) || 0; } catch { return 0; } };
+/** A redo: the same dạng with fresh numbers. */
+const newVariant = () => 1 + Math.floor(Math.random() * 998);
 
 /** An attempt's saved answers back into the shape the inputs use. */
 const givenOf = (r: SubmitResult): Answers =>
@@ -136,17 +141,32 @@ export default function TakeExamPage() {
   const [resumed, setResumed] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [timedOut, setTimedOut] = useState(false);
+  /** Which numbers the paper on screen has (0 = original; a redo gets new numbers). */
+  const [variant, setVariant] = useState(0);
+  const papers = useRef(new Map<number, SafeExam>());
   const submitRef = useRef<(auto: boolean) => void>(() => {});
   const autoSubmitted = useRef(false);
 
   // Papers already passed (on any device) are marked cleared before submitting, so a redo pays nothing.
   useEffect(() => { void loadExamScores(); }, []);
 
+  async function paperFor(v: number): Promise<SafeExam | null> {
+    if (!papers.current.has(v)) {
+      const d = await fetch(`/api/mathfun/exams/${id}?v=${v}`).then((r) => r.json()).catch(() => ({}));
+      if (!d?.exam) return null;
+      papers.current.set(v, d.exam);
+    }
+    return papers.current.get(v) ?? null;
+  }
+  async function showPaper(v: number) {
+    setVariant(v);
+    setExam(await paperFor(v));
+  }
+
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [e, me, h] = await Promise.all([
-        fetch(`/api/mathfun/exams/${id}`).then((r) => r.json()).catch(() => ({})),
+      const [me, h] = await Promise.all([
         fetch("/api/mathfun/me").then((r) => r.json()).catch(() => ({})),
         fetch(`/api/mathfun/exams/attempts?examId=${encodeURIComponent(id)}`).then((r) => r.json()).catch(() => ({})),
       ]);
@@ -163,12 +183,15 @@ export default function TakeExamPage() {
         if (at < Date.parse(h.resetAt)) dropDraft(k);
       }
       const draft = readDraft(k);
-      if (draft) { setAnswers(draft); setResumed(true); setElapsed(readSec(k)); }
-      else if (past.length) { setResult(past[0]); setAnswers(givenOf(past[0])); setViewing(past.length); }
-      else setElapsed(readSec(k));
-      setExam(e?.exam ?? null);
+      let v = 0;
+      if (draft) { setAnswers(draft); setResumed(true); setElapsed(readSec(k)); v = draftVariant(k); }
+      else if (past.length) { setResult(past[0]); setAnswers(givenOf(past[0])); setViewing(past.length); v = past[0].variant ?? 0; }
+      else { setElapsed(readSec(k)); v = h?.resetAt ? newVariant() : 0; }
+      if (!alive) return;
+      await showPaper(v);
     })();
     return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per paper id
   }, [id]);
 
   // Stopwatch for the paper being worked on: ticks while the tab is visible, survives leaving.
@@ -190,13 +213,16 @@ export default function TakeExamPage() {
     }
   }, [elapsed, exam, result, submitting]);
 
-  // Save every change to the paper being worked on.
+  // Save every change to the paper being worked on, with which numbers it has.
   useEffect(() => {
-    if (key && !result && Object.keys(answers).length) writeDraft(key, answers);
-  }, [key, result, answers]);
+    if (!key || result || !Object.keys(answers).length) return;
+    writeDraft(key, answers);
+    try { localStorage.setItem(`${key}:v`, String(variant)); } catch { /* storage blocked */ }
+  }, [key, result, answers, variant]);
 
   function startOver() {
     if (key) dropDraft(key);
+    void showPaper(newVariant()); // same dạng, new numbers: the kid has to work it out again
     setResult(null); setAnswers({}); setViewing(null); setJustSubmitted(false); setResumed(false); setRewardMin(0); setElapsed(0);
     setTimedOut(false); autoSubmitted.current = false;
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -206,11 +232,13 @@ export default function TakeExamPage() {
     const r = history[history.length - n];
     if (!r) return;
     setResult(r); setAnswers(givenOf(r)); setViewing(n); setJustSubmitted(false);
+    void showPaper(r.variant ?? 0);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function continueDraft() {
     const d = key ? readDraft(key) : null;
+    void showPaper(d && key ? draftVariant(key) : newVariant());
     setResult(null); setAnswers(d ?? {}); setViewing(null); setJustSubmitted(false); setResumed(!!d); setElapsed(d && key ? readSec(key) : 0);
   }
 
@@ -240,7 +268,7 @@ export default function TakeExamPage() {
       const res = await fetch(`/api/mathfun/exams/${id}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers, variant }),
       });
       const data = await res.json();
       if (!res.ok) {

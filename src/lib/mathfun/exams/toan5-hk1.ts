@@ -181,8 +181,9 @@ export const SKILL_COLUMNS = 'Đặt tính rồi tính (số thập phân)';
 export const SKILL_CONVERT = 'Điền số thích hợp (đổi đơn vị)';
 export const SKILL_SMART = 'Tính thuận tiện, tìm x';
 
-function paper(n: number): Exam {
-  return withSeed(5100 + n * 7919, () => {
+/** Paper n. Variant 0 is the original; each redo (variant 1, 2…) keeps every question's dạng but draws new numbers. */
+export function paper(n: number, variant = 0): Exam {
+  return withSeed(5100 + n * 7919 + variant * 104_729, () => {
     const questions: ExamQuestion[] = TN.map((pool, i) => single(pool[(n + i) % pool.length], 0.5, i === 0 ? '**PHẦN I. TRẮC NGHIỆM** — khoanh vào chữ đặt trước câu trả lời đúng.\n' : ''));
     questions.push(fill('**PHẦN II. TỰ LUẬN**\n**Đặt tính rồi tính:**', SKILL_COLUMNS, [
       ['hk1-cong-tru-stp', 'Đặt tính: cộng số thập phân (số chữ số thập phân khác nhau)'],

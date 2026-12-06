@@ -69,4 +69,6 @@ export const examAttempts = pgTable('exam_attempts', {
   // JSON: Record<skillLabel, { correct: number; total: number }>
   bySkill: text('by_skill').notNull(),
   finishedAt: timestamp('finished_at').defaultNow(),
+  /** Which numbers the paper had (0 = original; each redo draws new ones). */
+  variant: integer('variant').notNull().default(0),
 });

@@ -424,4 +424,5 @@ model exam_attempts {
   answers     String
   by_skill    String
   finished_at DateTime? @default(now())
+  variant     Int       @default(0)
 }

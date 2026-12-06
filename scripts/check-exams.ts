@@ -2,7 +2,7 @@
 // Shape and scoring of every paper, independent re-solving of the arithmetic and conversion
 // blanks, and that each paper is built identically on every import (server grading relies on it).
 import { execSync } from 'node:child_process';
-import { EXAMS, scoreQuestion, gradeQuestion, sanitizeExam, scoreLabel, SCORE_TOTAL } from '../src/lib/mathfun/exams';
+import { EXAMS, getExam, scoreQuestion, gradeQuestion, sanitizeExam, scoreLabel, SCORE_TOTAL } from '../src/lib/mathfun/exams';
 import { HK1_EXAM_IDS } from '../src/lib/mathfun/islands';
 
 let bad = 0;
@@ -26,14 +26,22 @@ if (papers.length !== 10) fail(`expected 10 lớp 5 papers, got ${papers.length}
 if (HK1_EXAM_IDS.join() !== papers.map((e) => e.id).join()) fail('exam island ids and papers differ');
 let resolved = 0;
 const seenQ = new Set<string>();
-for (const e of papers) {
+// Redo variants: same dạng, new numbers — checked like the papers themselves (re-solved below).
+const variants = [1, 2, 37, 998].flatMap((v) => papers.map((e) => getExam(e.id, v)!));
+for (const [i, v] of variants.entries()) {
+  const o = papers[i % papers.length];
+  if (v.questions.map((q) => q.skill).join() !== o.questions.map((q) => q.skill).join()) fail(`${v.id} variant: different dạng`);
+  if (v.questions.filter((q, k) => q.content === o.questions[k].content).length > 3) fail(`${v.id} variant: too many questions unchanged`);
+}
+for (const e of [...papers, ...variants]) {
+  const original = papers.includes(e);
   const pts = e.questions.reduce((s, q) => s + (q.points ?? 0), 0);
   if (!e.scored || Math.abs(pts - 10) > 1e-9) fail(`${e.id}: worth ${pts} points, must be 10`);
   if (e.questions.length !== 10) fail(`${e.id}: ${e.questions.length} questions`);
   if (e.skills.reduce((s, k) => s + k.count, 0) !== e.questions.length) fail(`${e.id}: skills don't cover the questions`);
   e.questions.forEach((q, i) => {
     const where = `${e.id} câu ${i + 1}`;
-    if (seenQ.has(q.content)) fail(`${where}: same question as another paper`); seenQ.add(q.content);
+    if (original) { if (seenQ.has(q.content)) fail(`${where}: same question as another paper`); seenQ.add(q.content); }
     if (/NaN|undefined|Infinity/.test(JSON.stringify(q))) fail(`${where}: junk in question`);
     if (q.type === 'single') {
       if (q.correctChoices?.length !== 1 || q.correctChoices[0] < 0 || !q.choices?.[q.correctChoices[0]]) fail(`${where}: no correct choice`);

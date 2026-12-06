@@ -10,10 +10,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!user) return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
 
   const { id } = await params;
-  const exam = getExam(id);
+  const body = await req.json().catch(() => ({}));
+  // grade against the numbers the kid actually saw
+  const variant = Number.isInteger(body?.variant) && body.variant >= 0 && body.variant < 1000 ? body.variant : 0;
+  const exam = getExam(id, variant);
   if (!exam) return NextResponse.json({ error: "Không tìm thấy đề thi." }, { status: 404 });
 
-  const body = await req.json().catch(() => ({}));
   const given: Record<number, number | number[] | string[]> = body?.answers ?? {};
   const skills = skillPerQuestion(exam);
 
@@ -43,7 +45,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     ...stored,
     answers: JSON.stringify(answerDetails),
     bySkill: JSON.stringify(bySkill),
+    variant,
   }).returning({ id: examAttempts.id, finishedAt: examAttempts.finishedAt });
 
-  return NextResponse.json({ ...stored, bySkill, answers: answerDetails, id: row?.id, finishedAt: row?.finishedAt });
+  return NextResponse.json({ ...stored, bySkill, answers: answerDetails, id: row?.id, finishedAt: row?.finishedAt, variant });
 }

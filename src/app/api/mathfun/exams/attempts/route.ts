@@ -57,10 +57,11 @@ export async function GET(req: NextRequest) {
         total: attempt.total,
         bySkill: JSON.parse(attempt.bySkill),
         finishedAt: attempt.finishedAt,
+        variant: attempt.variant,
       };
       if (!examId) return base;
       // Attempts saved before explanations existed get them from the paper (papers are fixed).
-      const exam = getExam(attempt.examId);
+      const exam = getExam(attempt.examId, attempt.variant);
       let answers: Record<string, Detail> = {};
       try { answers = JSON.parse(attempt.answers); } catch { /* keep empty */ }
       for (const [k, d] of Object.entries(answers)) {
