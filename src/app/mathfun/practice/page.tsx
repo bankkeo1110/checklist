@@ -119,6 +119,8 @@ function readAll(): Record<string, SavedProgress> {
     const all: Record<string, SavedProgress> = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? '{}');
     for (const [k, v] of Object.entries(all)) {
       if (!v || Date.now() - v.savedAt > PROGRESS_TTL) delete all[k];
+      // A học kì 1 fight saved before thể tích was taken out of it still holds m³/dm³/cm³ questions.
+      else if (!k.startsWith('hk2-') && /m³|dm³|cm³/.test(JSON.stringify([v.question, v.retry]))) delete all[k];
     }
     return all;
   } catch { return {}; }
