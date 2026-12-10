@@ -522,7 +522,7 @@ export default function TakeExamPage() {
       {error && <p className="mt-4 text-center font-bold text-red-500">{error}</p>}
 
       {!result && (
-        <div className="sticky bottom-4 mt-6 flex justify-center">
+        <div className="mt-6 flex justify-center">
           <button
             onClick={() => submit()}
             disabled={submitting}
