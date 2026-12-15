@@ -11,6 +11,7 @@ import { addCredit, clearedTopics, hasClearedBefore, markCleared } from '@/lib/m
 import { LESSONS } from '@/lib/mathfun/curriculum';
 import { ISLANDS, allIslandsComplete, islandOfLesson, islandProgress, nextLessonId, withLocalClears } from '@/lib/mathfun/islands';
 import MathText from '@/components/mathfun/MathText';
+import TheoryPager from '@/components/mathfun/TheoryPager';
 import Battle from '@/components/mathfun/Battle';
 import {
   TARGET_POINTS, CHALLENGE_TOPIC, RETRY_AFTER, calcScore, isSessionComplete,
@@ -426,28 +427,14 @@ function PracticeApp() {
           </span>
         </div>
 
-        <div className="card-comic bg-white rounded-2xl p-6 mb-4">
-          <h2 className="font-black text-lg mb-2">📖 Quy tắc cần nhớ</h2>
-          <div className="text-gray-700 leading-relaxed [&_p]:font-normal! [&_p]:mb-2">
-            <MathText content={lesson.rule} />
-          </div>
-        </div>
-
-        <div className="card-comic bg-yellow-50 rounded-2xl p-6 mb-5">
-          <h2 className="font-black text-lg mb-3">✏️ Ví dụ</h2>
-          <div className="flex flex-col gap-4">
-            {lesson.examples.map((ex, i) => (
-              <div key={i} className="text-gray-700 [&_p]:font-normal!">
-                <div className="font-bold text-gray-900"><MathText content={`Ví dụ ${i + 1}: ${ex.q}`} /></div>
-                <div className="mt-1 pl-3 border-l-4 border-green-400"><MathText content={`→ ${ex.a}`} /></div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <button onClick={() => setPhase('playing')}
-          className="card-comic w-full bg-[#FFD015] text-[#1a1a1a] font-black py-4 rounded-2xl text-lg hover:bg-yellow-300 transition">
-          ⚔️ Đánh bại {guard} {guardName}!
+        <TheoryPager key={lesson.id} rule={lesson.rule} examples={lesson.examples} finish={
+          <button onClick={() => setPhase('playing')}
+            className="card-comic w-full bg-[#FFD015] text-[#1a1a1a] font-black py-3 rounded-2xl text-lg hover:bg-yellow-300 transition">
+            ⚔️ Đánh bại {guard} {guardName}!
+          </button>
+        } />
+        <button onClick={() => setPhase('playing')} className="mt-4 block mx-auto text-sm font-bold text-gray-500 underline">
+          Đã nhớ bài rồi? Vào đánh luôn ⚔️
         </button>
       </div>
     );

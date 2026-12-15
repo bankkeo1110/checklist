@@ -74,5 +74,6 @@ Object.assign(SKILL_NOTES, {
 
 export function skillNote(skill: string): string | undefined {
   // Lớp 5 papers label their trắc nghiệm questions by lesson: fall back to that lesson's rule.
-  return SKILL_NOTES[skill] ?? LESSONS.find((l) => l.label === skill)?.rule;
+  // Lines like `[[shape …]]` are pictures for the theory pages, not text.
+  return SKILL_NOTES[skill] ?? LESSONS.find((l) => l.label === skill)?.rule.split('\n').filter((x) => !/^\[\[.+\]\]$/.test(x)).join('\n');
 }

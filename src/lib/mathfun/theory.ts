@@ -13,11 +13,14 @@ export const THEORY: Record<string, Theory> = {
 **① Giá trị của chữ số**
 Đếm hàng từ phải sang trái: đơn vị, chục, trăm, nghìn, chục nghìn, trăm nghìn, triệu…
 👉 Trong $3\,472\,105$: chữ số $4$ ở hàng trăm nghìn nên có giá trị $400\,000$; chữ số $7$ ở hàng chục nghìn, giá trị $70\,000$.
+[[place 3472105 @2,3 # Chữ số $4$ ở hàng trăm nghìn, chữ số $7$ ở hàng chục nghìn]]
 **② Làm tròn số**
 Chỉ nhìn **chữ số ngay bên phải** hàng cần làm tròn: từ $5$ trở lên thì hàng đó tăng thêm $1$; bé hơn $5$ thì giữ nguyên. Các chữ số phía sau đều thành $0$.
 👉 $4\,386\,512$ làm tròn đến hàng nghìn: chữ số hàng trăm là $5$ nên tăng lên → $4\,387\,000$. Đến hàng trăm nghìn: chữ số hàng chục nghìn là $8$ → $4\,400\,000$.
+[[round 4386512 4386000 4387000 # $4\,386\,512$ nằm gần $4\,387\,000$ hơn]]
 **③ Thứ tự thực hiện phép tính**
 Trong ngoặc trước → nhân, chia (từ trái sang phải) → cộng, trừ (từ trái sang phải).
+[[chips Trong ngoặc ( ) | Nhân, chia (trái → phải) | Cộng, trừ (trái → phải)]]
 👉 $200+30\times4=200+120=320$ (không phải $230\times4$). $(200+30)\times4=230\times4=920$.
 **④ Tìm thành phần chưa biết**
 Hỏi "số đó được tạo ra thế nào" rồi làm ngược lại: thừa số $=$ tích $:$ thừa số kia; số bị chia $=$ thương $\times$ số chia; số trừ $=$ số bị trừ $-$ hiệu.
@@ -36,12 +39,15 @@ Hai tích có **chung một thừa số** thì gom lại: $a\times b+a\times c=a
 
   'hk1-on-tap-phan-so': {
     rule: r`💡 **Bản chất:** phân số $\dfrac{a}{b}$ là chia một cái bánh thành $b$ phần **bằng nhau** rồi lấy $a$ phần. Chỉ cộng, trừ được khi các phần **cùng cỡ** (cùng mẫu số).
+[[frac 3/5 # Chia thành $5$ phần bằng nhau, lấy $3$ phần: $\dfrac{3}{5}$]]
 **① Cộng, trừ cùng mẫu số**
 Cộng (trừ) tử số, **giữ nguyên** mẫu số.
 👉 $\dfrac{2}{7}+\dfrac{3}{7}=\dfrac{5}{7}$ (2 phần cộng 3 phần cùng cỡ là 5 phần).
+[[frac 2/7 + 3/7 = 5/7]]
 **② Cộng, trừ khác mẫu số**
 **Quy đồng** cho cùng mẫu số rồi làm như ①. Mẫu số chung thường là số nhỏ nhất chia hết cho cả hai mẫu.
 👉 $\dfrac{1}{2}+\dfrac{1}{3}=\dfrac{3}{6}+\dfrac{2}{6}=\dfrac{5}{6}$. Không được làm $\dfrac{1+1}{2+3}$.
+[[frac 1/2 + 1/3 = 3/6 + 2/6 = 5/6 # Quy đồng là cắt lại cho các phần **cùng cỡ** rồi mới cộng]]
 **③ Nhân phân số**
 Tử nhân tử, mẫu nhân mẫu. Nhân với số tự nhiên: chỉ nhân tử.
 👉 $\dfrac{2}{3}\times\dfrac{4}{5}=\dfrac{8}{15}$; $\dfrac{2}{9}\times3=\dfrac{6}{9}=\dfrac{2}{3}$.
@@ -62,12 +68,15 @@ Phân số có mẫu $10;100;1\,000$: mẫu có bao nhiêu chữ số $0$ thì s
 
   'kn-hon-so-phan-so': {
     rule: r`💡 **Bản chất:** hỗn số $2\dfrac{3}{5}$ nghĩa là **$2$ cái bánh nguyên và $\dfrac{3}{5}$ cái bánh**. Mỗi cái bánh nguyên cắt ra được $5$ phần $\dfrac{1}{5}$.
+[[mixed 2 3/5 # $2\dfrac{3}{5}$: $2$ cái bánh nguyên và $\dfrac{3}{5}$ cái bánh]]
 **① Hỗn số → phân số**
 Đổi phần nguyên ra số phần: phần nguyên $\times$ mẫu số, rồi cộng thêm tử số; mẫu số giữ nguyên.
 👉 $2\dfrac{3}{5}$: $2$ cái bánh $=2\times5=10$ phần, thêm $3$ phần là $13$ phần → $\dfrac{13}{5}$.
+[[frac 5/5 + 5/5 + 3/5 = 13/5 # Mỗi bánh nguyên là $5$ phần: $5+5+3=13$ phần]]
 **② Phân số → hỗn số** (khi tử lớn hơn mẫu)
 Lấy tử **chia** mẫu: **thương** là số bánh nguyên (phần nguyên), **số dư** là số phần còn lẻ (tử số), mẫu số giữ nguyên.
 👉 $\dfrac{17}{4}$: $17:4=4$ dư $1$ → $4\dfrac{1}{4}$. Nếu chia hết thì là số tự nhiên: $\dfrac{12}{4}=3$.
+[[mixed 4 1/4 # $\dfrac{17}{4}$: $17:4=4$ dư $1$ → $4\dfrac{1}{4}$]]
 **③ So sánh, cộng, trừ với hỗn số**
 Đổi hết ra phân số **cùng mẫu** rồi so sánh tử số hoặc tính như phân số.
 👉 $2\dfrac{1}{3}$ và $\dfrac{8}{3}$: $2\dfrac{1}{3}=\dfrac{7}{3}<\dfrac{8}{3}$.
@@ -85,9 +94,11 @@ Lấy tử **chia** mẫu: **thương** là số bánh nguyên (phần nguyên),
 **① Phần nguyên và phần thập phân**
 Bên trái dấu phẩy là phần nguyên, bên phải là phần thập phân.
 👉 $12{,}345$: phần nguyên $12$, phần thập phân $345$.
+[[place 12,345 # Trái dấu phẩy là phần nguyên, phải dấu phẩy là phần thập phân]]
 **② Các hàng sau dấu phẩy**
 Chữ số thứ nhất sau dấu phẩy: **hàng phần mười** ($\dfrac{1}{10}$); thứ hai: **phần trăm** ($\dfrac{1}{100}$); thứ ba: **phần nghìn** ($\dfrac{1}{1000}$). Mỗi hàng bằng $\dfrac{1}{10}$ hàng bên trái nó.
 👉 $54{,}376$: $3$ ở hàng phần mười (giá trị $0{,}3$), $7$ ở hàng phần trăm (giá trị $0{,}07$), $6$ ở hàng phần nghìn ($0{,}006$).
+[[place 54,376 @3,4,5]]
 **③ Phân số thập phân, hỗn số ↔ số thập phân**
 Mẫu có bao nhiêu chữ số $0$ thì sau dấu phẩy có bấy nhiêu chữ số; thiếu thì thêm $0$ ngay sau dấu phẩy.
 👉 $3\dfrac{7}{100}=3{,}07$ (mẫu $100$ có hai số $0$ nên cần $2$ chữ số: $07$); $0{,}35=\dfrac{35}{100}$.
@@ -109,12 +120,15 @@ So **phần nguyên** trước: số nào có phần nguyên lớn hơn thì l�
 👉 $12{,}1>9{,}876$ vì $12>9$.
 Phần nguyên bằng nhau: so lần lượt **phần mười → phần trăm → phần nghìn**. Thêm số $0$ cho cùng số chữ số sẽ dễ nhìn.
 👉 $5{,}38$ và $5{,}4$: viết $5{,}4=5{,}40$; phần mười $3<4$ nên $5{,}38<5{,}4$ (số có nhiều chữ số hơn **chưa chắc** lớn hơn).
+[[place 5,38 @2 # $5{,}38$: phần mười là $3$]]
+[[place 5,40 @2 # $5{,}40$: phần mười là $4$ → lớn hơn]]
 **② Sắp xếp**
 So sánh từng cặp như ①, hoặc viết tất cả cùng số chữ số thập phân rồi xếp như số tự nhiên.
 👉 $8{,}2;\ 8{,}148;\ 8{,}19;\ 8{,}019$ → $8{,}200;\ 8{,}148;\ 8{,}190;\ 8{,}019$ → từ bé đến lớn: $8{,}019<8{,}148<8{,}19<8{,}2$.
 **③ Làm tròn số thập phân**
 Nhìn **chữ số ngay bên phải** hàng cần làm tròn: $\ge5$ thì hàng đó tăng $1$; $<5$ thì giữ nguyên; bỏ hết các chữ số phía sau.
 👉 $12{,}478$ đến hàng phần trăm: nhìn $8\ge5$ → $12{,}48$. Đến hàng phần mười: nhìn $7\ge5$ → $12{,}5$. Đến số tự nhiên: nhìn $4<5$ → $12$.
+[[round 12,478 12,47 12,48 # Làm tròn đến hàng phần trăm: $12{,}478\approx12{,}48$]]
 ⚠️ **Hay nhầm:** nghĩ $5{,}38>5{,}4$ vì "$38>4$"; làm tròn mà nhìn chữ số cuối cùng thay vì chữ số ngay bên phải.`,
     examples: [
       { q: r`So sánh $7{,}09$ và $7{,}1$.`, a: r`$7{,}1=7{,}10$; phần mười $0<1$ nên $7{,}09<7{,}1$.` },
@@ -126,15 +140,19 @@ Nhìn **chữ số ngay bên phải** hàng cần làm tròn: $\ge5$ thì hàng 
   'hk1-don-vi-do': {
     rule: r`💡 **Bản chất:** đơn vị độ dài, khối lượng hơn kém nhau **$10$ lần mỗi bậc**, nên mỗi đơn vị ứng với **$1$ chữ số**. Đổi đơn vị chỉ là dời dấu phẩy.
 Bảng độ dài: $km \to hm \to dam \to m \to dm \to cm \to mm$. Bảng khối lượng: tấn → tạ → yến → $kg \to hg \to dag \to g$.
+[[ladder 10 km hm dam m dm cm mm]]
+[[ladder 10 tấn tạ yến kg hg dag g]]
 **① Số đo hai đơn vị → số thập phân của đơn vị lớn**
 Đếm xem đơn vị lớn gấp đơn vị nhỏ bao nhiêu lần ($10$; $100$; $1\,000$ → $1$; $2$; $3$ chữ số), viết phần nhỏ thành ngần ấy chữ số sau dấu phẩy (thiếu thì thêm $0$ phía trước).
 👉 $3\,m\ 45\,cm$: $1\,m=100\,cm$ → $2$ chữ số → $3{,}45\,m$. $7\,m\ 5\,cm=7{,}05\,m$. $2\,kg\ 50\,g$: $1\,kg=1\,000\,g$ → $3$ chữ số → $2{,}050\,kg=2{,}05\,kg$.
 **② Đổi từ đơn vị lớn sang bé**
 Số **to ra** → nhân → dời dấu phẩy sang **phải** (cách bao nhiêu bậc thì dời bấy nhiêu chữ số).
 👉 $4{,}5\,m=450\,cm$ (từ $m$ đến $cm$ là $2$ bậc). $0{,}8\,km=800\,m$.
+[[shift 4,5 2 # $4{,}5\,m=450\,cm$: từ $m$ đến $cm$ là $2$ bậc]]
 **③ Đổi từ đơn vị bé sang lớn**
 Số **nhỏ đi** → chia → dời dấu phẩy sang **trái**.
 👉 $2\,500\,g=2{,}5\,kg$ ($3$ bậc). $35\,cm=0{,}35\,m$.
+[[shift 2500 -3 # $2\,500\,g=2{,}5\,kg$: $3$ bậc]]
 ⚠️ **Hay nhầm:** $7\,m\ 5\,cm$ viết thành $7{,}5\,m$ (thiếu số $0$); đếm nhầm số bậc (tạ → $kg$ là $2$ bậc: $1$ tạ $=100\,kg$).`,
     examples: [
       { q: r`$9$ tấn $35\,kg=\dots$ tấn`, a: r`$1$ tấn $=1\,000\,kg$ → $3$ chữ số: $35\to035$ → $9{,}035$ tấn.` },
@@ -145,9 +163,12 @@ Số **nhỏ đi** → chia → dời dấu phẩy sang **trái**.
 
   'hk1-dien-tich-ha': {
     rule: r`💡 **Bản chất:** $1\,m^2$ là hình vuông cạnh $1\,m=10\,dm$, nên chứa $10\times10=100$ ô $1\,dm^2$. Vì vậy đơn vị diện tích hơn kém nhau **$100$ lần mỗi bậc**, mỗi đơn vị ứng với **$2$ chữ số**.
+[[grid100 100 # $1\,m^2$ chứa $10\times10=100$ ô $1\,dm^2$]]
 Bảng: $km^2 \to hm^2\,(ha) \to dam^2 \to m^2 \to dm^2 \to cm^2 \to mm^2$. Ghi nhớ: $1\,ha=10\,000\,m^2$; $1\,km^2=100\,ha$.
+[[ladder 100 km^2 ha dam^2 m^2 dm^2 cm^2 mm^2]]
 **① Đổi từ đơn vị lớn sang bé** (nhân, dời phẩy sang phải $2$ chữ số mỗi bậc)
 👉 $3\,ha=30\,000\,m^2$ ($2$ bậc → $4$ chữ số). $2\,km^2=200\,ha$. $0{,}5\,m^2=50\,dm^2$.
+[[shift 3 4 # $3\,ha=30\,000\,m^2$: $2$ bậc → dời $4$ chữ số]]
 **② Đổi từ đơn vị bé sang lớn** (chia, dời phẩy sang trái $2$ chữ số mỗi bậc)
 👉 $50\,000\,m^2=5\,ha$. $53\,cm^2=0{,}53\,dm^2=0{,}0053\,m^2$.
 **③ Số đo hai đơn vị → số thập phân**
@@ -167,6 +188,8 @@ Phần đơn vị nhỏ viết thành **đủ** số chữ số ($2$ chữ số 
 **① Đặt tính cộng, trừ**
 Viết số này dưới số kia sao cho dấu phẩy thẳng cột; số nào thiếu chữ số sau dấu phẩy thì thêm $0$; tính như số tự nhiên; đặt dấu phẩy ở kết quả thẳng cột.
 👉 $12{,}5+3{,}75$: viết $12{,}50+3{,}75=16{,}25$. $8-2{,}35$: viết $8{,}00-2{,}35=5{,}65$.
+[[column 12,5 + 3,75 = 16,25 # Dấu phẩy thẳng cột · số $0$ màu cam là viết thêm]]
+[[column 8 - 2,35 = 5,65]]
 **② Tìm x**
 Số hạng $=$ tổng $-$ số hạng kia. Số bị trừ $=$ hiệu $+$ số trừ. Số trừ $=$ số bị trừ $-$ hiệu.
 👉 $x+2{,}4=7$ → $x=7-2{,}4=4{,}6$. $x-1{,}25=3{,}5$ → $x=3{,}5+1{,}25=4{,}75$.
@@ -189,6 +212,7 @@ Nhân như số tự nhiên; tích có bao nhiêu chữ số sau dấu phẩy **
 **② Số thập phân × số thập phân**
 Nhân như số tự nhiên; đếm **tổng** số chữ số sau dấu phẩy của **cả hai** thừa số, tách ra ở tích bấy nhiêu chữ số (thiếu thì thêm $0$ ở trước).
 👉 $1{,}2\times0{,}3$: $12\times3=36$; tổng $1+1=2$ chữ số → $0{,}36$. $0{,}25\times0{,}4$: $25\times4=100$; $2+1=3$ chữ số → $0{,}100=0{,}1$.
+[[chips $12\times3=36$ | Đếm $1+1=2$ chữ số | Tách $2$ chữ số: $0{,}36$]]
 **③ Nhân nhẩm với $10;100;1\,000$ và $0{,}1;0{,}01;0{,}001$**
 $\times10;100;1\,000$: dời phẩy sang **phải** $1;2;3$ chữ số. $\times0{,}1;0{,}01;0{,}001$: dời sang **trái** $1;2;3$ chữ số (xem bài Nhân, chia nhẩm).
 **④ Tính nhanh**
@@ -213,6 +237,8 @@ Chia hết phần nguyên mà còn dư: viết dấu phẩy vào thương, thêm
 **③ Chia cho số thập phân**
 Đếm số chữ số sau dấu phẩy của **số chia**, dời dấu phẩy của **cả hai số** sang phải bấy nhiêu chữ số (thiếu thì thêm $0$), rồi chia như ① hoặc ②.
 👉 $4{,}5:0{,}9=45:9=5$. $3{,}6:0{,}12=360:12=30$ (dời $2$ chữ số, $3{,}6\to360$). $12:0{,}5=120:5=24$.
+[[shift 3,6 2 # Số bị chia: $3{,}6\to360$]]
+[[shift 0,12 2 # Số chia: $0{,}12\to12$ — dời **cả hai** cùng $2$ chữ số]]
 **④ Chia nhẩm**
 $:10;100;1\,000$: dời phẩy sang **trái** $1;2;3$ chữ số. $:0{,}1;0{,}01;0{,}001$: dời sang **phải**. $:0{,}5=\times2$; $:0{,}25=\times4$.
 ⚠️ **Hay nhầm:** chỉ dời dấu phẩy ở số chia mà quên số bị chia; quên viết dấu phẩy vào thương khi chia hết phần nguyên.`,
@@ -228,18 +254,22 @@ $:10;100;1\,000$: dời phẩy sang **trái** $1;2;3$ chữ số. $:0{,}1;0{,}01
 **① Nhân với $10;100;1\,000$ — dời phẩy sang PHẢI $1;2;3$ chữ số**
 Trường hợp a — **sau dấu phẩy có đủ chữ số** để dời: dời phẩy, hết.
 👉 $3{,}475\times100=347{,}5$ (dời $2$ chữ số). $3{,}47\times100=347$.
+[[shift 3,475 2 # $3{,}475\times100$]]
 Trường hợp b — **sau dấu phẩy không đủ chữ số**: dời hết rồi **thêm chữ số $0$** cho đủ.
 👉 $3{,}4\times100$: chỉ có $1$ chữ số sau phẩy, cần $2$ → $340$. $0{,}6\times1\,000=600$.
+[[shift 3,4 2 # $3{,}4\times100$: không đủ chữ số → thêm $0$]]
 Trường hợp c — **số tự nhiên**: viết thêm $1;2;3$ chữ số $0$ vào bên phải.
 👉 $25\times100=2\,500$; $7\times1\,000=7\,000$.
 **② Chia cho $10;100;1\,000$ — dời phẩy sang TRÁI $1;2;3$ chữ số**
 Đủ chữ số ở phần nguyên thì dời: $235{,}6:100=2{,}356$. Không đủ thì **thêm $0$ ở trước**: $4{,}5:100=0{,}045$. Số tự nhiên coi như có dấu phẩy ở cuối: $36:1\,000=0{,}036$.
+[[shift 4,5 -2 # $4{,}5:100$: thêm $0$ ở trước]]
 **③ Nhân với $0{,}1;0{,}01;0{,}001$ — giống CHIA cho $10;100;1\,000$**
 Vì $0{,}1=\dfrac{1}{10}$: nhân với $0{,}1$ là lấy một phần mười, tức là chia $10$.
 👉 $25{,}6\times0{,}01=0{,}256$; $7\times0{,}001=0{,}007$.
 **④ Chia cho $0{,}1;0{,}01;0{,}001$ — giống NHÂN với $10;100;1\,000$**
 Vì trong $1$ có $10$ lần $0{,}1$, nên chia cho $0{,}1$ được gấp $10$ lần.
 👉 $4{,}5:0{,}1=45$; $0{,}37:0{,}01=37$; $2{,}6:0{,}001=2\,600$.
+[[shift 4,5 1 # Chia cho $0{,}1$ giống nhân $10$]]
 **⑤ Chia cho $0{,}5$ và $0{,}25$**
 $0{,}5=\dfrac{1}{2}$ nên $:0{,}5=\times2$; $0{,}25=\dfrac{1}{4}$ nên $:0{,}25=\times4$.
 👉 $7{,}2:0{,}5=14{,}4$; $3:0{,}25=12$.
@@ -256,14 +286,18 @@ $0{,}5=\dfrac{1}{2}$ nên $:0{,}5=\times2$; $0{,}25=\dfrac{1}{4}$ nên $:0{,}25=
     rule: r`💡 **Bản chất:** đổi đơn vị chính là **nhân hoặc chia nhẩm với $10;100;1\,000\dots$** Đơn vị lớn chứa bao nhiêu đơn vị bé thì nhân (chia) với bấy nhiêu, tức là dời dấu phẩy bấy nhiêu chữ số.
 **① Đếm số chữ số cần dời**
 **Độ dài, khối lượng:** mỗi đơn vị liền nhau hơn kém $10$ lần → **$1$ chữ số** mỗi bậc. $km\to hm\to dam\to m\to dm\to cm\to mm$; tấn → tạ → yến → $kg\to hg\to dag\to g$.
+[[ladder 10 km hm dam m dm cm mm]]
 **Diện tích:** hơn kém $100$ lần → **$2$ chữ số** mỗi bậc ($km^2\to ha\to dam^2\to m^2\to dm^2\to cm^2\to mm^2$).
+[[ladder 100 km^2 ha dam^2 m^2 dm^2 cm^2 mm^2]]
 👉 $m$ đến $mm$ cách $3$ bậc → $3$ chữ số ($1\,m=1\,000\,mm$). $m^2$ đến $cm^2$ cách $2$ bậc → $4$ chữ số ($1\,m^2=10\,000\,cm^2$).
 **② Đơn vị lớn → đơn vị bé: NHÂN, dời phẩy sang PHẢI**
 Số đo to ra. Thiếu chữ số thì thêm $0$.
 👉 $4{,}5\,kg=4\,500\,g$ (nhân $1\,000$). $3{,}2\,m=320\,cm$ (nhân $100$).
+[[shift 4,5 3 # $4{,}5\,kg=4\,500\,g$]]
 **③ Đơn vị bé → đơn vị lớn: CHIA, dời phẩy sang TRÁI**
 Số đo nhỏ đi. Thiếu chữ số thì thêm $0$ ở trước.
 👉 $250\,cm=2{,}5\,m$ (chia $100$). $75\,g=0{,}075\,kg$ (chia $1\,000$). $9\,750\,ha=97{,}5\,km^2$.
+[[shift 75 -3 # $75\,g=0{,}075\,kg$]]
 **④ Số đo hai đơn vị → số thập phân của đơn vị lớn**
 Đổi phần đơn vị bé ra đơn vị lớn như ③ rồi cộng với phần nguyên. Nhớ: phần bé phải chiếm **đủ** số chữ số ở ①.
 👉 $3\,m\ 5\,mm$: $1\,m=1\,000\,mm$ → $5\,mm=0{,}005\,m$ → $3{,}005\,m$. $3\,m\ 45\,mm=3{,}045\,m$. $5\,m^2\ 7\,dm^2=5{,}07\,m^2$.
@@ -282,11 +316,14 @@ Phần nguyên giữ đơn vị lớn; phần sau dấu phẩy (đủ số chữ
   // ─── Đảo 4 ─────────────────────────────────────────────────────────────────
   'hk1-hinh-tam-giac': {
     rule: r`💡 **Bản chất:** ghép hai tam giác giống hệt nhau thành một **hình chữ nhật** (hoặc hình bình hành) có cạnh là đáy $a$ và chiều cao $h$. Vì vậy diện tích tam giác bằng **một nửa** $a\times h$: $S=a\times h:2$.
+[[shape triangle2 # Hai tam giác bằng nhau ghép thành hình chữ nhật $a\times h$]]
 **① Chiều cao**
 Là đoạn thẳng kẻ từ một đỉnh **vuông góc** xuống cạnh đối diện (đáy). Tam giác vuông: hai cạnh góc vuông là đáy và chiều cao của nhau. Tam giác góc tù: chiều cao có thể nằm **ngoài** tam giác.
+[[shape triangle a=đáy_a h=cao_h # Chiều cao (nét đứt đỏ) vuông góc với đáy]]
 **② Tính diện tích**
 $S=a\times h:2$ — đáy và chiều cao phải **cùng đơn vị**.
 👉 Đáy $10\,cm$, cao $6\,cm$: $S=10\times6:2=30\,cm^2$. Đáy $2\,dm$, cao $15\,cm$: đổi $2\,dm=20\,cm$ → $20\times15:2=150\,cm^2$.
+[[shape triangle a=10cm h=6cm # $S=10\times6:2=30\,cm^2$]]
 **③ Tìm chiều cao hoặc đáy khi biết diện tích**
 Nhân diện tích với $2$ (để được $a\times h$) rồi chia cho cạnh đã biết: $h=S\times2:a$; $a=S\times2:h$.
 👉 $S=24\,dm^2$, đáy $8\,dm$: $h=24\times2:8=6\,dm$.
@@ -300,11 +337,14 @@ Nhân diện tích với $2$ (để được $a\times h$) rồi chia cho cạnh 
 
   'hk1-hinh-thang': {
     rule: r`💡 **Bản chất:** ghép hai hình thang giống hệt nhau (một cái lật ngược) thành một hình bình hành có đáy là **$a+b$** và chiều cao $h$. Vậy diện tích hình thang là **một nửa** $(a+b)\times h$.
+[[shape trapezoid2 # Hai hình thang bằng nhau ghép thành hình bình hành đáy $a+b$]]
 **① Nhận biết**
 Hình thang có **một cặp cạnh đối diện song song** gọi là hai đáy (đáy lớn $a$, đáy bé $b$). Chiều cao là khoảng cách vuông góc giữa hai đáy. Hình thang vuông: có một cạnh bên vuông góc với hai đáy, cạnh đó chính là chiều cao.
+[[shape trapezoid a=đáy_lớn_a b=đáy_bé_b h=cao_h]]
 **② Tính diện tích**
 $S=(a+b)\times h:2$ (cùng đơn vị).
 👉 Đáy $12\,cm$ và $8\,cm$, cao $5\,cm$: $(12+8)\times5:2=50\,cm^2$.
+[[shape trapezoid a=12cm b=8cm h=5cm # $S=(12+8)\times5:2=50\,cm^2$]]
 **③ Tìm chiều cao khi biết diện tích**
 $h=S\times2:(a+b)$.
 👉 $S=60\,m^2$, hai đáy $12\,m$ và $8\,m$: $h=60\times2:20=6\,m$.
@@ -322,12 +362,14 @@ Tổng hai đáy $=S\times2:h$; đáy kia $=$ tổng hai đáy $-$ đáy đã bi
     rule: r`💡 **Bản chất:** đường tròn dài gấp khoảng **$3{,}14$ lần** đường kính của nó (con số $\pi$). Diện tích hình tròn bằng diện tích một hình gần như chữ nhật có cạnh là **nửa chu vi** và **bán kính**: $r\times r\times3{,}14$.
 **① Bán kính – đường kính**
 Đường kính gấp đôi bán kính: $d=r\times2$; $r=d:2$.
+[[shape circle r=bán_kính_r d=đường_kính_d # $d=r\times2$]]
 **② Chu vi**
 $C=d\times3{,}14$ hoặc $C=r\times2\times3{,}14$.
 👉 $d=6\,cm$: $C=6\times3{,}14=18{,}84\,cm$. $r=5\,cm$: $C=5\times2\times3{,}14=31{,}4\,cm$.
 **③ Diện tích** — luôn dùng **bán kính**
 $S=r\times r\times3{,}14$. Đề cho đường kính thì **chia $2$ trước**.
 👉 $r=4\,dm$: $S=4\times4\times3{,}14=50{,}24\,dm^2$. $d=10\,cm$ → $r=5\,cm$ → $S=5\times5\times3{,}14=78{,}5\,cm^2$.
+[[shape circle r=4dm d=8dm # Diện tích dùng **bán kính**: $4\times4\times3{,}14=50{,}24\,dm^2$]]
 **④ Tìm ngược từ chu vi**
 $d=C:3{,}14$; $r=C:3{,}14:2$.
 👉 $C=18{,}84\,cm$ → $d=6\,cm$, $r=3\,cm$.
@@ -343,9 +385,11 @@ $d=C:3{,}14$; $r=C:3{,}14:2$.
     rule: r`💡 **Bản chất:** bài toán có lời văn là nhiều phép tính nhỏ nối với nhau. Phải biết **đề hỏi gì**, rồi lùi lại tìm những gì cần biết trước.
 **① Bốn bước giải**
 (1) Đọc kĩ đề, gạch dưới cái **đã cho** và cái **phải tìm**. (2) Nghĩ xem cần tính gì trước, gì sau. (3) Tính từng bước, mỗi bước có **câu trả lời và đơn vị**. (4) Thử lại xem kết quả có hợp lí không.
+[[chips Đọc kĩ, gạch chân | Tính gì trước? | Tính từng bước + đơn vị | Thử lại]]
 **② Dạng rút về đơn vị**
 Tìm giá trị của $1$ phần (phép chia), rồi nhân với số phần cần tìm.
 👉 $4$ bao nặng $50\,kg$ → $1$ bao $12{,}5\,kg$ → $7$ bao $87{,}5\,kg$.
+[[chips $4$ bao: $50\,kg$ | $1$ bao: $50:4=12{,}5\,kg$ | $7$ bao: $12{,}5\times7=87{,}5\,kg$]]
 **③ Dạng tổng – hiệu**
 Số lớn $=$ (tổng $+$ hiệu) $:2$; số bé $=$ (tổng $-$ hiệu) $:2$.
 👉 Tổng $15{,}6$, hiệu $2{,}4$: số lớn $=(15{,}6+2{,}4):2=9$; số bé $=6{,}6$.
@@ -361,15 +405,18 @@ Chu vi $=$ (dài $+$ rộng) $\times2$; diện tích $=$ dài $\times$ rộng; t
   // ─── Đảo 6 ─────────────────────────────────────────────────────────────────
   'hk1-ti-so-phan-tram': {
     rule: r`💡 **Bản chất:** "phần trăm" là **phần của $100$**: $25\%$ nghĩa là cứ $100$ phần thì lấy $25$ phần, tức $\dfrac{25}{100}=0{,}25$.
+[[grid100 25]]
 **① Tìm tỉ số phần trăm của hai số $a$ và $b$**
 Lấy $a:b$ (viết dạng số thập phân), nhân $100$ rồi viết thêm dấu $\%$.
 👉 $15$ và $60$: $15:60=0{,}25=25\%$. $7$ và $8$: $7:8=0{,}875=87{,}5\%$.
 **② Tìm $p\%$ của một số**
 Lấy số đó chia $100$ (được $1\%$) rồi nhân $p$.
 👉 $20\%$ của $150$: $150:100\times20=30$.
+[[chips $150:100=1{,}5$ (là $1\%$) | $1{,}5\times20=30$ (là $20\%$)]]
 **③ Tìm một số khi biết $p\%$ của nó là $v$**
 Lấy $v$ chia $p$ (được $1\%$) rồi nhân $100$.
 👉 $30\%$ của một số là $60$: $60:30\times100=200$.
+[[chips $60:30=2$ (là $1\%$) | $2\times100=200$ (là $100\%$)]]
 **④ Đổi qua lại**
 $p\%=\dfrac{p}{100}$: $45\%=0{,}45$; $\dfrac{3}{4}=0{,}75=75\%$.
 ⚠️ **Hay nhầm:** lẫn dạng ② và ③ (đọc kĩ: biết **cả số** → dạng ②; biết **phần trăm của nó** → dạng ③); quên nhân $100$ ở dạng ①.`,
@@ -389,9 +436,11 @@ $p\%=\dfrac{p}{100}$: $45\%=0{,}45$; $\dfrac{3}{4}=0{,}75=75\%$.
 **③ Tổng – tỉ**
 Vẽ sơ đồ: tổng số phần; $1$ phần $=$ tổng $:$ tổng số phần.
 👉 Tổng $60$, tỉ $\dfrac{2}{3}$: tổng số phần $2+3=5$; $1$ phần $=12$; số bé $24$, số lớn $36$.
+[[parts Bé:2 Lớn:3 tổng=60 # $5$ phần $=60$ → $1$ phần $=12$]]
 **④ Hiệu – tỉ**
 $1$ phần $=$ hiệu $:$ hiệu số phần.
 👉 Hiệu $15$, tỉ $\dfrac{2}{5}$: hiệu số phần $5-2=3$; $1$ phần $=5$; số bé $10$, số lớn $25$.
+[[parts Bé:2 Lớn:5 hiệu=15 # Hơn nhau $3$ phần $=15$ → $1$ phần $=5$]]
 **⑤ Tỉ lệ bản đồ $1:n$**
 $1\,cm$ trên bản đồ ứng với $n\,cm$ thật. Độ dài thật $=$ độ dài bản đồ $\times n$ (rồi đổi đơn vị).
 👉 Tỉ lệ $1:100\,000$, trên bản đồ $3\,cm$ → thật $300\,000\,cm=3\,km$.
@@ -410,12 +459,15 @@ Tỉ số: $a:b\times100\%$. $p\%$ của $x$: $x:100\times p$. Biết $p\%$ là 
 **② Giảm giá**
 Cách 1: tính số tiền giảm rồi trừ. Cách 2: giá mới $=$ giá cũ $\times(100-p):100$.
 👉 Áo $200\,000$ đồng giảm $15\%$: giảm $30\,000$ → còn $170\,000$; hoặc $200\,000\times85:100=170\,000$.
+[[percentbar -15 # Giảm $15\%$ → còn $85\%$ giá gốc]]
 **③ Lãi, tăng**
 Giá bán $=$ giá vốn $\times(100+p):100$.
 👉 Vốn $80\,000$, lãi $25\%$: $80\,000\times125:100=100\,000$ đồng.
+[[percentbar 25 # Lãi $25\%$ → giá bán bằng $125\%$ vốn]]
 **④ Tìm giá gốc khi biết giá sau giảm**
 Giá sau giảm ứng với $(100-p)\%$ → giá gốc $=$ giá sau $:(100-p)\times100$.
 👉 Giảm $20\%$ còn $160\,000$: $160\,000:80\times100=200\,000$ đồng.
+[[percentbar -20 # $160\,000$ đồng ứng với $80\%$ giá gốc]]
 ⚠️ **Hay nhầm:** chỉ tính số tiền giảm mà quên trừ; tìm giá gốc lại lấy giá sau giảm cộng thêm $p\%$ của chính nó.`,
     examples: [
       { q: r`Lớp $40$ học sinh, $30$ bạn đạt khá giỏi. Tỉ số phần trăm?`, a: r`$30:40=0{,}75=75\%$.` },
@@ -428,13 +480,16 @@ Giá sau giảm ứng với $(100-p)\%$ → giá gốc $=$ giá sau $:(100-p)\ti
     rule: r`💡 **Bản chất:** thể tích là **số hình lập phương nhỏ** xếp đầy được trong vật. $1\,dm^3$ là khối cạnh $1\,dm=10\,cm$, xếp được $10\times10\times10=1\,000$ khối $1\,cm^3$ — nên đơn vị thể tích hơn kém nhau **$1\,000$ lần**, mỗi đơn vị ứng với **$3$ chữ số**.
 **① Đơn vị**
 $1\,m^3=1\,000\,dm^3$; $1\,dm^3=1\,000\,cm^3$; **$1\,dm^3=1$ lít**.
+[[ladder 1000 m^3 dm^3 cm^3]]
 👉 $5\,dm^3=5\,000\,cm^3$; $2{,}5\,m^3=2\,500\,dm^3=2\,500$ lít; $3\,m^3\ 45\,dm^3=3{,}045\,m^3$ (đủ $3$ chữ số: $045$).
 **② Thể tích hình hộp chữ nhật**
 Một lớp đáy có $a\times b$ khối, xếp $c$ lớp: $V=a\times b\times c$ (cùng đơn vị).
 👉 $6\,cm\times4\,cm\times3\,cm$: $V=72\,cm^3$.
+[[cubes 6 4 3 # Mỗi lớp $6\times4=24$ khối, xếp $3$ lớp]]
 **③ Thể tích hình lập phương**
 $V=a\times a\times a$.
 👉 Cạnh $1{,}5\,m$: $V=1{,}5\times1{,}5\times1{,}5=3{,}375\,m^3$.
+[[cubes 3 3 3 # Lập phương cạnh $3$: $3\times3\times3=27$ khối]]
 **④ Tìm một kích thước**
 Chiều cao $=V:(a\times b)$ (thể tích chia diện tích đáy).
 👉 Bể $V=1{,}2\,m^3$, đáy $1\,m\times0{,}8\,m$: cao $=1{,}2:0{,}8=1{,}5\,m$.
@@ -447,8 +502,10 @@ Chiều cao $=V:(a\times b)$ (thể tích chia diện tích đáy).
 
   'hk2-hinh-hop-chu-nhat': {
     rule: r`💡 **Bản chất:** "trải" $4$ mặt bên ra sẽ được một hình chữ nhật dài bằng **chu vi đáy**, rộng bằng **chiều cao**. Đó là diện tích xung quanh.
+[[shape boxnet # Trải $4$ mặt bên ra: dài bằng chu vi đáy, rộng bằng chiều cao]]
 **① Đặc điểm**
 $6$ mặt là hình chữ nhật (các mặt đối diện bằng nhau), $8$ đỉnh, $12$ cạnh. Ba kích thước: dài $a$, rộng $b$, cao $h$.
+[[shape box a=dài_a b=rộng_b h=cao_h]]
 **② Diện tích xung quanh** ($4$ mặt bên)
 $S_{xq}=(a+b)\times2\times h$ — chu vi đáy nhân chiều cao.
 👉 $a=5$, $b=3$, $h=4\,(cm)$: $S_{xq}=(5+3)\times2\times4=64\,cm^2$.
@@ -468,6 +525,7 @@ $h=S_{xq}:\text{chu vi đáy}$.
 
   'hk2-hinh-lap-phuong': {
     rule: r`💡 **Bản chất:** hình lập phương là hình hộp chữ nhật có **dài $=$ rộng $=$ cao**; $6$ mặt là $6$ hình vuông **bằng nhau**, mỗi mặt có diện tích $a\times a$.
+[[shape cube # $6$ mặt là $6$ hình vuông bằng nhau]]
 **① Diện tích xung quanh** ($4$ mặt)
 $S_{xq}=a\times a\times4$.
 👉 Cạnh $5\,dm$: $5\times5\times4=100\,dm^2$.
@@ -480,6 +538,7 @@ Diện tích một mặt $=S_{tp}:6$ (hoặc $S_{xq}:4$), rồi tìm số nhân 
 **④ Cạnh gấp lên $k$ lần**
 Diện tích gấp $k\times k$ lần (thể tích gấp $k\times k\times k$ lần).
 👉 Cạnh gấp $2$ → diện tích gấp $4$, thể tích gấp $8$.
+[[cubes 2 2 2 # Cạnh gấp $2$ → $2\times2\times2=8$ khối nhỏ]]
 ⚠️ **Hay nhầm:** nhân $4$ khi đề hỏi toàn phần; nghĩ cạnh gấp $2$ thì diện tích cũng gấp $2$.`,
     examples: [
       { q: r`Hộp lập phương cạnh $2{,}5\,dm$ dán giấy cả $6$ mặt. Cần bao nhiêu giấy?`, a: r`$2{,}5\times2{,}5\times6=37{,}5\,dm^2$.` },
@@ -490,12 +549,15 @@ Diện tích gấp $k\times k$ lần (thể tích gấp $k\times k\times k$ lầ
   // ─── Đảo 8 ─────────────────────────────────────────────────────────────────
   'hk2-so-do-thoi-gian': {
     rule: r`💡 **Bản chất:** thời gian đếm theo **$60$** chứ không theo $10$: $1$ giờ $=60$ phút, $1$ phút $=60$ giây. Đủ $60$ phút mới "nhớ" sang $1$ giờ.
+[[ladder 60 giờ phút giây]]
 **① Cộng**
 Cộng riêng giờ với giờ, phút với phút; phút từ $60$ trở lên thì đổi ra giờ.
 👉 $2$ giờ $45$ phút $+1$ giờ $30$ phút $=3$ giờ $75$ phút $=4$ giờ $15$ phút.
+[[chips $3$ giờ $75$ phút | $75$ phút $=1$ giờ $15$ phút | $4$ giờ $15$ phút]]
 **② Trừ**
 Phút không đủ trừ thì **mượn $1$ giờ $=60$ phút**.
 👉 $5$ giờ $10$ phút $-2$ giờ $40$ phút $=4$ giờ $70$ phút $-2$ giờ $40$ phút $=2$ giờ $30$ phút.
+[[chips Mượn $1$ giờ $=60$ phút | $4$ giờ $70$ phút $-$ $2$ giờ $40$ phút | $2$ giờ $30$ phút]]
 **③ Nhân**
 Nhân từng phần rồi đổi phút dư ra giờ.
 👉 $1$ giờ $25$ phút $\times3=3$ giờ $75$ phút $=4$ giờ $15$ phút.
@@ -514,6 +576,7 @@ $0{,}5$ giờ $=30$ phút; $0{,}25$ giờ $=15$ phút; $0{,}1$ giờ $=6$ phút.
 
   'hk2-van-toc': {
     rule: r`💡 **Bản chất:** vận tốc là **quãng đường đi được trong $1$ đơn vị thời gian** ($40$ km/giờ: mỗi giờ đi $40\,km$). Nên quãng đường $=$ vận tốc $\times$ số giờ.
+[[motion single 40 3 # $40$ km/giờ: mỗi giờ đi $40\,km$ → $3$ giờ đi $40\times3=120\,km$]]
 **① Tính vận tốc**
 $v=s:t$.
 👉 $150\,km$ trong $3$ giờ: $v=50$ km/giờ.
@@ -521,6 +584,7 @@ $v=s:t$.
 $s=v\times t$.
 👉 $40$ km/giờ trong $2{,}5$ giờ: $s=100\,km$.
 **③ Tính thời gian**
+[[chips $v=s:t$ | $s=v\times t$ | $t=s:v$]]
 $t=s:v$.
 👉 $120\,km$ với $48$ km/giờ: $t=2{,}5$ giờ $=2$ giờ $30$ phút.
 **④ Đơn vị phải khớp**
@@ -540,11 +604,14 @@ Giờ đến $=$ giờ đi $+$ thời gian đi (+ thời gian nghỉ nếu có).
 **① Ngược chiều, đi lại gần nhau (gặp nhau)**
 Mỗi giờ gần nhau thêm $v_1+v_2$. Thời gian gặp $=$ khoảng cách $:(v_1+v_2)$.
 👉 Cách $180\,km$, $50$ và $40$ km/giờ: $180:90=2$ giờ.
+[[motion meet 50 40 180 # Mỗi giờ gần nhau thêm $50+40=90\,km$]]
 **② Cùng chiều, xe sau đuổi xe trước**
 Mỗi giờ xe sau đuổi gần thêm $v_1-v_2$. Thời gian đuổi kịp $=$ khoảng cách $:(v_1-v_2)$.
 👉 Cách $30\,km$, $60$ và $45$ km/giờ: $30:15=2$ giờ.
+[[motion chase 60 45 30 # Mỗi giờ đuổi gần thêm $60-45=15\,km$]]
 **③ Ngược chiều, đi xa nhau**
 Sau $t$ giờ cách nhau $(v_1+v_2)\times t$.
+[[motion apart 50 40 # Mỗi giờ xa nhau thêm $50+40=90\,km$]]
 **④ Xuất phát khác giờ**
 Tính quãng đường xe đi trước đã đi trong thời gian đi trước, đó là khoảng cách lúc xe sau bắt đầu.
 👉 Xe máy đi trước $1$ giờ với $40$ km/giờ, ô tô đuổi $60$ km/giờ: khoảng cách $40\,km$; đuổi kịp sau $40:20=2$ giờ.
@@ -560,12 +627,15 @@ Tính quãng đường xe đi trước đã đi trong thời gian đi trước, 
 **① Biểu đồ hình quạt**
 Cả hình tròn là $100\%$. Số lượng một phần $=$ tổng $\times p:100$.
 👉 Lớp $40$ bạn, phần "giỏi" $25\%$: $40\times25:100=10$ bạn.
+[[piechart Giỏi:25 Khá:45 Trung_bình:30 # Cả hình tròn là $100\%$]]
 **② Trung bình cộng**
 Tổng các số $:$ số các số.
 👉 Ba bạn cân $30$; $34$; $35\,kg$: $(30+34+35):3=33\,kg$.
+[[bars An:30 Bình:34 Chi:35 # Trung bình: $(30+34+35):3=33\,kg$]]
 **③ Khả năng xảy ra**
 Số trường hợp **có lợi** $:$ tổng số trường hợp, viết dạng phân số.
 👉 Hộp có $3$ bi đỏ, $2$ bi xanh: khả năng lấy được bi đỏ là $\dfrac{3}{5}$.
+[[bag đỏ:3 xanh:2 # $3$ bi đỏ trong $5$ bi → khả năng $\dfrac{3}{5}$]]
 **④ Đọc bảng, biểu đồ cột**
 Đọc đúng đơn vị và tên cột trước khi tính.
 ⚠️ **Hay nhầm:** quên chia cho số các số; xác suất lấy tổng là số bi màu khác.`,
@@ -581,11 +651,14 @@ Số trường hợp **có lợi** $:$ tổng số trường hợp, viết dạn
 Chữ nhật $a\times b$; vuông $a\times a$; tam giác $a\times h:2$; hình thang $(a+b)\times h:2$; hình tròn $r\times r\times3{,}14$.
 **② Hình ghép**
 👉 Hình chữ nhật $10\times6\,(cm)$ ghép nửa hình tròn đường kính $6\,cm$: $60+3\times3\times3{,}14:2=60+14{,}13=74{,}13\,cm^2$.
+[[shape composite a=10cm b=6cm d=6cm # Chữ nhật $+$ nửa hình tròn]]
 **③ Hình khoét (phần còn lại)**
 👉 Hình vuông cạnh $10\,cm$ khoét hình tròn đường kính $10\,cm$: $10\times10-5\times5\times3{,}14=100-78{,}5=21{,}5\,cm^2$.
+[[shape cutout # Phần vàng $=$ hình vuông $-$ hình tròn]]
 **④ Chu vi hình có phần cong**
 Phần cong là một phần chu vi hình tròn; phần thẳng cộng thêm.
 👉 Nửa hình tròn đường kính $10\,cm$ (tính cả đường kính): $10\times3{,}14:2+10=25{,}7\,cm$.
+[[shape semicircle d=đường_kính_10cm c=nửa_chu_vi:_10×3,14:2 # Chu vi $=$ phần cong $+$ đường kính]]
 **⑤ Hình khối**
 Hình hộp $S_{xq}=(a+b)\times2\times h$, $V=a\times b\times c$; lập phương $S_{tp}=a\times a\times6$, $V=a\times a\times a$.
 ⚠️ **Hay nhầm:** cộng thay vì trừ ở hình khoét; dùng đường kính để tính diện tích hình tròn.`,
@@ -598,6 +671,7 @@ Hình hộp $S_{xq}=(a+b)\times2\times h$, $V=a\times b\times c$; lập phương
     rule: r`💡 **Bản chất:** bài tổng hợp ghép nhiều dạng đã học. Nhận ra **dạng** của từng bước là giải được.
 **① Bốn bước giải**
 (1) Đọc kĩ, gạch dưới cái đã cho, cái phải tìm. (2) Nhận dạng: chuyển động, phần trăm, tỉ lệ, hình học… (3) Tính từng bước, có câu trả lời và đơn vị. (4) Thử lại.
+[[chips Đọc kĩ, gạch chân | Nhận dạng bài | Tính từng bước + đơn vị | Thử lại]]
 **② Đổi về cùng đơn vị trước khi tính**
 👉 Bể $2\,m^3$ đầy $50\%$: $2\,m^3=2\,000$ lít → $2\,000\times50:100=1\,000$ lít.
 **③ Bài có mốc thời gian**
@@ -606,6 +680,7 @@ Thời gian đi $=s:v$; giờ đến $=$ giờ đi $+$ thời gian.
 **④ Bài "phần còn lại"**
 Phần còn lại sau lần $1$ mới là "cả" của lần $2$.
 👉 Có $60\,kg$, bán $\dfrac{1}{3}$, rồi bán $25\%$ số còn lại: còn $40\,kg$ sau lần $1$; lần $2$ bán $10\,kg$; còn $30\,kg$.
+[[chips Có $60\,kg$ | Bán $\dfrac{1}{3}$ → còn $40\,kg$ | Bán $25\%$ của $40\,kg$ → còn $30\,kg$]]
 ⚠️ **Hay nhầm:** lấy phần trăm của số ban đầu thay vì của số còn lại; khác đơn vị vẫn tính.`,
     examples: [
       { q: r`Ô tô đi $120\,km$ với vận tốc $40$ km/giờ, khởi hành lúc $7$ giờ. Đến lúc mấy giờ?`, a: r`Thời gian $120:40=3$ giờ; đến lúc $10$ giờ.` },
