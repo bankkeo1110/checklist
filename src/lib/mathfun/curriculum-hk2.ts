@@ -280,9 +280,8 @@ const gen = {
       return numQ(`${a} hộp bánh có ${per * a} cái. Hỏi ${b} hộp bánh như thế có bao nhiêu cái?`, per * b, `Một hộp có ${per * a} : ${a} = ${per} cái. ${b} hộp có ${per} × ${b} = ${per * b} cái.`, [per * a, per + b, per * b + per]);
     },
     () => {
-      const p1 = rand(3, 8), d1 = rand(4, 12), k = p1 * d1, divs = [2, 3, 4, 6].filter((x) => k % x === 0), p2 = k / pick(divs.length ? divs : [1]);
-      const days = k / p2;
-      return numQ(`${p1} người làm xong một công việc trong ${d1} ngày. Hỏi ${p2} người (làm với năng suất như nhau) làm xong công việc đó trong mấy ngày?`, days, `Một người làm xong trong ${p1} × ${d1} = ${k} ngày. ${p2} người làm xong trong ${k} : ${p2} = ${days} ngày.`, [d1 + 1, k, d1 * 2, Math.max(1, days - 1)]);
+      const [p, q] = coprimePair(7), k = rand(2, 9), a = p * k, b = q * k;
+      return fracQ(`Lớp có ${a} bạn nam và ${b} bạn nữ. Tỉ số của số bạn nam và số bạn nữ là:`, a, b, `Tỉ số của nam và nữ là ${a} : ${b} = ${a}/${b}, rút gọn được ${p}/${q}.`, [[b, a], [a, a + b], [b, a + b]]);
     },
     () => {
       const [p, q] = coprimePair(7), k = rand(2, 12), s = (p + q) * k;
@@ -313,12 +312,12 @@ const gen = {
       return decQ(`Trung bình cộng của các số ${v.map((x) => dec(x, 1)).join('; ')} là:`, m, 1, `Tổng = ${dec(m * 3, 1)}; chia 3 được ${dec(m, 1)}.`, [m + 3, m - 3, m * 3]);
     },
     () => {
-      const r = rand(2, 9), x = rand(1, 9), cols = ['đỏ', 'xanh'];
-      return fracQ(`Hộp có ${r} viên bi ${cols[0]} và ${x} viên bi ${cols[1]}. Lấy ngẫu nhiên một viên bi. Phân số chỉ khả năng lấy được bi ${cols[0]} là:`, r, r + x, `Có ${r + x} viên bi, trong đó ${r} viên bi ${cols[0]} nên khả năng là ${r}/${r + x}${gcd(r, r + x) > 1 ? ' (rút gọn nếu được)' : ''}.`, [[x, r + x], [r, x], [r + x, r]]);
+      const n = pick([20, 30, 40, 50, 60]), r = rand(3, n - 3), x = n - r;
+      return fracQ(`Lấy một viên bi từ hộp rồi trả lại, làm như vậy ${n} lần thì có ${r} lần lấy được bi đỏ, còn lại là bi xanh. Tỉ số của số lần lấy được bi đỏ so với tổng số lần lấy là:`, r, n, `Số lần lấy được bi đỏ chia cho tổng số lần lấy: ${r}/${n}${gcd(r, n) > 1 ? ', rút gọn' : ''}.`, [[r, x], [x, n], [x, r]]);
     },
     () => {
-      const side = pick([[3, 6], [2, 6], [1, 6], [4, 6]]) as [number, number], name = { 3: 'mặt có số chấm chẵn', 2: 'mặt có số chấm là 5 hoặc 6', 1: 'mặt 6 chấm', 4: 'mặt có số chấm bé hơn 5' }[side[0]];
-      return fracQ(`Gieo một con xúc xắc. Phân số chỉ khả năng xuất hiện ${name} là:`, side[0], side[1], `Có ${side[0]} kết quả thuận lợi trong tổng ${side[1]} kết quả: ${side[0]}/${side[1]}, rút gọn nếu được.`, [[side[1], side[0]], [side[0] + 1, side[1]]]);
+      const n = pick([18, 24, 30, 36, 48]), k = rand(2, Math.floor(n / 3)), face = rand(1, 6);
+      return fracQ(`Gieo một con xúc xắc ${n} lần, mặt ${face} chấm xuất hiện ${k} lần. Tỉ số của số lần xuất hiện mặt ${face} chấm so với tổng số lần gieo là:`, k, n, `${k} lần trong tổng số ${n} lần gieo: ${k}/${n}${gcd(k, n) > 1 ? ', rút gọn' : ''}.`, [[1, 6], [n - k, n], [k, n - k]]);
     },
     () => {
       const n = pick([20, 25, 50, 100]), a = rand(1, n - 1);
@@ -480,7 +479,7 @@ export const LESSONS_HK2: Lesson[] = [
   },
   {
     id: 'hk2-ti-le', semester: 2, label: 'Tỉ lệ, tổng/hiệu – tỉ', emoji: '🧩', color: 'bg-purple-100 border-purple-400 text-purple-800',
-    description: 'Rút về đơn vị, tỉ lệ nghịch, tổng–tỉ, hiệu–tỉ, bản đồ',
+    description: 'Tỉ số, rút về đơn vị, tổng–tỉ, hiệu–tỉ, tỉ lệ bản đồ',
     rule: '**Rút về đơn vị** (tỉ lệ thuận): tìm giá trị một đơn vị rồi nhân với số đơn vị cần tìm.\n**Tỉ lệ nghịch**: tìm tích không đổi (ví dụ số người $\\times$ số ngày) rồi chia cho đại lượng mới.\n**Tổng – tỉ**: một phần $=$ tổng $:$ tổng số phần. **Hiệu – tỉ**: một phần $=$ hiệu $:$ hiệu số phần.\n**Bản đồ tỉ lệ $1:n$**: $1$ cm trên bản đồ ứng với $n$ cm thật.',
     examples: [
       { q: '$4$ hộp có $48$ cái bánh. $7$ hộp có bao nhiêu cái?', a: 'Một hộp $12$ cái; $7$ hộp $84$ cái.' },
@@ -490,7 +489,7 @@ export const LESSONS_HK2: Lesson[] = [
   },
   {
     id: 'hk2-thong-ke-xac-suat', semester: 2, label: 'Thống kê và xác suất', emoji: '📊', color: 'bg-indigo-100 border-indigo-400 text-indigo-800',
-    description: 'Biểu đồ hình quạt, trung bình cộng, khả năng xảy ra',
+    description: 'Biểu đồ hình quạt, trung bình cộng, tỉ số số lần lặp lại một sự kiện',
     rule: '**Biểu đồ hình quạt** cho biết tỉ số phần trăm của từng phần so với toàn thể (tổng là $100\\%$). Số lượng của một phần $=$ tổng số $\\times$ tỉ số phần trăm.\n**Trung bình cộng** $=$ tổng các số $:$ số các số hạng.\n**Khả năng xảy ra** của một kết quả có thể viết bằng phân số: (số kết quả thuận lợi)/(tổng số kết quả có thể xảy ra).',
     examples: [
       { q: 'Lớp $40$ học sinh, $25\\%$ đạt loại giỏi. Có bao nhiêu bạn giỏi?', a: '$40\\times 25:100=10$ bạn.' },

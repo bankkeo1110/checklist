@@ -2,7 +2,7 @@
 // Each one names its dạng ("Tư duy: …"), explains every step, and offers the typical wrong
 // answers (the slip a kid makes when skipping a step or misreading "ít hơn", "còn lại", "không").
 import type { Question } from './questions';
-import { fmt, dec, numQ, strQ, fracQ, decQ, rand, pick, shuffle, gcd, lcm, longFirst, steps, dur, clock, isInt, coprime } from './qutil';
+import { fmt, dec, numQ, strQ, fracQ, decQ, pctQ, rand, pick, shuffle, gcd, lcm, longFirst, steps, dur, clock, isInt, coprime } from './qutil';
 
 type Tpl = [kind: string, gen: () => Question];
 
@@ -31,6 +31,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [small, S / 2, S - d],
       );
     }],
+    ['Tư duy: đi chợ – còn lại bao nhiêu tiền', () => {
+      const a = rand(2, 5), x = 1000 * rand(15, 30), b = rand(2, 4), y = 1000 * rand(20, 45), N = pick([200000, 300000, 500000]), spent = a * x + b * y;
+      if (spent >= N) return TU_DUY['kn-on-tap-so-tu-nhien'][0][1]();
+      return numQ(
+        `Mẹ mang ${fmt(N)} đồng đi chợ. Mẹ mua ${a} kg gạo, mỗi ki-lô-gam giá ${fmt(x)} đồng, và ${b} chai dầu ăn, mỗi chai giá ${fmt(y)} đồng. Hỏi mẹ còn lại bao nhiêu tiền?`,
+        N - spent,
+        B(`Tiền gạo: ${a} × ${fmt(x)} = ${fmt(a * x)} đồng.`, `Tiền dầu ăn: ${b} × ${fmt(y)} = ${fmt(b * y)} đồng.`, `Còn lại: ${fmt(N)} − ${fmt(a * x)} − ${fmt(b * y)} = ${fmt(N - spent)} đồng.`),
+        [N - a * x, N - b * y, spent],
+      );
+    }],
   ],
   'kn-hon-so-phan-so': [
     ['Tư duy: cộng hỗn số với phân số', () => {
@@ -48,6 +58,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         `Một sợi dây dài ${n}/${b} m. Cắt thành các đoạn dài 1 m. Hỏi cắt được nhiều nhất bao nhiêu đoạn và còn thừa bao nhiêu mét?`,
         `${w} đoạn, thừa ${a}/${b} m`, [`${w + 1} đoạn, thừa ${a}/${b} m`, `${a} đoạn, thừa ${w}/${b} m`, `${w} đoạn, thừa ${b - a}/${b} m`, `${n} đoạn, thừa 0 m`],
         B(`Viết ${n}/${b} thành hỗn số: ${n} : ${b} = ${w} dư ${a}, nên ${n}/${b} m = ${w} ${a}/${b} m.`, `Phần nguyên ${w} là số đoạn 1 m cắt được; phần phân số ${a}/${b} m là đoạn còn thừa (ngắn hơn 1 m).`),
+      );
+    }],
+    ['Tư duy: hỗn số – dùng bớt rồi còn lại', () => {
+      const b = pick([3, 4, 5, 6, 8]), w = rand(3, 7), a = coprime(b), n = w * b + a, c = rand(b + 1, n - b), t = n - c;
+      const mix = (v: number) => { const g = gcd(v % b, b); return v % b === 0 ? `${v / b}` : `${Math.floor(v / b) || ''} ${(v % b) / g}/${b / g}`.trim(); };
+      return strQ(
+        `Một bình có ${w} ${a}/${b} lít nước. Bạn Nam rót ra ${c}/${b} lít để tưới cây. Hỏi trong bình còn lại bao nhiêu lít nước? (viết dạng hỗn số hoặc phân số tối giản)`,
+        mix(t), [mix(t + 2 * c), mix(Math.abs(w * b - c) + a + b), mix(t - b), mix(t + b)].filter((x) => x !== mix(t)),
+        B(`Đổi hỗn số ra phân số: ${w} ${a}/${b} = (${w} × ${b} + ${a})/${b} = ${n}/${b} lít.`, `Còn lại: ${n}/${b} − ${c}/${b} = ${t}/${b} lít.`, `Đổi ra hỗn số (rút gọn nếu được): ${mix(t)} lít.`),
       );
     }],
   ],
@@ -70,6 +89,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [g * 10, g * 100, g / 10 >= 1 ? Math.round(g / 10) : g + 1, g * 1000],
       );
     }],
+    ['Tư duy: đổi tạ ra ki-lô-gam rồi chia túi', () => {
+      const per = pick([2, 4, 5, 10, 25]), bags = rand(8, 60), total = per * bags, ta = Math.floor(total / 100), kg = total % 100;
+      if (ta === 0 || kg === 0) return TU_DUY['kn-doi-don-vi-nham'][0][1]();
+      return numQ(
+        `Một bao gạo nặng ${ta} tạ ${kg} kg. Người ta chia đều số gạo đó vào các túi, mỗi túi ${per} kg. Hỏi được bao nhiêu túi gạo?`,
+        bags,
+        B(`Đổi ra ki-lô-gam: ${ta} tạ ${kg} kg = ${ta} × 100 + ${kg} = ${total} kg (1 tạ = 100 kg).`, `Số túi: ${total} : ${per} = ${bags} túi.`),
+        [Math.round((ta * 10 + kg) / per), Math.round((ta + kg) / per) || bags + 2, bags * 10],
+      );
+    }],
   ],
   'kn-nhan-chia-nham': [
     ['Tư duy: × 1 000 rồi chia 10', () => {
@@ -88,6 +117,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         ans,
         B(`Tiền 100 quyển: ${fmt(price)} × 100 = ${fmt(total)} đồng.`, `Số tiền được giảm: ${fmt(total)} × 0,1 = ${fmt(off)} đồng (dời phẩy sang trái 1 chữ số).`, `Phải trả: ${fmt(total)} − ${fmt(off)} = ${fmt(ans)} đồng.`),
         [off, total, total - price, total + off],
+      );
+    }],
+    ['Tư duy: gói – hộp – thùng (nhân nhẩm 10, 100)', () => {
+      const g = rand(12, 95);
+      return numQ(
+        `Mỗi gói kẹo nặng ${g} g. Mỗi hộp có 10 gói, mỗi thùng có 100 hộp. Hỏi một thùng kẹo nặng bao nhiêu ki-lô-gam? (không tính vỏ hộp, vỏ thùng)`,
+        g,
+        B(`Một hộp: ${g} × 10 = ${g * 10} g.`, `Một thùng: ${g * 10} × 100 = ${fmt(g * 1000)} g.`, `Đổi ra ki-lô-gam (chia 1 000): ${fmt(g * 1000)} g = ${g} kg.`),
+        [g * 10, g * 100, g * 1000],
       );
     }],
   ],
@@ -115,6 +153,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [r1 + r2, N - r1, N - r2],
       );
     }],
+    ['Tư duy: còn lại mấy phần', () => {
+      const [b, d] = pick([[3, 4], [3, 5], [4, 5], [2, 5], [3, 7], [4, 7], [5, 6]]), a = rand(1, b - 1), c = rand(1, d - 1), L = b * d, used = a * d + c * b;
+      if (used >= L) return TU_DUY['hk1-on-tap-phan-so'][0][1]();
+      return fracQ(
+        `Một đội công nhân sửa đường. Tuần thứ nhất sửa được ${a}/${b} quãng đường, tuần thứ hai sửa được ${c}/${d} quãng đường. Hỏi còn lại mấy phần quãng đường chưa sửa?`,
+        L - used, L,
+        B(`Hai tuần sửa được: ${a}/${b} + ${c}/${d} = ${a * d}/${L} + ${c * b}/${L} = ${used}/${L} quãng đường.`, `Coi cả quãng đường là 1 = ${L}/${L}; còn lại: ${L}/${L} − ${used}/${L} = ${L - used}/${L} quãng đường.`),
+        [[used, L], [L - a - c, L], [1, b + d - a - c]],
+      );
+    }],
   ],
 
   'hk1-so-thap-phan': [
@@ -137,6 +185,14 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [`${s[0]},${s[2]}${s[1]}`, `${s[1]},${s[0]}${s[2]}`, `${s[2]},${s[1]}${s[0]}`, `${s[1]},${s[2]}${s[0]}`],
         B(`Phần nguyên chỉ có một chữ số, muốn số ${big ? 'lớn' : 'bé'} nhất thì phần nguyên là chữ số ${big ? 'lớn' : 'bé'} nhất: ${s[0]}.`,
           `Hai chữ số còn lại xếp ${big ? 'giảm dần' : 'tăng dần'} ở phần thập phân: ${s[1]}${s[2]}.`, `Số cần tìm: ${ans}.`),
+      );
+    }],
+    ['Tư duy: lập số thập phân lớn nhất', () => {
+      const ds = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).sort((x, y) => y - x), [a, b, c] = ds;
+      return strQ(
+        `Từ ba chữ số ${shuffle(ds).join('; ')}, hãy lập số thập phân LỚN NHẤT có đủ ba chữ số đó (mỗi chữ số dùng một lần) và phần thập phân có hai chữ số.`,
+        `${a},${b}${c}`, [`${c},${b}${a}`, `${a}${b},${c}`, `${a},${c}${b}`, `${b},${a}${c}`],
+        B(`Phần thập phân có hai chữ số nên phần nguyên chỉ có một chữ số. Muốn số lớn nhất thì phần nguyên lớn nhất: chọn ${a}.`, `Hai chữ số còn lại xếp từ lớn đến bé sau dấu phẩy: ${b}${c}. Số cần lập: ${a},${b}${c}.`),
       );
     }],
   ],
@@ -164,6 +220,17 @@ export const TU_DUY: Record<string, Tpl[]> = {
           `Thử lại: ${A},${x}${d} làm tròn được ${A},${t}.`),
       );
     }],
+    ['Tư duy: ai nhảy xa thứ nhì', () => {
+      const base = rand(2, 3), names = shuffle(['An', 'Bình', 'Chi', 'Dũng']);
+      const vals = shuffle([...new Set([rand(1, 9) * 100, rand(10, 99) * 10, rand(100, 999), rand(1, 9) * 100 + rand(1, 9) * 10])]).slice(0, 4);
+      if (vals.length < 4) return TU_DUY['hk1-so-sanh-lam-tron-stp'][0][1]();
+      const show = (v: number) => dec(base * 1000 + v, 3), sorted = [...vals].sort((x, y) => y - x), second = names[vals.indexOf(sorted[1])];
+      return strQ(
+        `Kết quả nhảy xa của bốn bạn: ${names.map((n, i) => `${n} ${show(vals[i])} m`).join('; ')}. Bạn nào nhảy xa THỨ NHÌ (xa thứ hai)?`,
+        second, names,
+        B(`Phần nguyên đều là ${base}; viết thêm chữ số 0 cho đủ ba chữ số thập phân: ${vals.map((v) => `${base},${String(v).padStart(3, '0')}`).join('; ')}.`, `Xếp từ lớn đến bé: ${sorted.map(show).join(' > ')}. Xa thứ nhì là ${show(sorted[1])} m — bạn ${second}.`),
+      );
+    }],
   ],
 
   'hk1-cong-tru-stp': [
@@ -183,6 +250,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         left, 1,
         B(`Ngày thứ hai sửa: ${dec(d1, 1)} − ${dec(dd, 1)} = ${dec(d2, 1)} km.`, `Hai ngày sửa được: ${dec(d1, 1)} + ${dec(d2, 1)} = ${dec(d1 + d2, 1)} km.`, `Còn phải sửa: ${dec(S, 1)} − ${dec(d1 + d2, 1)} = ${dec(left, 1)} km.`),
         [S - d1 - (d1 + dd), S - d1 - dd, S - d1],
+      );
+    }],
+    ['Tư duy: ba thùng dầu – "ít hơn", "nhiều hơn"', () => {
+      const a = rand(150, 400), d = rand(15, 99), e = rand(105, 250), t1 = a * 10, t2 = t1 - d, t3 = t2 + e;
+      return decQ(
+        `Thùng thứ nhất có ${dec(t1, 2)} lít dầu. Thùng thứ hai ít hơn thùng thứ nhất ${dec(d, 2)} lít. Thùng thứ ba nhiều hơn thùng thứ hai ${dec(e, 2)} lít. Hỏi cả ba thùng có bao nhiêu lít dầu?`,
+        t1 + t2 + t3, 2,
+        B(`Thùng thứ hai: ${dec(t1, 2)} − ${dec(d, 2)} = ${dec(t2, 2)} lít.`, `Thùng thứ ba: ${dec(t2, 2)} + ${dec(e, 2)} = ${dec(t3, 2)} lít.`, `Cả ba thùng: ${dec(t1, 2)} + ${dec(t2, 2)} + ${dec(t3, 2)} = ${dec(t1 + t2 + t3, 2)} lít.`),
+        [t1 + (t1 + d) + (t1 + d + e), t1 + t2, 3 * t1 - d + e + 10],
       );
     }],
   ],
@@ -211,6 +287,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [(L + W) * 2 * 10, L * 10, W * W],
       );
     }],
+    ['Tư duy: mua hai loại quả (cân lẻ)', () => {
+      const a = rand(12, 45), x = 1000 * rand(20, 60), c = rand(5, 25), y = 1000 * rand(30, 90), A = (a * x) / 10, C = (c * y) / 10;
+      return numQ(
+        `Mẹ mua ${dec(a, 1)} kg cam, giá ${fmt(x)} đồng một ki-lô-gam, và ${dec(c, 1)} kg táo, giá ${fmt(y)} đồng một ki-lô-gam. Hỏi mẹ phải trả tất cả bao nhiêu tiền?`,
+        A + C,
+        B(`Tiền cam: ${dec(a, 1)} × ${fmt(x)} = ${fmt(A)} đồng.`, `Tiền táo: ${dec(c, 1)} × ${fmt(y)} = ${fmt(C)} đồng.`, `Tất cả: ${fmt(A)} + ${fmt(C)} = ${fmt(A + C)} đồng.`),
+        [A, C, (a + c) * (x + y) / 10, A * 10 + C],
+      );
+    }],
   ],
 
   'hk1-chia-stp': [
@@ -230,6 +315,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         f, 1,
         B(`Đi 1 km tiêu thụ: ${x} : 100 = ${dec(x, 2)} lít.`, `Đi ${D} km tiêu thụ: ${dec(x, 2)} × ${D} = ${dec(f, 1)} lít.`),
         [x * D, f * 10, Math.round((D * 10) / x)],
+      );
+    }],
+    ['Tư duy: tiêu thụ xăng – rút về 1 km', () => {
+      const q = rand(5, 12), d1 = 25 * rand(2, 8), d2 = 25 * rand(2, 12), L1 = q * d1, L2 = q * d2; // scaled ×100
+      if (d1 === d2) return TU_DUY['hk1-chia-stp'][0][1]();
+      return decQ(
+        `Một ô tô đi ${d1} km thì tiêu thụ hết ${dec(L1, 2)} lít xăng. Hỏi ô tô đó đi ${d2} km thì tiêu thụ hết bao nhiêu lít xăng?`,
+        L2, 2,
+        B(`Đi 1 km tiêu thụ: ${dec(L1, 2)} : ${d1} = ${dec(q, 2)} lít.`, `Đi ${d2} km: ${dec(q, 2)} × ${d2} = ${dec(L2, 2)} lít.`),
+        [L1 + (d2 - d1), Math.round((L1 * d1) / d2), L2 * 10],
       );
     }],
   ],
@@ -254,6 +349,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [s * 10, s * 100, total],
       );
     }],
+    ['Tư duy: cắt dây – đổi cùng đơn vị', () => {
+      const m = rand(4, 9), n = rand(2, 4), c = rand(45, 95), left = m * 100 - n * c;
+      if (left <= 0) return TU_DUY['hk1-don-vi-do'][0][1]();
+      return decQ(
+        `Một cuộn dây dài ${m} m. Người ta cắt ra ${n} đoạn, mỗi đoạn dài ${c} cm. Hỏi cuộn dây còn lại bao nhiêu mét?`,
+        left, 2,
+        B(`Đổi ${m} m = ${m * 100} cm. Đã cắt: ${c} × ${n} = ${n * c} cm.`, `Còn lại: ${m * 100} − ${n * c} = ${left} cm = ${dec(left, 2)} m.`),
+        [m * 100 - c, left * 10, m * 100 - n * c * 10 > 0 ? m * 100 - n * c * 10 : left + 100],
+      );
+    }],
   ],
 
   'hk1-dien-tich-ha': [
@@ -273,6 +378,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         con * 10000,
         B(`Đất trồng lúa: ${S} : ${n} = ${k} ha.`, `Đất trồng cây ăn quả: ${S} − ${k} = ${con} ha.`, `Đổi: ${con} ha = ${fmt(con * 10000)} m².`),
         [k * 10000, con * 1000, con * 100000],
+      );
+    }],
+    ['Tư duy: ruộng tính bằng héc-ta rồi tính thóc', () => {
+      const a = 10 * rand(15, 50), b = 10 * rand(8, 30), y = rand(5, 8), S = a * b; // m²
+      if (b > a) return TU_DUY['hk1-dien-tich-ha'][0][1]();
+      return decQ(
+        `Một thửa ruộng hình chữ nhật dài ${a} m, rộng ${b} m. Cứ mỗi héc-ta thu hoạch được ${y} tấn thóc. Hỏi cả thửa ruộng thu được bao nhiêu tấn thóc?`,
+        (S / 100) * y, 2,
+        B(`Diện tích: ${a} × ${b} = ${fmt(S)} m².`, `Đổi ra héc-ta (1 ha = 10 000 m²): ${fmt(S)} m² = ${dec(S / 100, 2)} ha.`, `Số thóc: ${dec(S / 100, 2)} × ${y} = ${dec((S / 100) * y, 2)} tấn.`),
+        [(S / 10) * y, S * y, (S / 100) * y * 100],
       );
     }],
   ],
@@ -297,7 +412,7 @@ export const TU_DUY: Record<string, Tpl[]> = {
         (L * W) / 2,
         B(`Diện tích vườn: ${L} × ${W} = ${L * W} m².`, `Tam giác có đáy ${L} m, chiều cao bằng chiều rộng vườn ${W} m: ${L} × ${W} : 2 = ${(L * W) / 2} m².`,
           `Còn lại: ${L * W} − ${(L * W) / 2} = ${(L * W) / 2} m² (đúng bằng một nửa mảnh vườn).`),
-        [L * W, (L * W) / 4, (L + W) * 2],
+        [L * W, (L * W) / 4, (L + W) * 2].filter(isInt),
       );
     }],
     ['Tư duy: tam giác có diện tích bằng hình vuông', () => {
@@ -308,6 +423,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         h,
         B(`Diện tích hình vuông: ${c} × ${c} = ${S} cm² — đây cũng là diện tích tam giác.`, `Chiều cao = diện tích × 2 : đáy = ${S} × 2 : ${d} = ${h} cm.`),
         [S / d, h * 2, h / 2].filter(isInt),
+      );
+    }],
+    ['Tư duy: chiều cao bằng một phần của đáy', () => {
+      const q = pick([2, 3, 4, 5]), p = rand(1, q - 1), k = 2 * rand(2, 8), a = q * k, h = p * k, S = (a * h) / 2;
+      return numQ(
+        `Một hình tam giác có đáy ${a} cm, chiều cao bằng ${p}/${q} độ dài đáy. Tính diện tích hình tam giác (cm²).`,
+        S,
+        B(`Chiều cao: ${a} : ${q} × ${p} = ${h} cm.`, `Diện tích: ${a} × ${h} : 2 = ${S} cm².`),
+        [a * h, (a * p) / q * a / 2 * 2, a * q * p / 2].filter(isInt),
       );
     }],
   ],
@@ -330,6 +454,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         kg, 2,
         B(`Diện tích: (${a} + ${b}) × ${h} : 2 = ${S} m².`, `Số thóc: ${S} : 100 × ${x} = ${fmt(kg)} kg.`, `Đổi: ${fmt(kg)} kg = ${dec(kg, 2)} tạ (1 tạ = 100 kg).`),
         [kg * 100, kg * 10, kg * 2],
+      );
+    }],
+    ['Tư duy: hình thang – đáy bé, chiều cao theo đáy lớn', () => {
+      const k = rand(1, 4), a = 10 * k, b = 6 * k, h = 8 * k, S = ((a + b) * h) / 2;
+      return numQ(
+        `Một thửa ruộng hình thang có đáy lớn ${a} m, đáy bé bằng 3/5 đáy lớn, chiều cao bằng trung bình cộng của hai đáy. Tính diện tích thửa ruộng (m²).`,
+        S,
+        B(`Đáy bé: ${a} : 5 × 3 = ${b} m.`, `Chiều cao: (${a} + ${b}) : 2 = ${h} m.`, `Diện tích: (${a} + ${b}) × ${h} : 2 = ${S} m².`),
+        [(a + b) * h, a * h, ((a + b) * h) / 2 + a],
       );
     }],
   ],
@@ -355,6 +488,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [von, von - lai, lai * 2],
       );
     }],
+    ['Tư duy: tỉ số phần trăm của phần còn lại', () => {
+      const N = pick([20, 25, 50]), g = rand(3, N - 3), bo = N - g;
+      return pctQ(
+        `Lớp 5A có ${N} học sinh, trong đó có ${g} học sinh nữ. Hỏi số học sinh nam chiếm bao nhiêu phần trăm số học sinh cả lớp?`,
+        (bo * 100) / N,
+        B(`Số học sinh nam: ${N} − ${g} = ${bo} bạn.`, `Tỉ số phần trăm: ${bo} : ${N} = ${dec((bo * 10000) / N, 4)} = ${(bo * 100) / N}%.`),
+        [(g * 100) / N, bo, Math.round((bo * 100) / g)],
+      );
+    }],
   ],
 
   'hk1-bai-toan-tong-hop': [
@@ -375,6 +517,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         s3, 1,
         B(`Tổng ba số: ${dec(m, 1)} × 3 = ${dec(3 * m, 1)}.`, `Số thứ hai: ${dec(a, 1)} + ${dec(d, 1)} = ${dec(a + d, 1)}.`, `Số thứ ba: ${dec(3 * m, 1)} − ${dec(a, 1)} − ${dec(a + d, 1)} = ${dec(s3, 1)}.`),
         [3 * m - a - d, Math.max(1, m * 2 - a), 3 * m - a],
+      );
+    }],
+    ['Tư duy: trung bình cộng – tìm số còn thiếu', () => {
+      const m = rand(20, 60), a = m + rand(-9, 9), b = m + rand(-9, 9), c = 3 * m - a - b;
+      if (c <= 0 || a === b) return TU_DUY['hk1-bai-toan-tong-hop'][0][1]();
+      return numQ(
+        `Ba thùng nước có trung bình mỗi thùng ${m} lít. Thùng thứ nhất có ${a} lít, thùng thứ hai có ${b} lít. Hỏi thùng thứ ba có bao nhiêu lít?`,
+        c,
+        B(`Tổng số nước ba thùng: ${m} × 3 = ${3 * m} lít.`, `Thùng thứ ba: ${3 * m} − ${a} − ${b} = ${c} lít.`),
+        [m, (a + b) / 2, 3 * m - a].filter(isInt),
       );
     }],
   ],
@@ -400,6 +552,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [314 * w * w, 314 * R * R, 628 * R * w],
       );
     }],
+    ['Tư duy: bánh xe lăn bao nhiêu vòng', () => {
+      const r = rand(3, 6), n = 10 * rand(5, 30), C = 2 * r * 314, D = C * n; // C in dm ×100
+      return decQ(
+        `Bánh xe đạp có bán kính ${r} dm. Bánh xe lăn trên mặt đất được ${n} vòng. Hỏi xe đạp đi được bao nhiêu mét?`,
+        D, 3,
+        B(`Chu vi bánh xe (đi được sau một vòng): ${r} × 2 × 3,14 = ${dec(C, 2)} dm.`, `${n} vòng: ${dec(C, 2)} × ${n} = ${dec(D, 2)} dm.`, `Đổi ra mét: ${dec(D, 2)} dm = ${dec(D, 3)} m.`),
+        [D * 10, r * 314 * n, r * r * 314 * n],
+      );
+    }],
   ],
 
   'hk2-hinh-hop-chu-nhat': [
@@ -420,6 +581,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         B(`Nửa chu vi đáy: ${P} : 2 = ${a + b} cm; chiều dài: (${a + b} + ${d}) : 2 = ${a} cm; chiều rộng: ${a} − ${d} = ${b} cm.`,
           `Diện tích xung quanh: ${P} × ${h} = ${xq} cm².`, `Diện tích toàn phần: ${xq} + ${a} × ${b} × 2 = ${tp} cm².`),
         [xq, xq + a * b, tp + 2 * d * h],
+      );
+    }],
+    ['Tư duy: diện tích tấm bìa khai triển', () => {
+      const [a, b] = longFirst(rand(5, 15), rand(3, 10)), h = rand(2, 9), xq = 2 * (a + b) * h, tp = xq + 2 * a * b;
+      return numQ(
+        `Gấp một tấm bìa (hình khai triển) thành chiếc hộp hình hộp chữ nhật dài ${a} cm, rộng ${b} cm, cao ${h} cm, có đủ nắp. Diện tích tấm bìa đó là bao nhiêu xăng-ti-mét vuông? (không tính mép dán)`,
+        tp,
+        B(`Hình khai triển gồm 6 hình chữ nhật: 4 mặt xung quanh và 2 mặt đáy. Bốn mặt xung quanh: (${a} + ${b}) × 2 × ${h} = ${xq} cm².`, `Hai mặt đáy: ${a} × ${b} × 2 = ${2 * a * b} cm².`, `Tấm bìa: ${xq} + ${2 * a * b} = ${tp} cm².`),
+        [xq, xq + a * b, a * b * h],
       );
     }],
   ],
@@ -452,6 +622,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [Bk, A * (k - 1), A * k],
       );
     }],
+    ['Tư duy: sơn mặt ngoài khối lập phương', () => {
+      const a = rand(2, 10), x = pick([5, 10, 15, 20, 25]), S = 6 * a * a, g = S * x;
+      return decQ(
+        `Người ta sơn tất cả các mặt ngoài của một thùng hình lập phương cạnh ${a} dm. Mỗi đề-xi-mét vuông cần ${x} g sơn. Hỏi cần bao nhiêu ki-lô-gam sơn?`,
+        g, 3,
+        B(`Diện tích toàn phần (6 mặt): ${a} × ${a} × 6 = ${S} dm².`, `Lượng sơn: ${S} × ${x} = ${fmt(g)} g.`, `Đổi ra ki-lô-gam: ${fmt(g)} g = ${dec(g, 3)} kg.`),
+        [4 * a * a * x, g * 10, a * a * x],
+      );
+    }],
   ],
 
   'hk2-the-tich': [
@@ -482,6 +661,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [(a - b) ** 3, a ** 3, a ** 3 - 6 * b * b],
       );
     }],
+    ['Tư duy: bể đang chứa bao nhiêu phần trăm', () => {
+      let a = 0, b = 0, c = 0, p = 0, L = 0;
+      do { a = rand(10, 25); b = rand(8, 15); c = rand(6, 12); p = pick([50, 60, 75, 80]); L = (a * b * c * p) / 100; } while (!isInt(L));
+      return numQ(
+        `Một bể cá hình hộp chữ nhật dài ${a} dm, rộng ${b} dm, cao ${c} dm. Lượng nước trong bể chiếm ${p}% thể tích bể. Hỏi trong bể có bao nhiêu lít nước?`,
+        L,
+        B(`Thể tích bể: ${a} × ${b} × ${c} = ${fmt(a * b * c)} dm³ = ${fmt(a * b * c)} lít (1 dm³ = 1 lít).`, `Lượng nước: ${fmt(a * b * c)} × ${p} : 100 = ${fmt(L)} lít.`),
+        [a * b * c, a * b * c - L, (a * b * p) / 100].filter(isInt),
+      );
+    }],
   ],
 
   'hk2-so-do-thoi-gian': [
@@ -501,6 +690,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         dur(total),
         [dur(d * 5), dur(d * 2), dur(total + 30), dur(d * 7 * 2)],
         B(`Mỗi lượt đi: ${hm(arrive)} − ${hm(leave)} = ${d} phút.`, `Mỗi ngày (đi và về): ${d} × 2 = ${2 * d} phút.`, `Cả tuần: ${2 * d} × 5 = ${total} phút = ${dur(total)}.`),
+      );
+    }],
+    ['Tư duy: học nhiều tiết có giờ nghỉ', () => {
+      const n = rand(3, 4), per = pick([35, 40, 45]), br = pick([5, 10, 15]), start = 7 * 60 + pick([0, 15, 30]), end = start + n * per + (n - 1) * br;
+      return strQ(
+        `Buổi sáng lớp 5A học ${n} tiết, mỗi tiết ${per} phút. Giữa hai tiết liền nhau được nghỉ ${br} phút. Buổi học bắt đầu lúc ${hm(start)}. Hỏi buổi học kết thúc lúc mấy giờ?`,
+        hm(end),
+        wrongTimes(end, [start + n * per, end + br, start + n * (per + br), end - br]),
+        B(`Thời gian học: ${per} × ${n} = ${dur(n * per)}.`, `Có ${n - 1} lần nghỉ giữa các tiết: ${br} × ${n - 1} = ${(n - 1) * br} phút.`, `Kết thúc lúc: ${hm(start)} + ${dur(n * per)} + ${(n - 1) * br} phút = ${hm(end)}.`),
       );
     }],
   ],
@@ -524,6 +722,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         t10, 1,
         B(`Đi xuôi dòng thì dòng nước đẩy thêm: vận tốc xuôi dòng = ${v} + ${u} = ${v + u} km/giờ.`, `Thời gian: ${D} : ${v + u} = ${dec(t10, 1)} giờ.`),
         [Math.round((D * 10) / v), Math.round((D * 10) / (v - u)), t10 + 5],
+      );
+    }],
+    ['Tư duy: cùng quãng đường – xe thứ hai đi nhanh hơn', () => {
+      let v1 = 0, t1 = 0, t2 = 0, s = 0;
+      do { v1 = 5 * rand(6, 12); t1 = rand(3, 6); t2 = rand(2, t1 - 1); s = v1 * t1; } while (s % t2 !== 0);
+      return numQ(
+        `Một xe máy đi từ A đến B với vận tốc ${v1} km/giờ thì hết ${t1} giờ. Một ô tô đi quãng đường AB đó chỉ hết ${t2} giờ. Hỏi vận tốc của ô tô là bao nhiêu km/giờ?`,
+        s / t2,
+        B(`Quãng đường AB: ${v1} × ${t1} = ${s} km.`, `Vận tốc ô tô: ${s} : ${t2} = ${s / t2} km/giờ.`),
+        [s, v1 + (t1 - t2) * 10, Math.round((v1 * t2) / t1)],
       );
     }],
   ],
@@ -550,6 +758,17 @@ export const TU_DUY: Record<string, Tpl[]> = {
         B(`Đến ${hm(start2)}, xe máy đã đi ${v1} × 1 = ${v1} km; quãng đường còn lại: ${D} − ${v1} = ${D - v1} km.`,
           `Mỗi giờ hai xe gần nhau: ${v1} + ${v2} = ${v1 + v2} km; thời gian để gặp nhau: ${D - v1} : ${v1 + v2} = ${t} giờ.`,
           `Gặp nhau lúc: ${hm(start2)} + ${t} giờ = ${hm(meet)}.`),
+      );
+    }],
+    ['Tư duy: gặp nhau – chỗ gặp cách A bao xa', () => {
+      let v1 = 0, v2 = 0, t = 0;
+      do { v1 = rand(30, 55); v2 = rand(30, 55); t = rand(1, 4); } while (v1 === v2);
+      const D = (v1 + v2) * t;
+      return numQ(
+        `Quãng đường AB dài ${D} km. Cùng một lúc, một ô tô đi từ A về B với vận tốc ${v1} km/giờ và một xe máy đi từ B về A với vận tốc ${v2} km/giờ. Hỏi chỗ hai xe gặp nhau cách A bao nhiêu ki-lô-mét?`,
+        v1 * t,
+        B(`Mỗi giờ hai xe gần nhau thêm: ${v1} + ${v2} = ${v1 + v2} km.`, `Thời gian để gặp nhau: ${D} : ${v1 + v2} = ${t} giờ.`, `Chỗ gặp cách A bằng quãng đường ô tô đã đi: ${v1} × ${t} = ${v1 * t} km.`),
+        [v2 * t, D / 2, t].filter(isInt),
       );
     }],
   ],
@@ -584,18 +803,27 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [girls, fb, (N * (100 - q)) / 100].filter(isInt),
       );
     }],
+    ['Tư duy: tăng thêm phần trăm', () => {
+      let N = 0, p = 0;
+      do { N = 1000 * rand(50, 400); p = pick([2, 4, 5, 8, 10, 12, 15]); } while ((N * p) % 100 !== 0);
+      const inc = (N * p) / 100;
+      return numQ(
+        `Năm ngoái, một khu du lịch đón ${fmt(N)} lượt khách. Năm nay số lượt khách tăng thêm ${p}% so với năm ngoái. Hỏi năm nay khu du lịch đón bao nhiêu lượt khách?`,
+        N + inc,
+        B(`Số lượt khách tăng thêm: ${fmt(N)} × ${p} : 100 = ${fmt(inc)} lượt.`, `Năm nay: ${fmt(N)} + ${fmt(inc)} = ${fmt(N + inc)} lượt.`),
+        [inc, N + p, N - inc],
+      );
+    }],
   ],
 
   'hk2-ti-le': [
-    ['Tư duy: thêm người – gạo đủ ăn bao nhiêu ngày', () => {
-      let N = 0, D = 0, d = 0, M = 0;
-      do { N = 10 * rand(3, 12); D = rand(15, 40); d = rand(3, D - 5); M = 10 * rand(1, 6); } while ((N * (D - d)) % (N + M) !== 0);
-      const ans = (N * (D - d)) / (N + M);
+    ['Tư duy: tổng – tỉ với chu vi hình chữ nhật', () => {
+      const q = rand(3, 7), p = rand(1, q - 1), k = rand(2, 9), w = p * k, l = q * k, P = 2 * (w + l);
       return numQ(
-        `Một bếp ăn dự trữ đủ gạo cho ${N} người ăn trong ${D} ngày. Sau ${d} ngày, có thêm ${M} người đến ăn. Hỏi số gạo còn lại đủ cho tất cả ăn trong bao nhiêu ngày nữa? (mức ăn của mỗi người như nhau)`,
-        ans,
-        B(`Số gạo còn lại đủ cho ${N} người ăn trong: ${D} − ${d} = ${D - d} ngày.`, `Số người lúc sau: ${N} + ${M} = ${N + M} người.`, `Số người tăng thì số ngày giảm: ${N} × ${D - d} : ${N + M} = ${ans} ngày.`),
-        [D - d, Math.round((N * D) / (N + M)), D - d - ans > 0 ? D - d - ans : ans + 3],
+        `Một mảnh vườn hình chữ nhật có chu vi ${P} m, chiều rộng bằng ${p}/${q} chiều dài. Tính diện tích mảnh vườn (m²).`,
+        w * l,
+        B(`Nửa chu vi (tổng chiều dài và chiều rộng): ${P} : 2 = ${w + l} m.`, `Tổng số phần: ${p} + ${q} = ${p + q}; một phần: ${w + l} : ${p + q} = ${k} m → chiều rộng ${k} × ${p} = ${w} m, chiều dài ${k} × ${q} = ${l} m.`, `Diện tích: ${l} × ${w} = ${w * l} m².`),
+        [(P / (p + q)) * p * ((P / (p + q)) * q), w * l * 2, 2 * (w + l)].filter(isInt),
       );
     }],
     ['Tư duy: tuổi mẹ – tuổi con (hiệu không đổi)', () => {
@@ -605,6 +833,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         now,
         B(`Hiệu số tuổi không đổi theo thời gian: sau ${b} năm mẹ vẫn hơn con ${hieu} tuổi.`, `Sau ${b} năm, coi tuổi con là 1 phần thì tuổi mẹ là ${k} phần; hiệu ${k - 1} phần = ${hieu} tuổi nên tuổi con lúc đó: ${hieu} : ${k - 1} = ${unit} tuổi.`, `Tuổi con hiện nay: ${unit} − ${b} = ${now} tuổi.`),
         [unit, unit + b, k * unit - b],
+      );
+    }],
+    ['Tư duy: diện tích thật từ bản đồ', () => {
+      const ratio = pick([500, 1000, 2000]), x = rand(3, 9), y = rand(2, x), L = (x * ratio) / 100, W = (y * ratio) / 100;
+      return numQ(
+        `Trên bản đồ tỉ lệ 1 : ${fmt(ratio)}, một mảnh đất hình chữ nhật có chiều dài ${x} cm, chiều rộng ${y} cm. Tính diện tích thật của mảnh đất đó (m²).`,
+        L * W,
+        B(`Chiều dài thật: ${x} × ${fmt(ratio)} = ${fmt(x * ratio)} cm = ${L} m.`, `Chiều rộng thật: ${y} × ${fmt(ratio)} = ${fmt(y * ratio)} cm = ${W} m.`, `Diện tích thật: ${L} × ${W} = ${fmt(L * W)} m².`),
+        [x * y, x * y * ratio, (L + W) * 2],
       );
     }],
   ],
@@ -619,13 +856,13 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [Math.round(m2x100 / 100), need + 1, 10],
       );
     }],
-    ['Tư duy: xác suất "KHÔNG phải"', () => {
-      const r = rand(2, 8), x = rand(1, 7), y = rand(1, 7), T = r + x + y;
+    ['Tư duy: số lần của sự kiện còn lại', () => {
+      const n = pick([30, 40, 50, 60]), r = rand(5, n / 2), x = rand(3, n - r - 3), y = n - r - x;
       return fracQ(
-        `Một hộp có ${r} viên bi đỏ, ${x} viên bi xanh và ${y} viên bi vàng. Lấy ngẫu nhiên một viên bi. Phân số chỉ khả năng lấy được viên bi KHÔNG phải màu đỏ là:`,
-        x + y, T,
-        B(`Tổng số bi: ${r} + ${x} + ${y} = ${T} viên.`, `Số bi không phải màu đỏ: ${x} + ${y} = ${x + y} viên.`, `Khả năng: ${x + y}/${T}.`),
-        [[r, T], [x + y, r], [x, T]],
+        `Lấy một viên bi từ hộp, xem màu rồi trả lại. Làm như vậy ${n} lần thì có ${r} lần lấy được bi đỏ, ${x} lần lấy được bi xanh, các lần còn lại lấy được bi vàng. Tỉ số của số lần lấy được bi vàng so với tổng số lần lấy là:`,
+        y, n,
+        B(`Số lần lấy được bi vàng: ${n} − ${r} − ${x} = ${y} lần.`, `Tỉ số so với TỔNG số lần lấy: ${y}/${n}${gcd(y, n) > 1 ? ' (rút gọn)' : ''}.`),
+        [[y, r + x], [r, n], [x, n]],
       );
     }],
     ['Tư duy: biểu đồ hình quạt – so sánh hai phần', () => {
@@ -637,6 +874,15 @@ export const TU_DUY: Record<string, Tpl[]> = {
         ans,
         B(`Phần trăm thích Khoa học: 100% − ${a}% − ${b}% = ${c}%.`, `Thích Khoa học nhiều hơn Tiếng Việt: ${c}% − ${b}% = ${c - b}%.`, `Số bạn: ${N} × ${c - b} : 100 = ${ans} bạn.`),
         [(N * c) / 100, (N * b) / 100, c - b],
+      );
+    }],
+    ['Tư duy: tung đồng xu – tỉ số mặt còn lại', () => {
+      const n = pick([20, 30, 40, 50]), s = rand(5, n - 5), ng = n - s;
+      return fracQ(
+        `Bạn Mai tung một đồng xu ${n} lần, trong đó có ${s} lần xuất hiện mặt sấp. Tỉ số của số lần xuất hiện mặt NGỬA so với tổng số lần tung là:`,
+        ng, n,
+        B(`Số lần xuất hiện mặt ngửa: ${n} − ${s} = ${ng} lần.`, `Tỉ số so với tổng số lần tung: ${ng}/${n}${gcd(ng, n) > 1 ? ' (rút gọn)' : ''}.`),
+        [[s, n], [ng, s], [s, ng]],
       );
     }],
   ],
@@ -669,6 +915,16 @@ export const TU_DUY: Record<string, Tpl[]> = {
         S,
         B(`Bốn mặt xung quanh: (${a} + ${b}) × 2 × ${c} = ${xq} dm².`, `Chỉ có một mặt đáy (không có nắp): ${a} × ${b} = ${a * b} dm².`, `Kính cần dùng: ${xq} + ${a * b} = ${S} dm².`),
         [xq + 2 * a * b, xq, a * b * c],
+      );
+    }],
+    ['Tư duy: thửa ruộng hình thang trồng rau', () => {
+      let a = 0, b = 0, h = 0, p = 0, S = 0, R = 0;
+      do { a = rand(20, 60); b = rand(10, a - 5); h = rand(10, 30); p = pick([20, 25, 40, 60, 75]); S = ((a + b) * h) / 2; R = (S * p) / 100; } while (!isInt(S) || !isInt(R));
+      return numQ(
+        `Một thửa ruộng hình thang có đáy lớn ${a} m, đáy bé ${b} m, chiều cao ${h} m. Người ta dùng ${p}% diện tích để trồng rau. Hỏi diện tích trồng rau là bao nhiêu mét vuông?`,
+        R,
+        B(`Diện tích thửa ruộng: (${a} + ${b}) × ${h} : 2 = ${fmt(S)} m².`, `Diện tích trồng rau: ${fmt(S)} × ${p} : 100 = ${fmt(R)} m².`),
+        [S, S - R, ((a + b) * h * p) / 100].filter(isInt),
       );
     }],
   ],
@@ -709,8 +965,18 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [note - total, pay, (total * disc) / 100],
       );
     }],
+    ['Tư duy: tiền xăng cho một chuyến đi', () => {
+      const q = rand(6, 10), s = 50 * rand(2, 8), price = 1000 * rand(20, 25), L = (q * s) / 100;
+      if (!isInt(L)) return TU_DUY['hk2-bai-toan-tong-hop'][0][1]();
+      return numQ(
+        `Một ô tô cứ đi 100 km thì tiêu thụ hết ${q} lít xăng. Ô tô đi quãng đường dài ${s} km. Giá một lít xăng là ${fmt(price)} đồng. Hỏi tiền xăng cho chuyến đi là bao nhiêu?`,
+        L * price,
+        B(`Số lần 100 km: ${s} : 100 = ${dec(s, 2)}.`, `Số xăng cần: ${q} × ${dec(s, 2)} = ${L} lít.`, `Tiền xăng: ${L} × ${fmt(price)} = ${fmt(L * price)} đồng.`),
+        [q * price, s * price / 100, L * price * 10],
+      );
+    }],
   ],
 };
 
 /** Share of questions in a lesson that are tư duy (multi-step reading) problems. */
-export const THINK_SHARE = 0.25;
+export const THINK_SHARE = 0.3;

@@ -428,11 +428,12 @@ $p\%=\dfrac{p}{100}$: $45\%=0{,}45$; $\dfrac{3}{4}=0{,}75=75\%$.
   },
 
   'hk2-ti-le': {
-    rule: r`💡 **Bản chất:** hai đại lượng **tỉ lệ thuận** thì cái này gấp lên bao nhiêu lần, cái kia gấp lên bấy nhiêu lần (mua nhiều gấp đôi, trả tiền gấp đôi). **Tỉ lệ nghịch** thì một cái gấp lên, cái kia giảm đi bấy nhiêu lần (nhiều người gấp đôi, làm nhanh gấp đôi).
+    rule: r`💡 **Bản chất:** **tỉ số** của $a$ và $b$ là $a:b$, viết $\dfrac{a}{b}$: cho biết $a$ bằng mấy phần của $b$. Tỉ số $\dfrac{2}{3}$ nghĩa là chia ra các phần bằng nhau thì $a$ có $2$ phần, $b$ có $3$ phần — nên vẽ sơ đồ đoạn thẳng là giải được.
 **① Tỉ lệ thuận — rút về đơn vị hoặc tìm tỉ số**
 👉 $4$ hộp có $48$ bánh. $7$ hộp? Cách 1: $1$ hộp $48:4=12$; $7$ hộp $12\times7=84$. Cách 2 (khi chia hết): $8$ hộp gấp $4$ hộp $2$ lần → $48\times2=96$ bánh.
-**② Tỉ lệ nghịch — tìm tích không đổi**
-👉 $6$ người làm xong trong $8$ ngày. Công việc $=6\times8=48$ "ngày-người". $12$ người: $48:12=4$ ngày.
+**② Tỉ số của hai số**
+Tỉ số của $a$ và $b$ là $a:b$ hay $\dfrac{a}{b}$ (số được nhắc **trước** viết lên tử). Tỉ số của $b$ và $a$ là $\dfrac{b}{a}$ — đổi thứ tự là đổi tỉ số.
+👉 Lớp có $12$ nam, $15$ nữ: tỉ số nam và nữ là $\dfrac{12}{15}=\dfrac{4}{5}$; tỉ số nữ và cả lớp là $\dfrac{15}{27}=\dfrac{5}{9}$.
 **③ Tổng – tỉ**
 Vẽ sơ đồ: tổng số phần; $1$ phần $=$ tổng $:$ tổng số phần.
 👉 Tổng $60$, tỉ $\dfrac{2}{3}$: tổng số phần $2+3=5$; $1$ phần $=12$; số bé $24$, số lớn $36$.
@@ -444,10 +445,11 @@ $1$ phần $=$ hiệu $:$ hiệu số phần.
 **⑤ Tỉ lệ bản đồ $1:n$**
 $1\,cm$ trên bản đồ ứng với $n\,cm$ thật. Độ dài thật $=$ độ dài bản đồ $\times n$ (rồi đổi đơn vị).
 👉 Tỉ lệ $1:100\,000$, trên bản đồ $3\,cm$ → thật $300\,000\,cm=3\,km$.
-⚠️ **Hay nhầm:** dùng cách tỉ lệ thuận cho bài tỉ lệ nghịch; ở bài tổng – tỉ chia tổng cho số phần của một số.`,
+⚠️ **Hay nhầm:** viết ngược tỉ số ($b:a$ thay vì $a:b$); ở bài tổng – tỉ chia tổng cho số phần của một số; quên đổi $cm$ ra $m$ hay $km$ ở bài bản đồ.`,
     examples: [
       { q: r`Mua $5\,m$ vải hết $150\,000$ đồng. Mua $8\,m$ hết bao nhiêu?`, a: r`$1\,m$: $150\,000:5=30\,000$; $8\,m$: $240\,000$ đồng.` },
-      { q: r`Bếp ăn đủ cho $20$ người trong $15$ ngày. Có $30$ người thì đủ mấy ngày?`, a: r`$20\times15=300$; $300:30=10$ ngày.` },
+      { q: r`$32$ con trâu và bò, số bò bằng $\dfrac{5}{3}$ số trâu. Có bao nhiêu con bò?`, a: r`Tổng số phần $5+3=8$; $1$ phần $=32:8=4$; bò $4\times5=20$ con.` },
+      { q: r`Bản đồ tỉ lệ $1:10\,000\,000$, quãng đường đo được $6\,cm$. Dài thật bao nhiêu $km$?`, a: r`$6\times10\,000\,000=60\,000\,000\,cm=600\,km$.` },
       { q: r`Hai số có hiệu $36$, số bé bằng $\dfrac{3}{7}$ số lớn. Tìm số bé.`, a: r`Hiệu số phần $7-3=4$; $1$ phần $=9$; số bé $=27$.` },
     ],
   },
@@ -506,6 +508,7 @@ Chiều cao $=V:(a\times b)$ (thể tích chia diện tích đáy).
 **① Đặc điểm**
 $6$ mặt là hình chữ nhật (các mặt đối diện bằng nhau), $8$ đỉnh, $12$ cạnh. Ba kích thước: dài $a$, rộng $b$, cao $h$.
 [[shape box a=dài_a b=rộng_b h=cao_h]]
+**Hình khai triển:** cắt dọc các cạnh rồi trải phẳng hộp ra được $6$ hình chữ nhật — diện tích tấm bìa đó chính là diện tích toàn phần. (Hình lập phương trải ra được $6$ hình vuông; hình trụ trải ra được $2$ hình tròn và $1$ hình chữ nhật.)
 **② Diện tích xung quanh** ($4$ mặt bên)
 $S_{xq}=(a+b)\times2\times h$ — chu vi đáy nhân chiều cao.
 👉 $a=5$, $b=3$, $h=4\,(cm)$: $S_{xq}=(5+3)\times2\times4=64\,cm^2$.
@@ -623,7 +626,7 @@ Tính quãng đường xe đi trước đã đi trong thời gian đi trước, 
   },
 
   'hk2-thong-ke-xac-suat': {
-    rule: r`💡 **Bản chất:** biểu đồ, bảng số liệu giúp so sánh nhanh; **trung bình cộng** là chia đều tổng cho mọi phần; **khả năng** (xác suất) cho biết một việc dễ xảy ra đến đâu.
+    rule: r`💡 **Bản chất:** biểu đồ, bảng số liệu giúp so sánh nhanh; **trung bình cộng** là chia đều tổng cho mọi phần; **tỉ số số lần lặp lại** cho biết một sự kiện xảy ra thường hay hiếm.
 **① Biểu đồ hình quạt**
 Cả hình tròn là $100\%$. Số lượng một phần $=$ tổng $\times p:100$.
 👉 Lớp $40$ bạn, phần "giỏi" $25\%$: $40\times25:100=10$ bạn.
@@ -632,16 +635,16 @@ Cả hình tròn là $100\%$. Số lượng một phần $=$ tổng $\times p:10
 Tổng các số $:$ số các số.
 👉 Ba bạn cân $30$; $34$; $35\,kg$: $(30+34+35):3=33\,kg$.
 [[bars An:30 Bình:34 Chi:35 # Trung bình: $(30+34+35):3=33\,kg$]]
-**③ Khả năng xảy ra**
-Số trường hợp **có lợi** $:$ tổng số trường hợp, viết dạng phân số.
-👉 Hộp có $3$ bi đỏ, $2$ bi xanh: khả năng lấy được bi đỏ là $\dfrac{3}{5}$.
-[[bag đỏ:3 xanh:2 # $3$ bi đỏ trong $5$ bi → khả năng $\dfrac{3}{5}$]]
+**③ Tỉ số của số lần lặp lại một sự kiện so với tổng số lần thực hiện**
+Làm thử nhiều lần (tung đồng xu, gieo xúc xắc, lấy bi rồi trả lại) và đếm số lần sự kiện xảy ra. Tỉ số $=$ **số lần sự kiện xảy ra** $:$ **tổng số lần thực hiện**, viết dạng phân số (rút gọn nếu được).
+👉 Tung đồng xu $40$ lần, có $15$ lần mặt sấp: tỉ số là $\dfrac{15}{40}=\dfrac{3}{8}$. Mặt ngửa $40-15=25$ lần: tỉ số $\dfrac{25}{40}=\dfrac{5}{8}$.
+[[bars Sấp:15 Ngửa:25 # $40$ lần tung: sấp $\dfrac{15}{40}$, ngửa $\dfrac{25}{40}$]]
 **④ Đọc bảng, biểu đồ cột**
 Đọc đúng đơn vị và tên cột trước khi tính.
-⚠️ **Hay nhầm:** quên chia cho số các số; xác suất lấy tổng là số bi màu khác.`,
+⚠️ **Hay nhầm:** quên chia cho số các số; lấy số lần của sự kiện này chia cho số lần của sự kiện kia (phải chia cho **tổng số lần**).`,
     examples: [
       { q: r`Biểu đồ quạt: $35\%$ của $200$ cây là cây ăn quả. Bao nhiêu cây?`, a: r`$200\times35:100=70$ cây.` },
-      { q: r`Gieo xúc xắc. Khả năng được mặt chẵn?`, a: r`Mặt chẵn $2;4;6$ là $3$ trong $6$ mặt: $\dfrac{3}{6}=\dfrac{1}{2}$.` },
+      { q: r`Gieo xúc xắc $30$ lần, mặt $6$ chấm xuất hiện $8$ lần. Tỉ số số lần xuất hiện mặt $6$ chấm so với tổng số lần gieo?`, a: r`$\dfrac{8}{30}=\dfrac{4}{15}$.` },
     ],
   },
 
