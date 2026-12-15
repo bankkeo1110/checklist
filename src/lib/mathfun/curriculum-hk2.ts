@@ -224,29 +224,6 @@ const gen = {
     },
   ]),
 
-  chuyenDong: (): Gen => pickK('chuyenDong', [
-    () => {
-      const v1 = rand(30, 60), v2 = rand(25, 55), t = rand(2, 5);
-      return numQ(`Hai ô tô cùng khởi hành một lúc từ hai tỉnh cách nhau ${(v1 + v2) * t} km và đi ngược chiều nhau. Vận tốc lần lượt là ${v1} km/giờ và ${v2} km/giờ. Sau mấy giờ hai ô tô gặp nhau?`, t,
-        `Mỗi giờ hai xe tiến lại gần nhau ${v1} + ${v2} = ${v1 + v2} km. Thời gian gặp nhau = ${(v1 + v2) * t} : ${v1 + v2} = ${t} giờ.`, [t + 1, Math.max(1, t - 1), v1 + v2, t * 2]);
-    },
-    () => {
-      const v2 = rand(30, 50), dv = rand(5, 20), v1 = v2 + dv, t = rand(2, 6);
-      return numQ(`Ô tô đi với vận tốc ${v1} km/giờ đuổi theo xe máy đi cùng chiều với vận tốc ${v2} km/giờ ở phía trước cách ${dv * t} km. Sau mấy giờ ô tô đuổi kịp xe máy?`, t,
-        `Mỗi giờ ô tô gần xe máy thêm ${v1} − ${v2} = ${dv} km. Thời gian đuổi kịp = ${dv * t} : ${dv} = ${t} giờ.`, [t + 1, Math.max(1, t - 1), v1 + v2, t * 2]);
-    },
-    () => {
-      const v1 = rand(30, 60), v2 = rand(25, 55), t = rand(2, 5);
-      return numQ(`Hai xe cùng xuất phát từ một nơi và đi ngược chiều nhau với vận tốc ${v1} km/giờ và ${v2} km/giờ. Sau ${t} giờ hai xe cách nhau bao nhiêu ki-lô-mét?`, (v1 + v2) * t,
-        `Mỗi giờ hai xe rời xa nhau ${v1} + ${v2} = ${v1 + v2} km. Sau ${t} giờ: ${v1 + v2} × ${t} = ${(v1 + v2) * t} km.`, [Math.abs(v1 - v2) * t, v1 * t, (v1 + v2) * t + t]);
-    },
-    () => {
-      const v1 = rand(30, 60), v2 = rand(25, 55), t = rand(2, 5);
-      return numQ(`Hai thành phố cách nhau ${(v1 + v2) * t} km. Hai xe cùng khởi hành, đi ngược chiều và gặp nhau sau ${t} giờ. Xe thứ nhất đi ${v1} km/giờ. Vận tốc xe thứ hai là bao nhiêu ki-lô-mét trên giờ?`, v2,
-        `Tổng vận tốc hai xe = ${(v1 + v2) * t} : ${t} = ${v1 + v2} km/giờ. Vận tốc xe thứ hai = ${v1 + v2} − ${v1} = ${v2} km/giờ.`, [v1 + v2, (v1 + v2) * t - v1, v2 + 5, Math.max(1, v2 - 5)]);
-    },
-  ]),
-
   phanTramUngDung: (): Gen => pickK('phanTramUngDung', [
     () => {
       const price = rand(5, 40) * 10000, pct = rand(1, 8) * 5;
@@ -263,10 +240,6 @@ const gen = {
     () => {
       const base = rand(2, 20) * 100, pct = rand(2, 30);
       return numQ(`Năm ngoái một trại thu hoạch được ${fmt(base)} kg rau. Năm nay sản lượng tăng ${pct}% so với năm ngoái. Năm nay trại thu hoạch được bao nhiêu ki-lô-gam rau?`, base + base / 100 * pct, `Số tăng thêm = ${fmt(base)} : 100 × ${pct} = ${base / 100 * pct}. Năm nay: ${fmt(base)} + ${base / 100 * pct} = ${fmt(base + base / 100 * pct)} kg.`, [base / 100 * pct, base - base / 100 * pct, base + pct]);
-    },
-    () => {
-      const x = rand(5, 40) * 100000, pct = rand(1, 6) * 5, v = x * pct / 100;
-      return numQ(`Bác Lan tiết kiệm ${pct}% tiền lương mỗi tháng, tức là ${fmt(v)} đồng. Tiền lương mỗi tháng của bác Lan là bao nhiêu đồng?`, x, `Tiền lương = ${fmt(v)} : ${pct} × 100 = ${fmt(x)} đồng.`, [v * pct, x / 2, x + v]);
     },
     () => {
       const n = rand(2, 10) * 20, pct = rand(2, 14) * 5;
@@ -458,19 +431,9 @@ export const LESSONS_HK2: Lesson[] = [
     gen: gen.vanToc,
   },
   {
-    id: 'hk2-chuyen-dong', semester: 2, label: 'Toán chuyển động', emoji: '🏃', color: 'bg-lime-100 border-lime-400 text-lime-800',
-    description: 'Hai vật chuyển động ngược chiều, cùng chiều',
-    rule: '**Ngược chiều, đi lại gần nhau** (gặp nhau): mỗi giờ hai vật gần nhau thêm $v_1+v_2$. Thời gian gặp nhau $=\\text{khoảng cách}:(v_1+v_2)$.\n**Ngược chiều, rời xa nhau**: sau $t$ giờ cách nhau $(v_1+v_2)\\times t$.\n**Cùng chiều, đuổi kịp**: mỗi giờ vật nhanh gần vật chậm thêm $v_1-v_2$. Thời gian đuổi kịp $=\\text{khoảng cách}:(v_1-v_2)$.',
-    examples: [
-      { q: 'Hai xe cách nhau $180$ km, đi ngược chiều với vận tốc $50$ và $40$ km/giờ. Sau mấy giờ gặp nhau?', a: '$180:(50+40)=2$ giờ.' },
-      { q: 'Xe A (60 km/giờ) đuổi xe B (45 km/giờ) cách $30$ km. Sau mấy giờ đuổi kịp?', a: '$30:(60-45)=2$ giờ.' },
-    ],
-    gen: gen.chuyenDong,
-  },
-  {
     id: 'hk2-phan-tram-ung-dung', semester: 2, label: 'Giải toán về phần trăm', emoji: '💯', color: 'bg-rose-100 border-rose-400 text-rose-800',
     description: 'Giảm giá, tiền lãi, tăng giảm theo phần trăm',
-    rule: 'Ba dạng cơ bản: **(1)** tìm tỉ số phần trăm của hai số: $a:b\\times 100$; **(2)** tìm $p\\%$ của một số: số $:100\\times p$; **(3)** tìm số khi biết $p\\%$ của nó: giá trị $:p\\times 100$.\nGiảm giá $p\\%$: giá mới $=$ giá cũ $-$ giá cũ $\\times p\\%$. Bán lãi $p\\%$: giá bán $=$ giá mua $+$ giá mua $\\times p\\%$. Tăng $p\\%$: số mới $=$ số cũ $+$ số cũ $\\times p\\%$.',
+    rule: 'Hai dạng cơ bản: **(1)** tìm tỉ số phần trăm của hai số: $a:b\\times 100$; **(2)** tìm $p\\%$ của một số: số $:100\\times p$.\nGiảm giá $p\\%$: giá mới $=$ giá cũ $-$ giá cũ $\\times p\\%$. Bán lãi $p\\%$: giá bán $=$ giá mua $+$ giá mua $\\times p\\%$. Tăng $p\\%$: số mới $=$ số cũ $+$ số cũ $\\times p\\%$.',
     examples: [
       { q: 'Áo giá $200\\,000$ đồng, giảm $15\\%$. Giá sau giảm?', a: 'Giảm $200\\,000:100\\times 15=30\\,000$; còn $170\\,000$ đồng.' },
       { q: 'Lớp $40$ học sinh, $30$ bạn đạt khá giỏi. Tỉ số phần trăm?', a: '$30:40=0{,}75=75\\%$.' },
@@ -480,20 +443,19 @@ export const LESSONS_HK2: Lesson[] = [
   {
     id: 'hk2-ti-le', semester: 2, label: 'Tỉ lệ, tổng/hiệu – tỉ', emoji: '🧩', color: 'bg-purple-100 border-purple-400 text-purple-800',
     description: 'Tỉ số, rút về đơn vị, tổng–tỉ, hiệu–tỉ, tỉ lệ bản đồ',
-    rule: '**Rút về đơn vị** (tỉ lệ thuận): tìm giá trị một đơn vị rồi nhân với số đơn vị cần tìm.\n**Tỉ lệ nghịch**: tìm tích không đổi (ví dụ số người $\\times$ số ngày) rồi chia cho đại lượng mới.\n**Tổng – tỉ**: một phần $=$ tổng $:$ tổng số phần. **Hiệu – tỉ**: một phần $=$ hiệu $:$ hiệu số phần.\n**Bản đồ tỉ lệ $1:n$**: $1$ cm trên bản đồ ứng với $n$ cm thật.',
+    rule: '**Rút về đơn vị** (tỉ lệ thuận): tìm giá trị một đơn vị rồi nhân với số đơn vị cần tìm.\n**Tổng – tỉ**: một phần $=$ tổng $:$ tổng số phần. **Hiệu – tỉ**: một phần $=$ hiệu $:$ hiệu số phần.\n**Bản đồ tỉ lệ $1:n$**: $1$ cm trên bản đồ ứng với $n$ cm thật.',
     examples: [
       { q: '$4$ hộp có $48$ cái bánh. $7$ hộp có bao nhiêu cái?', a: 'Một hộp $12$ cái; $7$ hộp $84$ cái.' },
-      { q: '$6$ người làm xong trong $8$ ngày. $12$ người làm xong trong mấy ngày?', a: '$6\\times 8=48$ (ngày làm của $1$ người); $48:12=4$ ngày.' },
     ],
     gen: gen.tiLe,
   },
   {
     id: 'hk2-thong-ke-xac-suat', semester: 2, label: 'Thống kê và xác suất', emoji: '📊', color: 'bg-indigo-100 border-indigo-400 text-indigo-800',
     description: 'Biểu đồ hình quạt, trung bình cộng, tỉ số số lần lặp lại một sự kiện',
-    rule: '**Biểu đồ hình quạt** cho biết tỉ số phần trăm của từng phần so với toàn thể (tổng là $100\\%$). Số lượng của một phần $=$ tổng số $\\times$ tỉ số phần trăm.\n**Trung bình cộng** $=$ tổng các số $:$ số các số hạng.\n**Khả năng xảy ra** của một kết quả có thể viết bằng phân số: (số kết quả thuận lợi)/(tổng số kết quả có thể xảy ra).',
+    rule: '**Biểu đồ hình quạt** cho biết tỉ số phần trăm của từng phần so với toàn thể (tổng là $100\\%$). Số lượng của một phần $=$ tổng số $\\times$ tỉ số phần trăm.\n**Trung bình cộng** $=$ tổng các số $:$ số các số hạng.\n**Tỉ số của số lần lặp lại một sự kiện** so với tổng số lần thực hiện: (số lần sự kiện xảy ra)/(tổng số lần thực hiện).',
     examples: [
       { q: 'Lớp $40$ học sinh, $25\\%$ đạt loại giỏi. Có bao nhiêu bạn giỏi?', a: '$40\\times 25:100=10$ bạn.' },
-      { q: 'Hộp có $3$ bi đỏ, $2$ bi xanh. Khả năng lấy được bi đỏ?', a: '$\\dfrac{3}{5}$.' },
+      { q: 'Tung đồng xu $40$ lần, $15$ lần mặt sấp. Tỉ số số lần mặt sấp so với tổng số lần tung?', a: '$\\dfrac{15}{40}=\\dfrac{3}{8}$.' },
     ],
     gen: gen.thongKe,
   },

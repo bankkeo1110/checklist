@@ -302,10 +302,6 @@ const gen = {
       return numQ(`Tìm ${pct}% của ${n}.`, n * pct / 100, `${n} : 100 × ${pct} = ${n * pct / 100}.`, [n * pct / 10, n - n * pct / 100, n + pct]);
     },
     () => {
-      const x = rand(1, 10) * 20, pct = rand(1, 19) * 5, v = x * pct / 100;
-      return numQ(`${pct}% của một số là ${v}. Số đó là bao nhiêu?`, x, `Số đó = ${v} : ${pct} × 100 = ${x}.`, [v * pct, x / 2, x + pct, v + pct]);
-    },
-    () => {
       const d = pick([2, 4, 5, 10, 20, 25, 50]), a = rand(1, d - 1);
       return pctQ(`Viết phân số ${a}/${d} thành tỉ số phần trăm.`, a * 100 / d, `${a}/${d} = ${a * 100 / d}/100 = ${a * 100 / d}%.`, [a * 10, a * 100 / d + 5, 100 - a * 100 / d, a]);
     },
@@ -458,7 +454,7 @@ export const LESSONS_HK1: Lesson[] = [
   {
     id: 'hk1-ti-so-phan-tram', semester: 1, label: 'Tỉ số phần trăm', emoji: '💯', color: 'bg-fuchsia-100 border-fuchsia-400 text-fuchsia-800',
     description: 'Tỉ số %, tìm % của một số, tìm số khi biết %',
-    rule: '**Tỉ số phần trăm** của $a$ và $b$: lấy $a:b$ rồi nhân $100$ và viết thêm $\\%$. Ví dụ $15:60=0{,}25=25\\%$.\n**Tìm $p\\%$ của một số**: lấy số đó chia $100$ rồi nhân $p$.\n**Tìm một số khi biết $p\\%$ của nó là $v$**: lấy $v$ chia $p$ rồi nhân $100$.\n$p\\%=\\dfrac{p}{100}$, ví dụ $45\\%=0{,}45$.',
+    rule: '**Tỉ số phần trăm** của $a$ và $b$: lấy $a:b$ rồi nhân $100$ và viết thêm $\\%$. Ví dụ $15:60=0{,}25=25\\%$.\n**Tìm $p\\%$ của một số**: lấy số đó chia $100$ rồi nhân $p$.\n$p\\%=\\dfrac{p}{100}$, ví dụ $45\\%=0{,}45$.',
     examples: [
       { q: 'Tìm tỉ số phần trăm của $15$ và $60$.', a: '$15:60=0{,}25=25\\%$.' },
       { q: 'Tìm $20\\%$ của $150$.', a: '$150:100\\times 20=30$.' },

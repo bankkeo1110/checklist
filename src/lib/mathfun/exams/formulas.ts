@@ -75,7 +75,7 @@ export const FORMULAS: Record<string, Formula[]> = {
   'Thể tích': [F('Thể tích', 'Hình hộp $V=a\\times b\\times c$; lập phương $V=a\\times a\\times a$; $1\\,m^3=1\\,000\\,dm^3$; $1\\,dm^3=1$ lít')],
   'Số đo thời gian': [TIME],
   'Vận tốc, quãng đường, thời gian': [SPEED, TIME],
-  'Toán chuyển động': [SPEED, F('Hai vật chuyển động', 'Ngược chiều gặp nhau: $t=s:(v_1+v_2)$; cùng chiều đuổi kịp: $t=s:(v_1-v_2)$')],
+  'Toán chuyển động': [SPEED],
   'Giải toán về phần trăm': [PCT, F('Giảm giá, lãi', 'Giá mới $=$ giá cũ $\\times(100\\%-p\\%)$; giá bán có lãi $=$ giá mua $\\times(100\\%+p\\%)$')],
   'Tỉ lệ, tổng/hiệu – tỉ': [UNIT_RATE, F('Tổng – tỉ, hiệu – tỉ', '$1$ phần $=$ tổng $:$ tổng số phần; $1$ phần $=$ hiệu $:$ hiệu số phần'), F('Tỉ lệ bản đồ $1:n$', 'Độ dài thật $=$ độ dài trên bản đồ $\\times n$')],
   'Thống kê và xác suất': [AVG, F('Biểu đồ hình quạt', 'Số lượng một phần $=$ tổng $\\times$ tỉ số phần trăm')],

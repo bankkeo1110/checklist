@@ -479,15 +479,6 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [nam, nu, 100 - 2 * p],
       );
     }],
-    ['Tư duy: biết tiền lãi và phần trăm – tìm giá bán', () => {
-      const p = pick([10, 15, 20, 25]), von = 10000 * rand(5, 40), lai = (von * p) / 100, ban = von + lai;
-      return numQ(
-        `Bán một chiếc quạt, cửa hàng được lãi ${fmt(lai)} đồng, số tiền lãi bằng ${p}% tiền vốn. Hỏi cửa hàng đã bán chiếc quạt với giá bao nhiêu tiền?`,
-        ban,
-        B(`Tiền vốn: ${fmt(lai)} : ${p} × 100 = ${fmt(von)} đồng.`, `Giá bán = tiền vốn + tiền lãi = ${fmt(von)} + ${fmt(lai)} = ${fmt(ban)} đồng.`),
-        [von, von - lai, lai * 2],
-      );
-    }],
     ['Tư duy: tỉ số phần trăm của phần còn lại', () => {
       const N = pick([20, 25, 50]), g = rand(3, N - 3), bo = N - g;
       return pctQ(
@@ -552,7 +543,7 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [314 * w * w, 314 * R * R, 628 * R * w],
       );
     }],
-    ['Tư duy: bánh xe lăn bao nhiêu vòng', () => {
+    ['Tư duy: bánh xe lăn – xe đi được bao xa', () => {
       const r = rand(3, 6), n = 10 * rand(5, 30), C = 2 * r * 314, D = C * n; // C in dm ×100
       return decQ(
         `Bánh xe đạp có bán kính ${r} dm. Bánh xe lăn trên mặt đất được ${n} vòng. Hỏi xe đạp đi được bao nhiêu mét?`,
@@ -714,16 +705,6 @@ export const TU_DUY: Record<string, Tpl[]> = {
         [Math.round((D * 60) / (T + rest)), D, v + 10],
       );
     }],
-    ['Tư duy: ca nô đi xuôi dòng', () => {
-      let v = 0, u = 0, t10 = 0, D = 0;
-      do { v = rand(15, 30); u = rand(2, 5); t10 = pick([15, 20, 25, 30]); D = ((v + u) * t10) / 10; } while (!isInt(D));
-      return decQ(
-        `Một ca nô đi xuôi dòng từ bến A đến bến B. Vận tốc của ca nô khi nước lặng là ${v} km/giờ, vận tốc dòng nước là ${u} km/giờ. Quãng sông AB dài ${D} km. Hỏi ca nô đi hết bao nhiêu giờ?`,
-        t10, 1,
-        B(`Đi xuôi dòng thì dòng nước đẩy thêm: vận tốc xuôi dòng = ${v} + ${u} = ${v + u} km/giờ.`, `Thời gian: ${D} : ${v + u} = ${dec(t10, 1)} giờ.`),
-        [Math.round((D * 10) / v), Math.round((D * 10) / (v - u)), t10 + 5],
-      );
-    }],
     ['Tư duy: cùng quãng đường – xe thứ hai đi nhanh hơn', () => {
       let v1 = 0, t1 = 0, t2 = 0, s = 0;
       do { v1 = 5 * rand(6, 12); t1 = rand(3, 6); t2 = rand(2, t1 - 1); s = v1 * t1; } while (s % t2 !== 0);
@@ -732,43 +713,6 @@ export const TU_DUY: Record<string, Tpl[]> = {
         s / t2,
         B(`Quãng đường AB: ${v1} × ${t1} = ${s} km.`, `Vận tốc ô tô: ${s} : ${t2} = ${s / t2} km/giờ.`),
         [s, v1 + (t1 - t2) * 10, Math.round((v1 * t2) / t1)],
-      );
-    }],
-  ],
-
-  'hk2-chuyen-dong': [
-    ['Tư duy: đi sau rồi đuổi kịp lúc mấy giờ', () => {
-      let v1 = 0, gap = 0, dv = 0, d = 0, tMin = 0;
-      do { v1 = rand(30, 45); gap = pick([1, 2]); dv = pick([10, 15, 20]); d = v1 * gap; tMin = d * (60 / dv); } while (tMin % 30 !== 0 || tMin > 360);
-      const v2 = v1 + dv;
-      const start1 = 60 * rand(6, 8), start2 = start1 + 60 * gap, meet = start2 + tMin;
-      return strQ(
-        `Lúc ${hm(start1)}, một xe máy đi từ A với vận tốc ${v1} km/giờ. Đến ${hm(start2)}, một ô tô cũng đi từ A đuổi theo xe máy với vận tốc ${v2} km/giờ. Hỏi ô tô đuổi kịp xe máy lúc mấy giờ?`,
-        hm(meet),
-        wrongTimes(meet, [start1 + tMin, meet + 60, start2 + Math.round((d * 60) / v2), meet - 30]),
-        B(`Khi ô tô xuất phát, xe máy đã đi được: ${v1} × ${gap} = ${d} km.`, `Mỗi giờ ô tô gần xe máy thêm: ${v2} − ${v1} = ${dv} km; thời gian đuổi kịp: ${d} : ${dv} = ${dec(tMin / 6, 1)} giờ = ${dur(tMin)}.`, `Đuổi kịp lúc: ${hm(start2)} + ${dur(tMin)} = ${hm(meet)}.`),
-      );
-    }],
-    ['Tư duy: ngược chiều, xuất phát khác giờ', () => {
-      const v1 = rand(30, 50), v2 = rand(30, 50), t = rand(1, 3), D = v1 + (v1 + v2) * t, start1 = 60 * rand(6, 8), start2 = start1 + 60, meet = start2 + 60 * t;
-      return strQ(
-        `Quãng đường AB dài ${D} km. Lúc ${hm(start1)}, một xe máy đi từ A về B với vận tốc ${v1} km/giờ. Lúc ${hm(start2)}, một ô tô đi từ B về A với vận tốc ${v2} km/giờ. Hỏi hai xe gặp nhau lúc mấy giờ?`,
-        hm(meet),
-        wrongTimes(meet, [start1 + 60 * t, start2 + Math.round((D * 60) / (v1 + v2)), meet + 60, meet + 30]),
-        B(`Đến ${hm(start2)}, xe máy đã đi ${v1} × 1 = ${v1} km; quãng đường còn lại: ${D} − ${v1} = ${D - v1} km.`,
-          `Mỗi giờ hai xe gần nhau: ${v1} + ${v2} = ${v1 + v2} km; thời gian để gặp nhau: ${D - v1} : ${v1 + v2} = ${t} giờ.`,
-          `Gặp nhau lúc: ${hm(start2)} + ${t} giờ = ${hm(meet)}.`),
-      );
-    }],
-    ['Tư duy: gặp nhau – chỗ gặp cách A bao xa', () => {
-      let v1 = 0, v2 = 0, t = 0;
-      do { v1 = rand(30, 55); v2 = rand(30, 55); t = rand(1, 4); } while (v1 === v2);
-      const D = (v1 + v2) * t;
-      return numQ(
-        `Quãng đường AB dài ${D} km. Cùng một lúc, một ô tô đi từ A về B với vận tốc ${v1} km/giờ và một xe máy đi từ B về A với vận tốc ${v2} km/giờ. Hỏi chỗ hai xe gặp nhau cách A bao nhiêu ki-lô-mét?`,
-        v1 * t,
-        B(`Mỗi giờ hai xe gần nhau thêm: ${v1} + ${v2} = ${v1 + v2} km.`, `Thời gian để gặp nhau: ${D} : ${v1 + v2} = ${t} giờ.`, `Chỗ gặp cách A bằng quãng đường ô tô đã đi: ${v1} × ${t} = ${v1 * t} km.`),
-        [v2 * t, D / 2, t].filter(isInt),
       );
     }],
   ],

@@ -413,17 +413,12 @@ Lấy $a:b$ (viết dạng số thập phân), nhân $100$ rồi viết thêm d�
 Lấy số đó chia $100$ (được $1\%$) rồi nhân $p$.
 👉 $20\%$ của $150$: $150:100\times20=30$.
 [[chips $150:100=1{,}5$ (là $1\%$) | $1{,}5\times20=30$ (là $20\%$)]]
-**③ Tìm một số khi biết $p\%$ của nó là $v$**
-Lấy $v$ chia $p$ (được $1\%$) rồi nhân $100$.
-👉 $30\%$ của một số là $60$: $60:30\times100=200$.
-[[chips $60:30=2$ (là $1\%$) | $2\times100=200$ (là $100\%$)]]
-**④ Đổi qua lại**
+**③ Đổi qua lại**
 $p\%=\dfrac{p}{100}$: $45\%=0{,}45$; $\dfrac{3}{4}=0{,}75=75\%$.
-⚠️ **Hay nhầm:** lẫn dạng ② và ③ (đọc kĩ: biết **cả số** → dạng ②; biết **phần trăm của nó** → dạng ③); quên nhân $100$ ở dạng ①.`,
+⚠️ **Hay nhầm:** quên nhân $100$ ở dạng ①; ở dạng ② lấy số đó chia $p$ thay vì chia $100$.`,
     examples: [
       { q: r`Lớp có $32$ bạn, $24$ bạn thích bơi. Bao nhiêu phần trăm số bạn thích bơi?`, a: r`$24:32=0{,}75=75\%$.` },
       { q: r`Lãi $8\%$ trên $5\,000\,000$ đồng là bao nhiêu?`, a: r`$5\,000\,000:100\times8=400\,000$ đồng.` },
-      { q: r`$12\%$ số cây là $36$ cây. Có tất cả bao nhiêu cây?`, a: r`$36:12\times100=300$ cây.` },
     ],
   },
 
@@ -456,8 +451,8 @@ $1\,cm$ trên bản đồ ứng với $n\,cm$ thật. Độ dài thật $=$ đ�
 
   'hk2-phan-tram-ung-dung': {
     rule: r`💡 **Bản chất:** giá gốc luôn là **$100\%$**. Giảm $p\%$ thì còn $(100-p)\%$; tăng (lãi) $p\%$ thì thành $(100+p)\%$.
-**① Ba dạng cơ bản** (xem bài Tỉ số phần trăm)
-Tỉ số: $a:b\times100\%$. $p\%$ của $x$: $x:100\times p$. Biết $p\%$ là $v$: $v:p\times100$.
+**① Hai dạng cơ bản** (xem bài Tỉ số phần trăm)
+Tỉ số phần trăm: $a:b\times100\%$. $p\%$ của $x$: $x:100\times p$.
 **② Giảm giá**
 Cách 1: tính số tiền giảm rồi trừ. Cách 2: giá mới $=$ giá cũ $\times(100-p):100$.
 👉 Áo $200\,000$ đồng giảm $15\%$: giảm $30\,000$ → còn $170\,000$; hoặc $200\,000\times85:100=170\,000$.
@@ -466,11 +461,7 @@ Cách 1: tính số tiền giảm rồi trừ. Cách 2: giá mới $=$ giá cũ 
 Giá bán $=$ giá vốn $\times(100+p):100$.
 👉 Vốn $80\,000$, lãi $25\%$: $80\,000\times125:100=100\,000$ đồng.
 [[percentbar 25 # Lãi $25\%$ → giá bán bằng $125\%$ vốn]]
-**④ Tìm giá gốc khi biết giá sau giảm**
-Giá sau giảm ứng với $(100-p)\%$ → giá gốc $=$ giá sau $:(100-p)\times100$.
-👉 Giảm $20\%$ còn $160\,000$: $160\,000:80\times100=200\,000$ đồng.
-[[percentbar -20 # $160\,000$ đồng ứng với $80\%$ giá gốc]]
-⚠️ **Hay nhầm:** chỉ tính số tiền giảm mà quên trừ; tìm giá gốc lại lấy giá sau giảm cộng thêm $p\%$ của chính nó.`,
+⚠️ **Hay nhầm:** chỉ tính số tiền giảm mà quên trừ; giảm hai lần liên tiếp thì lần sau tính trên giá **mới**.`,
     examples: [
       { q: r`Lớp $40$ học sinh, $30$ bạn đạt khá giỏi. Tỉ số phần trăm?`, a: r`$30:40=0{,}75=75\%$.` },
       { q: r`Năm nay sản lượng tăng $12\%$ so với năm ngoái ($250$ tấn). Năm nay?`, a: r`$250\times112:100=280$ tấn.` },
@@ -599,29 +590,6 @@ Giờ đến $=$ giờ đi $+$ thời gian đi (+ thời gian nghỉ nếu có).
     examples: [
       { q: r`Xe đi $6$ giờ $15$ phút, đến nơi $8$ giờ $45$ phút, nghỉ $30$ phút, quãng đường $100\,km$. Vận tốc?`, a: r`Đi thật $8$ giờ $45$ phút $-6$ giờ $15$ phút $-30$ phút $=2$ giờ; $v=100:2=50$ km/giờ.` },
       { q: r`$12$ m/giây $=\dots$ km/giờ`, a: r`$12\times3{,}6=43{,}2$ km/giờ.` },
-    ],
-  },
-
-  'hk2-chuyen-dong': {
-    rule: r`💡 **Bản chất:** hai xe cùng chạy thì khoảng cách giữa chúng thay đổi **mỗi giờ** một lượng cố định. Tìm lượng đó, rồi lấy khoảng cách chia cho nó.
-**① Ngược chiều, đi lại gần nhau (gặp nhau)**
-Mỗi giờ gần nhau thêm $v_1+v_2$. Thời gian gặp $=$ khoảng cách $:(v_1+v_2)$.
-👉 Cách $180\,km$, $50$ và $40$ km/giờ: $180:90=2$ giờ.
-[[motion meet 50 40 180 # Mỗi giờ gần nhau thêm $50+40=90\,km$]]
-**② Cùng chiều, xe sau đuổi xe trước**
-Mỗi giờ xe sau đuổi gần thêm $v_1-v_2$. Thời gian đuổi kịp $=$ khoảng cách $:(v_1-v_2)$.
-👉 Cách $30\,km$, $60$ và $45$ km/giờ: $30:15=2$ giờ.
-[[motion chase 60 45 30 # Mỗi giờ đuổi gần thêm $60-45=15\,km$]]
-**③ Ngược chiều, đi xa nhau**
-Sau $t$ giờ cách nhau $(v_1+v_2)\times t$.
-[[motion apart 50 40 # Mỗi giờ xa nhau thêm $50+40=90\,km$]]
-**④ Xuất phát khác giờ**
-Tính quãng đường xe đi trước đã đi trong thời gian đi trước, đó là khoảng cách lúc xe sau bắt đầu.
-👉 Xe máy đi trước $1$ giờ với $40$ km/giờ, ô tô đuổi $60$ km/giờ: khoảng cách $40\,km$; đuổi kịp sau $40:20=2$ giờ.
-⚠️ **Hay nhầm:** dùng tổng vận tốc cho bài cùng chiều (hoặc ngược lại); quên xe đi trước đã đi được một đoạn.`,
-    examples: [
-      { q: r`Hai người đi ngược chiều cách $27\,km$, vận tốc $4$ và $5$ km/giờ, xuất phát $7$ giờ. Mấy giờ gặp nhau?`, a: r`$27:(4+5)=3$ giờ → gặp lúc $10$ giờ.` },
-      { q: r`Ô tô $54$ km/giờ đuổi xe máy $36$ km/giờ đang ở trước $45\,km$. Sau bao lâu đuổi kịp?`, a: r`$45:(54-36)=2{,}5$ giờ $=2$ giờ $30$ phút.` },
     ],
   },
 

@@ -49,7 +49,7 @@ export const ISLANDS: Island[] = [
   { n: 7, title: 'Thể tích · Hình khối', label: 'Thể tích', icon: 'm³', x: 975, y: 235, scenery: 'mountain', guard: '🐊', guardName: 'Cá Sấu Khối Hộp',
     lessonIds: ['hk2-the-tich', 'hk2-hinh-hop-chu-nhat', 'hk2-hinh-lap-phuong'] },
   { n: 8, title: 'Chuyển động · Thống kê · Ôn tập cuối năm', label: 'Về đích', icon: '★', x: 1150, y: 450, scenery: 'chest', guard: '🐉', guardName: 'Rồng Giữ Kho Báu',
-    lessonIds: ['hk2-so-do-thoi-gian', 'hk2-van-toc', 'hk2-chuyen-dong', 'hk2-thong-ke-xac-suat', 'hk2-on-tap-hinh-hoc', 'hk2-bai-toan-tong-hop'] },
+    lessonIds: ['hk2-so-do-thoi-gian', 'hk2-van-toc', 'hk2-thong-ke-xac-suat', 'hk2-on-tap-hinh-hoc', 'hk2-bai-toan-tong-hop'] },
 ];
 
 /** Islands that hold lessons (every island but the test), in order — the race has one track per island here. */

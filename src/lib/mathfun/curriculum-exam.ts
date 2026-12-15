@@ -406,11 +406,6 @@ export const EXAM_LEVEL: Record<string, ETpl[]> = {
       return strQ(`Tìm tỉ số phần trăm của ${a} và ${b}.`, `${dec(pct, 2)}%`, [`${dec(pct, 4)}%`, `${dec(pct * 10, 2)}%`, `${Math.round((b * 100) / a)}%`],
         `${a} : ${b} = ${dec(pct, 4)} = ${dec(pct, 2)}%.`);
     }, TYPED],
-    ['Giảm, tăng theo phần trăm (vải co, sản lượng tăng)', () => {
-      const p = pick([2, 4, 5, 8, 10, 12, 15]), L = 50 * rand(1, 8), loss = L * p;
-      return decQ(`Một tấm vải sau khi giặt bị co mất ${p}% so với chiều dài ban đầu. Giặt xong, tấm vải dài ${dec(L * 100 - loss, 2)} m. Hỏi trước khi giặt tấm vải dài bao nhiêu mét?`, L * 100, 2,
-        B(`Sau khi giặt, tấm vải còn: 100% − ${p}% = ${100 - p}% chiều dài ban đầu.`, `Chiều dài ban đầu: ${dec(L * 100 - loss, 2)} : ${100 - p} × 100 = ${L} m.`), [L * 100 - loss, L * 100 + loss, (L * 100 - loss) * (100 + p) / 100].filter(isInt));
-    }, TYPED],
   ],
 
   'hk2-phan-tram-ung-dung': [
@@ -424,10 +419,6 @@ export const EXAM_LEVEL: Record<string, ETpl[]> = {
       if (!isInt(done * 10)) return numQ(`Theo kế hoạch, một xưởng phải làm ${plan * 4} sản phẩm. Xưởng đã làm được ${plan * 5} sản phẩm. Hỏi xưởng đã vượt mức kế hoạch bao nhiêu phần trăm?`, 25, B(`Tỉ số: ${plan * 5} : ${plan * 4} = 1,25 = 125%.`, `Vượt: 125% − 100% = 25%.`), [125, 20]);
       return numQ(`Một cửa hàng đặt kế hoạch bán ${plan} tấn gạo trong tháng; cuối tháng bán được ${dec(done * 10, 1)} tấn. Hỏi cửa hàng đã vượt mức kế hoạch bao nhiêu phần trăm?`, pct - 100,
         B(`Tỉ số phần trăm đạt được: ${dec(done * 10, 1)} : ${plan} = ${pct}%.`, `Vượt mức: ${pct}% − 100% = ${pct - 100}%.`), [pct, 100 - (pct - 100) > 0 ? 100 - (pct - 100) : pct + 5]);
-    }, TYPED],
-    ['Tìm một số khi biết giá trị phần trăm (số thập phân)', () => {
-      const p = pick([4, 5, 8, 12, 15, 24, 35, 45]), N = 10 * rand(2, 60), part = N * p;
-      return numQ(`${p}% của một số là ${dec(part, 2)}. Tìm số đó.`, N, `Số đó = ${dec(part, 2)} : ${p} × 100 = ${N}.`, [part / 100 * p, N * 10, N / 10].filter(isInt));
     }, TYPED],
   ],
 
@@ -576,19 +567,6 @@ export const EXAM_LEVEL: Record<string, ETpl[]> = {
         [`${Math.floor(tm / 60)} giờ ${Math.round(((tm % 60) / 60) * 100)} phút`, dur(tm + 15), dur(tm - 15)].filter((x) => x !== dur(tm)),
         B(`Thời gian: ${D} : ${v} = ${dec((tm * 100) / 60, 2)} giờ.`, `Đổi: ${dec((tm * 100) / 60, 2)} giờ = ${dur(tm)} (phần thập phân × 60 phút, không phải đọc thẳng thành phút).`));
     }],
-  ],
-
-  'hk2-chuyen-dong': [
-    ['Chỗ gặp nhau cách A bao nhiêu ki-lô-mét', () => {
-      const v1 = rand(30, 50), v2 = rand(30, 60), t = pick([1, 2, 3]), D = (v1 + v2) * t;
-      return numQ(`Quãng đường AB dài ${D} km. Cùng một lúc, một xe máy đi từ A với vận tốc ${v1} km/giờ và một ô tô đi từ B với vận tốc ${v2} km/giờ, đi ngược chiều nhau. Hỏi chỗ hai xe gặp nhau cách A bao nhiêu ki-lô-mét?`, v1 * t,
-        B(`Mỗi giờ hai xe gần nhau: ${v1} + ${v2} = ${v1 + v2} km; thời gian để gặp nhau: ${D} : ${v1 + v2} = ${t} giờ.`, `Chỗ gặp cách A (quãng đường xe máy đi): ${v1} × ${t} = ${v1 * t} km.`), [v2 * t, D / 2, v1].filter(isInt));
-    }, TYPED],
-    ['Ca nô ngược dòng, xuôi dòng', () => {
-      const v = rand(15, 30), u = rand(2, 5), t = pick([2, 3, 4]), up = Math.random() < 0.5, D = (up ? v - u : v + u) * t;
-      return numQ(`Vận tốc của một ca nô khi nước lặng là ${v} km/giờ, vận tốc dòng nước là ${u} km/giờ. Ca nô đi ${up ? 'ngược' : 'xuôi'} dòng trong ${t} giờ. Hỏi ca nô đi được bao nhiêu ki-lô-mét?`, D,
-        B(`Vận tốc ${up ? 'ngược' : 'xuôi'} dòng: ${v} ${up ? '−' : '+'} ${u} = ${up ? v - u : v + u} km/giờ.`, `Quãng đường: ${up ? v - u : v + u} × ${t} = ${D} km.`), [(up ? v + u : v - u) * t, v * t, D + u]);
-    }, TYPED],
   ],
 
   'hk2-thong-ke-xac-suat': [
