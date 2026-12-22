@@ -6,20 +6,19 @@ import { getCredit, setCredit } from '@/lib/mathfun/footballCredit';
 /**
  * Earned play time, shared by every reward game: null until loaded, Infinity in the parent preview.
  * Spent only while `running`, persisted every second, so pausing, leaving the page or a refresh
- * keeps whatever is left.
+ * keeps whatever is left. `bonus` changing means credit was just added: read it again.
  */
-export function usePlayClock(running: boolean, preview: boolean): number | null {
+export function usePlayClock(running: boolean, preview: boolean, bonus = 0): number | null {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(preview ? Infinity : null);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount
-  useEffect(() => { if (!preview) setSecondsLeft(getCredit()); }, [preview]);
+  useEffect(() => { if (!preview) setSecondsLeft(getCredit()); }, [preview, bonus]);
 
   useEffect(() => {
     if (!running || preview) return;
-    let left = getCredit();
-    if (left <= 0) return;
+    if (getCredit() <= 0) return;
     const id = setInterval(() => {
-      left = Math.max(0, left - 1);
+      const left = Math.max(0, getCredit() - 1); // re-read: a gift may land mid-game
       setCredit(left);
       setSecondsLeft(left);
       if (left <= 0) clearInterval(id);

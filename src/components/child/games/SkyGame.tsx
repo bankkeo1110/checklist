@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
-import { getCredit } from '@/lib/mathfun/footballCredit';
+import { addCredit, getCredit } from '@/lib/mathfun/footballCredit';
 import { BOOST_SEC, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, RIDE_SEC, crateSize, newSky, step, type Ev, type Sky } from '@/lib/sky/sim';
 import { PLANES, planeById } from '@/lib/sky/planes';
 import { planePhotos } from './skyPlanes';
@@ -85,11 +85,12 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const [planet, setPlanet] = useState<Note | null>(null); // on its own line, so a space fight cannot wipe the fact
   const [result, setResult] = useState<Result | null>(null);
   const [stick, setStick] = useState({ x: 0, y: 0 });
+  const [gift, setGift] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const keys = useRef({ left: false, right: false, up: false, down: false, fire: false, ax: 0, ay: 0 });
   const pausedRef = useRef(false);
   const timeUp = useRef(false);
-  const secondsLeft = usePlayClock(stage === 'play' && !paused, preview);
+  const secondsLeft = usePlayClock(stage === 'play' && !paused, preview, gift);
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- localStorage / matchMedia are only readable after mount */
@@ -99,6 +100,13 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     setTouch(window.matchMedia('(pointer: coarse)').matches);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+  // minutes from the parents: the server pays each child once
+  useEffect(() => {
+    if (preview) return;
+    fetch('/api/games/gift', { method: 'POST' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (d?.seconds > 0) { addCredit(d.seconds); setGift(d.seconds); }
+    }).catch(() => { /* offline: claimed next time */ });
+  }, [preview]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
   useEffect(() => { timeUp.current = secondsLeft !== null && secondsLeft <= 0; }, [secondsLeft]);
   usePauseWhenHidden(stage === 'play', useCallback(() => setPaused(true), []));
@@ -229,6 +237,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         <div className="overflow-hidden rounded-2xl bg-gradient-to-b from-[#141b3d] via-[#53397a] to-[#d9774f] p-5 text-center text-white shadow-xl">
           <h2 className="text-3xl font-black">Phi công bầu trời</h2>
           <p className="mt-1 text-sm font-bold">{!preview && <>⏱️ Giờ chơi còn {clock} · </>}🏆 Kỷ lục {best.toLocaleString('vi-VN')}</p>
+          {gift > 0 && <p className="mx-auto mt-2 w-fit rounded-full bg-[#ffb01f] px-4 py-1 font-black text-[#171c33]">🎁 Ba mẹ tặng {pilot} {gift / 60} phút chơi!</p>}
           {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
           {photos ? <img src={photos[plane.id]} alt={plane.name} className="mx-auto aspect-[3/2] w-full max-w-md object-contain" /> : <div className="py-8 text-7xl">{plane.emoji}</div>}
           <p className="text-2xl font-black">{plane.name}</p>
