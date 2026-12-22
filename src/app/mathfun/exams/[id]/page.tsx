@@ -6,6 +6,7 @@ import Link from "next/link";
 import MathText from "@/components/mathfun/MathText";
 import { scoreLabel, scoreOf10 } from "@/lib/mathfun/exams/types";
 import { EXAM_PASS_SCORE, HK1_EXAM_IDS } from "@/lib/mathfun/islands";
+import RewardGames from "@/components/mathfun/RewardGames";
 import { addCredit, hasClearedBefore, markCleared } from "@/lib/mathfun/footballCredit";
 import { examRewardMinutes } from "@/lib/mathfun/practice-logic";
 import { loadExamScores } from "@/lib/mathfun/examProgress";
@@ -383,11 +384,14 @@ export default function TakeExamPage() {
             </p>
           )}
           {!justSubmitted ? null : rewardMin > 0 ? (
-            <p className="mt-2 inline-block rounded-xl bg-green-100 border-2 border-green-400 px-3 py-1 font-black text-green-700">
-              ⚽ +{rewardMin.toLocaleString("vi-VN")} phút đá bóng!{rewardRedo && " (làm lại nên được 1/2)"}
-            </p>
+            <div className="mt-3">
+              <p className="mb-2 font-black text-green-700">
+                🎁 +{rewardMin.toLocaleString("vi-VN")} phút chơi game!{rewardRedo && " (làm lại nên được 1/2)"} Chọn 1 trong 2:
+              </p>
+              <RewardGames />
+            </div>
           ) : (
-            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút đá bóng (10 điểm: 5 phút · 9 điểm: 4 phút · 8 điểm: 3 phút; làm lại được 1/2).</p>
+            <p className="mt-2 text-sm font-bold text-gray-500">Đạt từ {EXAM_PASS_SCORE} điểm để nhận phút chơi game (10 điểm: 5 phút · 9 điểm: 4 phút · 8 điểm: 3 phút; làm lại được 1/2).</p>
           )}
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-left">
             {Object.entries(result.bySkill).map(([skill, s]) => (

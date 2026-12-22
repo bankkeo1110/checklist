@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import RewardGames from '@/components/mathfun/RewardGames';
 import { clearedTopics, getCredit } from '@/lib/mathfun/footballCredit';
 import { loadExamScores } from '@/lib/mathfun/examProgress';
 import { LESSONS } from '@/lib/mathfun/curriculum';
@@ -130,7 +131,7 @@ export default function Home() {
           <div className="card-comic bg-[#E85555] text-white rounded-2xl p-6 flex flex-col justify-between min-h-[170px]">
             <div>
               <h3 className="font-black text-2xl mb-2 tracking-wide">🐲 THỬ THÁCH TỔNG HỢP</h3>
-              <p className="text-red-100 font-semibold">Câu hỏi trộn từ tất cả các bài đã học. Hạ được rồng: thưởng thêm {CHALLENGE_BONUS_MIN} phút đá bóng!</p>
+              <p className="text-red-100 font-semibold">Câu hỏi trộn từ tất cả các bài đã học. Hạ được rồng: thưởng thêm {CHALLENGE_BONUS_MIN} phút chơi game!</p>
             </div>
             <Link href={`/mathfun/practice?topic=${CHALLENGE_TOPIC}`}
               className="mt-4 border-2 border-white text-white font-black px-5 py-2.5 rounded-xl inline-flex items-center gap-2 hover:bg-white hover:text-[#E85555] transition w-fit">
@@ -141,7 +142,7 @@ export default function Home() {
           <div className="card-comic bg-gray-200 text-gray-600 rounded-2xl p-6 flex flex-col justify-between min-h-[170px]">
             <div>
               <h3 className="font-black text-2xl mb-2 tracking-wide">🔒 THỬ THÁCH TỔNG HỢP</h3>
-              <p className="font-semibold">Vượt qua cả 8 đảo để mở rồng thử thách — hạ được rồng thưởng thêm {CHALLENGE_BONUS_MIN} phút đá bóng.</p>
+              <p className="font-semibold">Vượt qua cả 8 đảo để mở rồng thử thách — hạ được rồng thưởng thêm {CHALLENGE_BONUS_MIN} phút chơi game.</p>
             </div>
             <div className="mt-4">
               <div className="h-3 bg-white rounded-full border-2 border-gray-400 overflow-hidden">
@@ -153,17 +154,20 @@ export default function Home() {
         )}
       </div>
 
-      {/* Reward: football */}
-      <Link href="/child/games/football" className="card-comic bg-green-500 text-white rounded-2xl p-5 mb-8 flex items-center justify-between gap-4 hover:-translate-y-0.5 transition-all">
-        <div>
-          <h3 className="font-black text-xl">⚽ Đá bóng thưởng</h3>
-          <p className="text-green-50 font-semibold text-sm">Hạ một bài mới để được chơi: không sai câu nào 7 phút · sai 1–3 câu 5 phút · 4–5 câu 4 phút · 6–7 câu 3 phút · từ 8 câu 2 phút.</p>
+      {/* Reward: pick one of two games, both spend the same minutes */}
+      <section className="card-comic bg-white rounded-2xl p-5 mb-8">
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <div>
+            <h3 className="font-black text-xl">🎁 Phần thưởng: chọn 1 trong 2 game</h3>
+            <p className="text-gray-500 font-semibold text-sm">Hạ một bài mới để được chơi: không sai câu nào 7 phút · sai 1–3 câu 5 phút · 4–5 câu 4 phút · 6–7 câu 3 phút · từ 8 câu 2 phút.</p>
+          </div>
+          <div className="shrink-0 text-center font-black">
+            <div className="text-3xl leading-none">{Math.floor(creditSec / 60)}:{String(creditSec % 60).padStart(2, '0')}</div>
+            <div className="text-xs tracking-widest mt-1">CÒN LẠI</div>
+          </div>
         </div>
-        <div className="shrink-0 text-center font-black">
-          <div className="text-3xl leading-none">{Math.floor(creditSec / 60)}:{String(creditSec % 60).padStart(2, '0')}</div>
-          <div className="text-xs tracking-widest mt-1">CÒN LẠI</div>
-        </div>
-      </Link>
+        <RewardGames />
+      </section>
 
       {!studentId && (
         <div className="mt-2 card-comic bg-[#FFD015] rounded-2xl p-5 text-center">

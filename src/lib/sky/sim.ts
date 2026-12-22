@@ -1,0 +1,276 @@
+// "Phi đội mây vàng": the plane flies forward by itself, the child steers and fires homing missiles.
+// Pure logic — skyScene.ts draws it in 3D and scripts/check-sky.ts plays it headless.
+// Everything lives in the plane's frame: x right, y up, z = distance ahead of the plane.
+
+export const DT = 1 / 60;
+export const BOUND_X = 12, MIN_Y = -5, MAX_Y = 7;
+export const MAX_HP = 5, MAX_AMMO = 6;
+export const FOE_EVERY = 30;   // seconds of calm flying between two encounters
+export const FOE_STAY = 25;    // an undefeated foe gives up and leaves
+export const FORM_SEC = 60, BOOST_SEC = 7;
+export const FAR = 170;
+const BASE_SPEED = 34, STEER = 19;
+
+export const FORMS = [
+  { name: 'Máy bay cánh quạt', emoji: '🛩️', speed: 1, missiles: 1 },
+  { name: 'Phản lực', emoji: '✈️', speed: 1.3, missiles: 2 },
+  { name: 'Tàu vũ trụ', emoji: '🚀', speed: 1.55, missiles: 3 },
+] as const;
+
+export interface Planet { name: string; emoji: string; fact: string }
+export const PLANETS: Planet[] = [
+  { name: 'Sao Thủy', emoji: '🌑', fact: 'Nhỏ nhất và gần Mặt Trời nhất. Một năm ở đây chỉ dài 88 ngày!' },
+  { name: 'Sao Kim', emoji: '🟡', fact: 'Hành tinh nóng nhất: khoảng 465°C, đủ làm chảy cả chì.' },
+  { name: 'Trái Đất', emoji: '🌍', fact: 'Ngôi nhà của chúng ta — khoảng 71% bề mặt là nước.' },
+  { name: 'Sao Hỏa', emoji: '🔴', fact: 'Có ngọn núi lửa Olympus cao gấp khoảng 2,5 lần đỉnh Everest.' },
+  { name: 'Sao Mộc', emoji: '🟠', fact: 'Hành tinh lớn nhất: bên trong chứa vừa hơn 1.300 Trái Đất!' },
+  { name: 'Sao Thổ', emoji: '🪐', fact: 'Vành đai tuyệt đẹp được tạo từ vô số mảnh băng và đá.' },
+  { name: 'Sao Thiên Vương', emoji: '🔵', fact: 'Quay nghiêng gần như nằm ngang, giống một quả bóng đang lăn.' },
+  { name: 'Sao Hải Vương', emoji: '🌀', fact: 'Nơi có gió mạnh nhất Hệ Mặt Trời: hơn 2.000 km/h.' },
+];
+export const MILKY_WAY: Planet = { name: 'Dải Ngân Hà', emoji: '🌌', fact: 'Có hơn 100 tỉ ngôi sao. Ánh sáng phải đi khoảng 100.000 năm mới hết bề ngang!' };
+export const TOUR_STOPS = 4;
+/** When (seconds into the tour) the plane passes stop i; the stop after the planets is the galaxy. */
+export const stopTime = (i: number) => 7 + i * 8;
+export const TOUR_SEC = stopTime(TOUR_STOPS) + 5;
+
+export type ItemKind = 'star' | 'boost' | 'core' | 'portal' | 'heart';
+export type FoeKind = 'ptero' | 'dragon' | 'monster';
+export const FOES: Record<FoeKind, { name: string; emoji: string; hp: number; count: number; reload: number; points: number; r: number }> = {
+  ptero: { name: 'Đàn khủng long bay', emoji: '🦖', hp: 1, count: 5, reload: 1.7, points: 100, r: 2.6 },
+  dragon: { name: 'Rồng Bão Lửa', emoji: '🐉', hp: 8, count: 1, reload: 1.8, points: 500, r: 3.4 },
+  monster: { name: 'Quái Vật Mây Đen', emoji: '👾', hp: 10, count: 1, reload: 2.5, points: 600, r: 4 },
+};
+export const FOE_ORDER: FoeKind[] = ['ptero', 'dragon', 'monster'];
+/** A special item comes round in this order; one that was missed is offered again. */
+export const SPECIALS: ItemKind[] = ['boost', 'core', 'heart', 'core', 'portal'];
+const SPECIAL_EVERY = 7;
+
+interface Thing { id: number; x: number; y: number; z: number }
+export interface Item extends Thing { kind: ItemKind }
+export type Mine = Thing;
+export interface Foe extends Thing { kind: FoeKind; hp: number; t: number; phase: number }
+export interface Missile extends Thing { vx: number; vy: number; vz: number; target: number; life: number }
+export interface Shot extends Thing { vx: number; vy: number; vz: number }
+export interface Input { dx: number; dy: number; fire: boolean }
+
+export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'portal' | 'planet' | 'tourend' | 'warn'
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over';
+export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
+
+export interface Sky {
+  t: number; x: number; y: number; vx: number; vy: number; speed: number;
+  hp: number; safe: number; ammo: number; cool: number;
+  form: 0 | 1 | 2; formT: number; boost: number;
+  score: number; stars: number; downed: number; cleared: number;
+  items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; shots: Shot[];
+  calm: number; fight: { kind: FoeKind; t: number; reload: number; maxHp: number } | null;
+  waveIn: number; specialT: number; special: number;
+  /** Which sky we are under; changes after every galaxy trip. */
+  theme: number;
+  tour: { t: number; stops: number[]; passed: number } | null; visited: number[];
+  lock: number; over: boolean; ev: Ev[]; nextId: number;
+}
+
+export function newSky(visited: number[] = []): Sky {
+  return {
+    t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: MAX_AMMO, cool: 0,
+    form: 0, formT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    items: [], mines: [], foes: [], missiles: [], shots: [],
+    calm: FOE_EVERY, fight: null, waveIn: 30, specialT: 6, special: 0,
+    theme: 0, tour: null, visited: [...visited], lock: 0, over: false, ev: [], nextId: 1,
+  };
+}
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const emit = (g: Sky, t: EvType, p: { x: number; y: number; z: number } = { x: g.x, y: g.y, z: 0 }, n = 0) => g.ev.push({ t, x: p.x, y: p.y, z: p.z, n });
+
+/** The next planets the child has not seen yet, then round again. */
+export function tourStops(visited: number[]): number[] {
+  const fresh = PLANETS.map((_, i) => i).filter((i) => !visited.includes(i));
+  const seen = PLANETS.map((_, i) => i).filter((i) => visited.includes(i));
+  return [...fresh, ...seen].slice(0, TOUR_STOPS);
+}
+
+function add(g: Sky, kind: ItemKind, x: number, y: number, z: number) {
+  g.items.push({ id: g.nextId++, kind, x: clamp(x, -BOUND_X + 1, BOUND_X - 1), y: clamp(y, MIN_Y + 1, MAX_Y - 1), z });
+}
+
+function spawnWave(g: Sky) {
+  const x = rnd(-8, 8), y = rnd(-3, 5), pick = Math.random();
+  if (pick < 0.35) for (let i = 0; i < 7; i++) add(g, 'star', x + Math.sin(i * 0.7) * 4, y, FAR + i * 6);
+  else if (pick < 0.7) for (let i = 0; i < 8; i++) add(g, 'star', x + Math.cos((i * Math.PI) / 4) * 3.2, y + Math.sin((i * Math.PI) / 4) * 3.2, FAR + 10);
+  else for (let i = 0; i < 6; i++) add(g, 'star', x, y + i * 0.8 - 2, FAR + i * 6);
+  if (!g.tour && !g.fight) {
+    const n = Math.min(4, 1 + Math.floor(g.cleared / 2));
+    for (let i = 0; i < n; i++) g.mines.push({ id: g.nextId++, x: rnd(-10, 10), y: rnd(-4, 6), z: FAR + rnd(25, 50) });
+  }
+  g.waveIn = 62;
+}
+
+function startFight(g: Sky) {
+  const kind = FOE_ORDER[g.cleared % FOE_ORDER.length], f = FOES[kind];
+  const hp = f.hp + (f.count === 1 ? Math.min(6, Math.floor(g.cleared / FOE_ORDER.length) * 2) : 0);
+  g.fight = { kind, t: 0, reload: 4, maxHp: hp * f.count };
+  for (let i = 0; i < f.count; i++) g.foes.push({ id: g.nextId++, kind, x: 0, y: 4, z: FAR + i * 6, hp, t: 0, phase: i * 1.35 });
+  g.mines = g.mines.filter((m) => m.z < 60); // give the child a clear sky to fight in
+  g.items = g.items.filter((i) => i.kind === 'star'); // a special still on its way is offered again afterwards
+  emit(g, 'warn', undefined, FOE_ORDER.indexOf(kind));
+}
+
+function startTour(g: Sky) {
+  g.tour = { t: 0, stops: tourStops(g.visited), passed: 0 };
+  g.items = []; g.mines = []; g.shots = []; g.waveIn = 60;
+  emit(g, 'portal');
+}
+
+function take(g: Sky, it: Item) {
+  const twice = g.boost > 0 ? 2 : 1;
+  if (it.kind === 'star') { g.stars++; g.score += 10 * twice; emit(g, 'star', it); return; }
+  g.special++; g.score += 50 * twice;
+  if (it.kind === 'boost') { g.boost = BOOST_SEC; emit(g, 'boost', it); }
+  else if (it.kind === 'heart') { g.hp = Math.min(MAX_HP, g.hp + 2); emit(g, 'heart', it); }
+  else if (it.kind === 'core') { g.form = Math.min(2, g.form + 1) as 0 | 1 | 2; g.formT = FORM_SEC; g.ammo = MAX_AMMO; emit(g, 'form', it, g.form); }
+  else startTour(g);
+}
+
+function hurt(g: Sky) {
+  if (g.safe > 0 || g.boost > 0) return;
+  g.hp--; g.safe = 2; emit(g, 'hit');
+  if (g.hp <= 0) { g.over = true; emit(g, 'over'); }
+}
+
+/** What a missile fired now would chase: the least-targeted foe, else the closest bomb balloon. */
+function pickTarget(g: Sky): number {
+  const aimed = (id: number) => g.missiles.filter((m) => m.target === id).length;
+  const foe = g.foes.filter((f) => f.z < 110).sort((a, b) => aimed(a.id) - aimed(b.id) || a.z - b.z)[0];
+  if (foe) return foe.id;
+  return g.mines.filter((m) => m.z > 8 && m.z < 110).sort((a, b) => aimed(a.id) - aimed(b.id) || a.z - b.z)[0]?.id ?? 0;
+}
+
+function damage(g: Sky, id: number, m: Missile) {
+  const foe = g.foes.find((f) => f.id === id);
+  if (!foe) {
+    g.mines = g.mines.filter((k) => k.id !== id);
+    g.score += 30; emit(g, 'boom', m); return;
+  }
+  foe.hp--; g.score += 20;
+  if (foe.hp > 0) { emit(g, 'foehit', foe); return; }
+  g.foes = g.foes.filter((f) => f !== foe);
+  g.downed++; g.score += FOES[foe.kind].points;
+  emit(g, 'foedown', foe);
+  for (let i = 0; i < 4; i++) add(g, 'star', foe.x + rnd(-3, 3), foe.y + rnd(-2, 2), foe.z + i * 4);
+}
+
+function stepFight(g: Sky) {
+  const f = g.fight;
+  if (!f) {
+    if (!g.tour && (g.calm -= DT) <= 0) startFight(g);
+    return;
+  }
+  f.t += DT;
+  const leaving = f.t > FOE_STAY;
+  for (const e of g.foes) {
+    e.t += DT;
+    const p = e.t + e.phase, small = e.kind === 'ptero';
+    const tx = Math.sin(p * (small ? 0.9 : 0.65)) * 9, ty = 1.5 + Math.sin(p * 1.25) * 3.5;
+    e.x += (tx - e.x) * 0.05; e.y += (ty - e.y) * 0.05;
+    if (leaving) { e.z += 70 * DT; e.y += 9 * DT; }
+    else e.z += ((small ? 26 + e.phase * 2.2 : 33) - e.z) * 0.02;
+  }
+  if (!leaving && (f.reload -= DT) <= 0 && g.foes.length) {
+    const e = g.foes[Math.floor(Math.random() * g.foes.length)], v = 22;
+    f.reload = FOES[f.kind].reload;
+    for (const off of f.kind === 'monster' ? [-5, 0, 5] : [0]) {
+      const dx = g.x + off - e.x, dy = g.y - e.y, d = Math.hypot(dx, dy, e.z);
+      g.shots.push({ id: g.nextId++, x: e.x, y: e.y, z: e.z, vx: (dx / d) * v, vy: (dy / d) * v, vz: (-e.z / d) * v });
+    }
+  }
+  if (g.foes.length && !(leaving && g.foes.every((e) => e.z > FAR))) return;
+  emit(g, g.foes.length ? 'escaped' : 'cleared', undefined, FOE_ORDER.indexOf(f.kind));
+  if (!g.foes.length) g.score += 200;
+  g.cleared++; g.foes = []; g.shots = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 2;
+}
+
+function stepTour(g: Sky) {
+  const tr = g.tour;
+  if (!tr) return;
+  tr.t += DT;
+  // The caption opens three seconds before the plane passes, while the planet is in full view.
+  while (tr.passed <= TOUR_STOPS && tr.t > stopTime(tr.passed) - 3) {
+    const id = tr.stops[tr.passed] ?? PLANETS.length;
+    if (id < PLANETS.length && !g.visited.includes(id)) g.visited.push(id);
+    g.score += 100; emit(g, 'planet', undefined, id); tr.passed++;
+  }
+  if (tr.t < TOUR_SEC) return;
+  g.tour = null; g.theme++; g.items = []; g.waveIn = 30; g.specialT = 5; g.safe = 2;
+  g.calm = Math.max(g.calm, 8);
+  emit(g, 'tourend');
+}
+
+export function step(g: Sky, inp: Input) {
+  g.ev = [];
+  if (g.over) return;
+  g.t += DT;
+
+  const l = Math.max(1, Math.hypot(inp.dx, inp.dy));
+  g.vx += ((inp.dx / l) * STEER - g.vx) * 0.14; g.vy += ((inp.dy / l) * STEER * 0.8 - g.vy) * 0.14;
+  g.x = clamp(g.x + g.vx * DT, -BOUND_X, BOUND_X); g.y = clamp(g.y + g.vy * DT, MIN_Y, MAX_Y);
+  g.speed += (BASE_SPEED * FORMS[g.form].speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
+
+  g.safe = Math.max(0, g.safe - DT); g.boost = Math.max(0, g.boost - DT); g.cool -= DT;
+  g.ammo = Math.min(MAX_AMMO, g.ammo + DT * 1.1);
+  if (g.form && (g.formT -= DT) <= 0) { g.form = 0; emit(g, 'revert'); }
+
+  stepFight(g);
+  stepTour(g);
+
+  const dz = g.speed * DT;
+  if ((g.waveIn -= dz) <= 0) spawnWave(g);
+  // specials wait for calm sky, and only one is on its way at a time
+  if (!g.fight && !g.tour && !g.items.some((i) => i.kind !== 'star') && (g.specialT -= DT) <= 0) {
+    add(g, SPECIALS[g.special % SPECIALS.length], rnd(-6, 6), rnd(-2, 4), FAR);
+    g.specialT = SPECIAL_EVERY;
+  }
+
+  const near = (p: Thing, r: number) => Math.abs(p.z) < dz + 1 && Math.hypot(p.x - g.x, p.y - g.y) < r;
+  for (const it of g.items) it.z -= dz;
+  const got = g.items.filter((it) => near(it, it.kind === 'star' ? 2.2 : 3.6));
+  g.items = g.items.filter((it) => it.z > -2 && !got.includes(it));
+  for (const it of got) take(g, it); // after the filter: the portal clears the sky
+
+  for (const m of g.mines) m.z -= dz;
+  const bumped = g.mines.filter((m) => near(m, 2));
+  g.mines = g.mines.filter((m) => m.z > -8 && !bumped.includes(m));
+  for (const m of bumped) { emit(g, 'boom', m); if (g.boost > 0) g.score += 30; hurt(g); }
+
+  for (const s of g.shots) { s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT; }
+  const struck = g.shots.filter((s) => Math.abs(s.z) < 1 && Math.hypot(s.x - g.x, s.y - g.y) < 1.5);
+  g.shots = g.shots.filter((s) => s.z > -8 && !struck.includes(s));
+  if (struck.length) hurt(g);
+
+  g.lock = pickTarget(g);
+  if (inp.fire && g.cool <= 0 && g.ammo >= 1) {
+    g.cool = 0.32; g.ammo--;
+    const n = FORMS[g.form].missiles;
+    for (let i = 0; i < n; i++) {
+      const side = n === 1 ? (Math.floor(g.t * 3) % 2 ? 1 : -1) : i - (n - 1) / 2;
+      g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y - 0.3, z: 1, vx: side * 14, vy: 4, vz: 45, target: pickTarget(g), life: 3 });
+    }
+    emit(g, 'fire');
+  }
+  for (const m of g.missiles) {
+    m.life -= DT;
+    let t: Thing | undefined = g.foes.find((f) => f.id === m.target) ?? g.mines.find((k) => k.id === m.target);
+    if (!t) { m.target = pickTarget(g); t = g.foes.find((f) => f.id === m.target) ?? g.mines.find((k) => k.id === m.target); }
+    if (t) {
+      const dx = t.x - m.x, dy = t.y - m.y, dzz = t.z - m.z, d = Math.hypot(dx, dy, dzz) || 1, v = 85;
+      m.vx += ((dx / d) * v - m.vx) * 0.11; m.vy += ((dy / d) * v - m.vy) * 0.11; m.vz += ((dzz / d) * v - m.vz) * 0.11;
+      const foe = g.foes.find((f) => f.id === m.target);
+      if (d < (foe ? FOES[foe.kind].r : 2.4)) { m.life = 0; damage(g, m.target, m); }
+    }
+    m.x += m.vx * DT; m.y += m.vy * DT; m.z += m.vz * DT;
+  }
+  g.missiles = g.missiles.filter((m) => m.life > 0);
+}

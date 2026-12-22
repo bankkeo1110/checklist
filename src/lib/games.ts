@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 
-export type GameId = "typing" | "units" | "mathrace" | "football";
+export type GameId = "typing" | "units" | "mathrace" | "football" | "sky";
 
 export type GameDef = {
   id: GameId;
@@ -49,6 +49,15 @@ export const GAMES: GameDef[] = [
     title: "Dragon Ball Soccer",
     blurb: "Pick 3 warriors, tackle, pass and charge a special shot! Earn 5 minutes of play every time you reach 100 points in Math Fun.",
     accent: "bg-green-tint text-green-text",
+  },
+  {
+    id: "sky",
+    href: "/child/games/sky",
+    parentHref: "/phu-huynh/games/sky",
+    emoji: "🛩️",
+    title: "Phi công bầu trời",
+    blurb: "Bay 3D trên biển mây, gom sao, biến hình thành phản lực rồi tàu vũ trụ, bắn tên lửa hạ rồng và ghé thăm dải Ngân Hà. Dùng chung giờ chơi kiếm được trong Math Fun.",
+    accent: "bg-blue-tint text-blue-text",
   },
 ];
 

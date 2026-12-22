@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
-import { getCredit, setCredit } from '@/lib/mathfun/footballCredit';
+import { getCredit } from '@/lib/mathfun/footballCredit';
 import { CHARS, DEFAULT_DIFFICULTY, DIFFICULTIES, LEVELS, MATCH_SECONDS, VH, VW, emptyInput, newGame, step, type Char, type Input } from '@/lib/football/sim';
+import { clockText, usePauseWhenHidden, usePlayClock } from './playClock';
 import { MY_SHIRT, draw, drawChar, newView, onEvents } from './footballDraw';
 
 type Stage = 'menu' | 'play' | 'result' | 'over';
@@ -58,12 +59,14 @@ function Stat({ label, n }: { label: string; n: number }) {
 export default function FootballGame({ preview = false }: { preview?: boolean }) {
   const [stage, setStage] = useState<Stage>('menu');
   const [picked, setPicked] = useState<number[]>([0, 1, 2, 3]);
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(preview ? Infinity : null);
   const [cup, setCup] = useState<Cup>({ stage: 0, trophies: 0 });
   const [level, setLevel] = useState(0);
   const [diff, setDiff] = useState(DEFAULT_DIFFICULTY);
   const [result, setResult] = useState<Result | null>(null);
   const [paused, setPaused] = useState(false);
+  // Running out mid-match lets the match finish (a 5-minute match never fits in exactly 5 minutes
+  // of credit) — no new one starts.
+  const secondsLeft = usePlayClock(stage === 'play' && !paused, preview);
   const [touch, setTouch] = useState(false);
   const [matchNo, setMatchNo] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -77,37 +80,12 @@ export default function FootballGame({ preview = false }: { preview?: boolean })
     setCup(c); setLevel(c.stage);
     setDiff(loadDiff());
     setTouch(window.matchMedia('(pointer: coarse)').matches);
-    if (!preview) setSecondsLeft(getCredit());
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [preview]);
+  }, []);
 
   useEffect(() => { pausedRef.current = paused; }, [paused]);
 
-  // Spend earned play time only while a match is running and not paused; persisted every second, so
-  // pausing, leaving the page or a refresh keeps whatever is left. Running out mid-match lets the
-  // match finish (a 5-minute match never fits in exactly 5 minutes of credit) — no new one starts.
-  useEffect(() => {
-    if (stage !== 'play' || preview || paused) return;
-    let left = getCredit();
-    if (left <= 0) return;
-    const id = setInterval(() => {
-      left = Math.max(0, left - 1);
-      setCredit(left);
-      setSecondsLeft(left);
-      if (left <= 0) clearInterval(id);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [stage, preview, paused]);
-
-  // Switching app, locking the phone or hiding the tab pauses the match, so the clock stops too.
-  useEffect(() => {
-    if (stage !== 'play') return;
-    const hide = () => { if (document.hidden) setPaused(true); };
-    const leave = () => setPaused(true);
-    document.addEventListener('visibilitychange', hide);
-    window.addEventListener('pagehide', leave);
-    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', leave); };
-  }, [stage]);
+  usePauseWhenHidden(stage === 'play', useCallback(() => setPaused(true), []));
 
   // match loop: fixed 60 Hz simulation, drawn every animation frame
   useEffect(() => {
@@ -222,7 +200,7 @@ export default function FootballGame({ preview = false }: { preview?: boolean })
   }
 
   const unlocked = preview ? LEVELS.length - 1 : cup.stage;
-  const clock = Number.isFinite(secondsLeft) ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}` : '∞';
+  const clock = clockText(secondsLeft);
 
   if (stage === 'result' && result) {
     const won = result.mine > result.theirs, draw_ = result.mine === result.theirs, lv = LEVELS[result.level];

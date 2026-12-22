@@ -7,6 +7,7 @@ import { parseVN, sameAnswer } from '@/lib/mathfun/qutil';
 import { loadExamScores } from '@/lib/mathfun/examProgress';
 import { freshQuestion, TOPICS, TOPIC_CATEGORIES, type Topic, type Question, type Category } from '@/lib/mathfun/questions';
 import { shuffle } from '@/lib/mathfun/qutil';
+import RewardGames from '@/components/mathfun/RewardGames';
 import { addCredit, clearedTopics, hasClearedBefore, markCleared } from '@/lib/mathfun/footballCredit';
 import { LESSONS } from '@/lib/mathfun/curriculum';
 import { ISLANDS, allIslandsComplete, islandOfLesson, islandProgress, nextLessonId, withLocalClears } from '@/lib/mathfun/islands';
@@ -457,7 +458,7 @@ function PracticeApp() {
 
         <h1 className="font-black text-3xl text-[#1a1a1a] mb-1 tracking-wide">⚔️ CHỌN TRẬN ĐẤU</h1>
         <p className="font-semibold text-gray-500 mb-5">
-          Mỗi câu đúng là một đòn đánh. Hạ đủ 100 HP của quái vật để nhận phút đá bóng: không sai câu nào 7 phút, sai 1–3 câu 5 phút, 4–5 câu 4 phút, 6–7 câu 3 phút, từ 8 câu 2 phút.
+          Mỗi câu đúng là một đòn đánh. Hạ đủ 100 HP của quái vật để nhận phút chơi game (đá bóng hoặc phi công bầu trời): không sai câu nào 7 phút, sai 1–3 câu 5 phút, 4–5 câu 4 phút, 6–7 câu 3 phút, từ 8 câu 2 phút.
         </p>
 
         {savedList.map((sp) => (
@@ -599,13 +600,16 @@ function PracticeApp() {
           <p className="text-gray-400 font-bold mb-3">{topicInfo.emoji} {topicInfo.label}</p>
 
           {creditGranted ? (
-            <Link href="/child/games/football" className="card-comic-sm mb-4 inline-block bg-green-100 border-green-500 font-black text-green-800 py-2 px-4 rounded-xl hover:bg-green-200 transition">
-              ⚽ Được chơi đá bóng {rewardMin} phút{totalAnswered === correctCount ? ' (không sai câu nào!)' : ` (sai ${totalAnswered - correctCount} câu)`}
-              {selectedTopic === CHALLENGE_TOPIC ? ` · gồm +${CHALLENGE_BONUS_MIN} phút thưởng thử thách` : ''} → Chơi ngay
-            </Link>
+            <div className="mb-5">
+              <p className="mb-3 font-black text-green-700">
+                🎁 Được chơi game {rewardMin} phút{totalAnswered === correctCount ? ' (không sai câu nào!)' : ` (sai ${totalAnswered - correctCount} câu)`}
+                {selectedTopic === CHALLENGE_TOPIC ? ` · gồm +${CHALLENGE_BONUS_MIN} phút thưởng thử thách` : ''} — chọn 1 trong 2:
+              </p>
+              <RewardGames />
+            </div>
           ) : (
             <div className="card-comic-sm mb-4 inline-block bg-gray-100 border-gray-300 font-black text-gray-500 py-2 px-4 rounded-xl">
-              🔁 Bài này đã hạ gục trước rồi nên lần này không được thêm giờ đá bóng — chọn bài khác để nhận thêm giờ nhé!
+              🔁 Bài này đã hạ gục trước rồi nên lần này không được thêm giờ chơi game — chọn bài khác để nhận thêm giờ nhé!
             </div>
           )}
 
