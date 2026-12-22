@@ -55,6 +55,7 @@ model Child {
   animalUnlocks     AnimalUnlock[]
   dragonBallUnlocks DragonBallUnlock[]
   growthRecords     GrowthRecord[]
+  playGifts         PlayGift[]
 }
 
 model Parent {
@@ -268,6 +269,20 @@ model DragonBallUnlock {
 model GameConfig {
   id     String  @id
   active Boolean @default(true)
+}
+
+// Extra play minutes a parent gives for the Math Fun reward games. The minutes a
+// child has left live in the browser, so a gift waits here until the child's
+// device claims it (claimedAt) and is then paid out exactly once.
+model PlayGift {
+  id        String    @id @default(cuid())
+  childId   String
+  child     Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  minutes   Int
+  createdAt DateTime  @default(now())
+  claimedAt DateTime?
+
+  @@index([childId, claimedAt])
 }
 
 // Height/weight entered by a parent, dated to whatever day it was entered

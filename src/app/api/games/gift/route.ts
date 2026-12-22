@@ -1,27 +1,24 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
+import { MAX_GIFT_MINUTES } from "@/lib/giftLimits";
 import { prisma } from "@/lib/prisma";
 
-// One-off play minutes from the parents, claimed when the child opens the sky game.
-// To give a child more later: change their minutes AND their receipt (each receipt pays once).
-const GIFTS: Record<string, { receipt: string; minutes: number }> = {
-  OTIS: { receipt: "gift-2026-12-22-OTIS", minutes: 7 },
-  LIAM: { receipt: "gift-2026-12-22b-LIAM", minutes: 8 },
-};
-
-export async function POST() {
+/** A parent gives a child extra play minutes; the child's device picks them up (see ./claim). */
+export async function POST(req: NextRequest) {
   const session = await getSession();
-  if (!session || session.kind !== "child") {
+  if (!session || session.kind !== "parent") {
     return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
   }
-  const gift = GIFTS[session.name];
-  if (!gift) return NextResponse.json({ seconds: 0 });
 
-  // The minutes themselves live on the child's device; a GameConfig row (unique id, matches no
-  // game) is the receipt, so a second device or a refresh cannot claim again.
-  const { count } = await prisma.gameConfig.createMany({
-    data: [{ id: gift.receipt, active: true }],
-    skipDuplicates: true,
-  });
-  return NextResponse.json({ seconds: count ? gift.minutes * 60 : 0 });
+  const body = await req.json().catch(() => null);
+  const childId = body?.childId;
+  const minutes = body?.minutes;
+  if (typeof childId !== "string" || !Number.isInteger(minutes) || minutes < 1 || minutes > MAX_GIFT_MINUTES) {
+    return NextResponse.json({ error: `Số phút phải từ 1 đến ${MAX_GIFT_MINUTES}.` }, { status: 400 });
+  }
+  const child = await prisma.child.findUnique({ where: { id: childId } });
+  if (!child) return NextResponse.json({ error: "Không tìm thấy con." }, { status: 404 });
+
+  await prisma.playGift.create({ data: { childId, minutes } });
+  return NextResponse.json({ ok: true });
 }

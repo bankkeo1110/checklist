@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
 import { getCredit } from '@/lib/mathfun/footballCredit';
 import { CHARS, DEFAULT_DIFFICULTY, DIFFICULTIES, LEVELS, MATCH_SECONDS, VH, VW, emptyInput, newGame, step, type Char, type Input } from '@/lib/football/sim';
-import { clockText, usePauseWhenHidden, usePlayClock } from './playClock';
+import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './playClock';
 import { MY_SHIRT, draw, drawChar, newView, onEvents } from './footballDraw';
 
 type Stage = 'menu' | 'play' | 'result' | 'over';
@@ -66,7 +66,8 @@ export default function FootballGame({ preview = false }: { preview?: boolean })
   const [paused, setPaused] = useState(false);
   // Running out mid-match lets the match finish (a 5-minute match never fits in exactly 5 minutes
   // of credit) — no new one starts.
-  const secondsLeft = usePlayClock(stage === 'play' && !paused, preview);
+  const gift = useParentGift(preview);
+  const secondsLeft = usePlayClock(stage === 'play' && !paused, preview, gift);
   const [touch, setTouch] = useState(false);
   const [matchNo, setMatchNo] = useState(0);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -253,6 +254,7 @@ export default function FootballGame({ preview = false }: { preview?: boolean })
             Hạ 5 đội để vô địch! {cup.trophies > 0 && <b>Cúp vàng: {'🏆'.repeat(Math.min(cup.trophies, 5))}{cup.trophies > 5 ? ` ×${cup.trophies}` : ''}</b>}
             {!preview && <> · ⏱️ Giờ chơi còn <b>{clock}</b></>}
           </p>
+          {gift > 0 && <p className="mx-auto mt-2 w-fit rounded-full bg-yellow-300 px-4 py-1 font-black">🎁 Ba mẹ tặng {gift / 60} phút chơi!</p>}
         </div>
 
         <div>

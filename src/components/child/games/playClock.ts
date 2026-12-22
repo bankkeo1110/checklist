@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getCredit, setCredit } from '@/lib/mathfun/footballCredit';
+import { addCredit, getCredit, setCredit } from '@/lib/mathfun/footballCredit';
 
 /**
  * Earned play time, shared by every reward game: null until loaded, Infinity in the parent preview.
@@ -27,6 +27,23 @@ export function usePlayClock(running: boolean, preview: boolean, bonus = 0): num
   }, [running, preview]);
 
   return secondsLeft;
+}
+
+/** Picks up minutes the parents gave, on opening the page and on coming back to it. Seconds received so far. */
+export function useParentGift(off = false): number {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (off) return;
+    const claim = () => {
+      fetch('/api/games/gift/claim', { method: 'POST' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (d?.seconds > 0) { addCredit(d.seconds); setSeconds((s) => s + d.seconds); }
+      }).catch(() => { /* offline: claimed next time */ });
+    };
+    claim();
+    window.addEventListener('focus', claim);
+    return () => window.removeEventListener('focus', claim);
+  }, [off]);
+  return seconds;
 }
 
 export const clockText = (sec: number) => (Number.isFinite(sec) ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : '∞');

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useParentGift } from '@/components/child/games/playClock';
 import RewardGames from '@/components/mathfun/RewardGames';
 import { clearedTopics, getCredit } from '@/lib/mathfun/footballCredit';
 import { loadExamScores } from '@/lib/mathfun/examProgress';
@@ -20,8 +21,12 @@ export default function Home() {
   const [badges, setBadges] = useState<Badge[]>([]);
   const [lastTopic, setLastTopic] = useState<string | null>(null);
   const [creditSec, setCreditSec] = useState(0);
+  const gift = useParentGift();
   const [localCleared, setLocalCleared] = useState<string[]>([]);
   const [examScores, setExamScores] = useState<Record<string, number>>({});
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the gift was just added to localStorage
+  useEffect(() => { if (gift) setCreditSec(getCredit()); }, [gift]);
 
   useEffect(() => {
     const topic = localStorage.getItem('mathapp_last_topic');
@@ -166,6 +171,7 @@ export default function Home() {
             <div className="text-xs tracking-widest mt-1">CÒN LẠI</div>
           </div>
         </div>
+        {gift > 0 && <p className="mb-3 rounded-xl bg-[#FFD015] px-4 py-2 font-black">🎁 Ba mẹ vừa tặng {gift / 60} phút chơi!</p>}
         <RewardGames />
       </section>
 

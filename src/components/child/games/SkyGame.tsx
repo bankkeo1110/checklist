@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
-import { addCredit, getCredit } from '@/lib/mathfun/footballCredit';
+import { getCredit } from '@/lib/mathfun/footballCredit';
 import { BOOST_SEC, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, RIDE_SEC, crateSize, newSky, step, type Ev, type Sky } from '@/lib/sky/sim';
 import { PLANES, planeById } from '@/lib/sky/planes';
 import { planePhotos } from './skyPlanes';
-import { clockText, usePauseWhenHidden, usePlayClock } from './playClock';
+import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './playClock';
 import { createSky } from './skyScene';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
@@ -85,7 +85,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const [planet, setPlanet] = useState<Note | null>(null); // on its own line, so a space fight cannot wipe the fact
   const [result, setResult] = useState<Result | null>(null);
   const [stick, setStick] = useState({ x: 0, y: 0 });
-  const [gift, setGift] = useState(0);
+  const gift = useParentGift(preview);
   const hostRef = useRef<HTMLDivElement>(null);
   const keys = useRef({ left: false, right: false, up: false, down: false, fire: false, ax: 0, ay: 0 });
   const pausedRef = useRef(false);
@@ -100,13 +100,6 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     setTouch(window.matchMedia('(pointer: coarse)').matches);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
-  // minutes from the parents: the server pays each child once
-  useEffect(() => {
-    if (preview) return;
-    fetch('/api/games/gift', { method: 'POST' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-      if (d?.seconds > 0) { addCredit(d.seconds); setGift(d.seconds); }
-    }).catch(() => { /* offline: claimed next time */ });
-  }, [preview]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
   useEffect(() => { timeUp.current = secondsLeft !== null && secondsLeft <= 0; }, [secondsLeft]);
   usePauseWhenHidden(stage === 'play', useCallback(() => setPaused(true), []));

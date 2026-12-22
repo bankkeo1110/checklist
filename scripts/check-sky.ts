@@ -57,6 +57,7 @@ for (const [name, p] of [['bé', KID], ['giỏi', PRO], ['không bấm gì', IDL
     check(alive > 120, `a clumsy child only survives ${alive.toFixed(0)}s`);
     check(beat >= 1, 'a clumsy child never beats a foe');
     check(runs.filter((r) => r.n.mom && r.n.dad).length >= 25, 'most children must get Mom and Dad aboard');
+    check(runs.some((r) => r.n.care), 'Mom never heals'); // a good player is hardly ever hurt, so ask here
     check(avg(runs.map((r) => r.dry)) < 0.25, 'a clumsy child is out of missiles too much');
     check(ship >= 25 && tour.length >= 25, 'most children must see the spaceship and the galaxy');
   }
@@ -66,7 +67,7 @@ for (const [name, p] of [['bé', KID], ['giỏi', PRO], ['không bấm gì', IDL
     for (const r of runs) check((r.first.dad ?? 999) < 110, 'Dad comes too late for a short session');
     check(FOE_ORDER.every((k) => runs.some((r) => r.met.sky.has(k))) && SPACE_FOES.every((k) => runs.some((r) => r.met.space.has(k))), 'some foe never shows up');
     check(runs.some((r) => (r.n.mom ?? 0) > 1), 'Mom never comes back for a second ride');
-    for (const k of ['boost', 'heart', 'form', 'revert', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'planet', 'tourend', 'foehit', 'foedown', 'boom'] as EvType[]) check(runs.some((r) => r.n[k]), `"${k}" never happens`);
+    for (const k of ['boost', 'heart', 'form', 'revert', 'mom', 'dad', 'bye', 'ammo', 'empty', 'planet', 'tourend', 'foehit', 'foedown', 'boom'] as EvType[]) check(runs.some((r) => r.n[k]), `"${k}" never happens`);
   }
 }
 
