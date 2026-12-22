@@ -143,6 +143,15 @@ export function buildItem(kind: ItemKind): THREE.Group {
     const tag = buildTag(kind === 'mom' ? 'Mẹ' : 'Ba', main); tag.scale.multiplyScalar(2.4); tag.position.set(0, 5.3, 0); g.add(tag);
     return g;
   }
+  if (kind === 'ammo') { // an open crate bristling with missiles
+    const green = armor('#4d6b2f'), lid = armor('#26331a');
+    part(g, box(), green, [0, -0.5, 0], [2.1, 1, 1.4]);
+    for (const x of [-0.8, 0.8]) part(g, box(), lid, [x, -0.5, 0], [0.2, 1.08, 1.48]);
+    part(g, box(), mat('#ffd23f', 0.6), [0, -0.5, 0.72], [0.9, 0.36, 0.05]); part(g, box(), mat('#ffd23f', 0.6), [0, -0.5, -0.72], [0.9, 0.36, 0.05]);
+    for (const x of [-0.55, 0, 0.55]) for (const z of [-0.3, 0.3]) { part(g, tube(), mat('#e8ecf2'), [x, 0.3, z], [0.19, 0.9, 0.19]); part(g, cone(), mat('#ff3b2e', 0.6), [x, 0.98, z], [0.19, 0.46, 0.19]); }
+    const tag = buildTag('ĐẠN', '#3f7d1f'); tag.scale.multiplyScalar(1.9); tag.position.set(0, 2.3, 0); g.add(tag); g.scale.setScalar(1.4);
+    return g;
+  }
   // the other specials float inside a bubble so they read as gifts, whatever the sky colour
   const tint = { boost: '#ff7a2f', core: '#4fd8ff', heart: '#ff5b86' }[kind];
   part(g, ball(), new THREE.MeshStandardMaterial({ color: tint, emissive: tint, emissiveIntensity: 0.35, transparent: true, opacity: 0.3, roughness: 0.1, depthWrite: false }), [0, 0, 0], 1.8);
@@ -183,8 +192,15 @@ export function buildMissile(): THREE.Group {
   return g;
 }
 
-export function buildShot(): THREE.Group {
-  const g = new THREE.Group();
+/** Fire from most foes, ink from the octopus, plasma from the saucers. */
+export function buildShot(from: FoeKind): THREE.Group {
+  const g = new THREE.Group(), look = { octopus: ['#d9b3ff', '#4a1282', '#1b0833'], alien: ['#eaffd0', '#3dff4f', '#0c8f3c'] }[from as string];
+  if (look) {
+    part(g, ball(), mat(look[0], 1), [0, 0, 0.35], 0.42);
+    part(g, ball(), new THREE.MeshBasicMaterial({ color: look[1], transparent: true, opacity: 0.85, depthWrite: false }), [0, 0, 0], from === 'alien' ? [0.6, 0.6, 1.3] : 0.9);
+    part(g, ball(), new THREE.MeshBasicMaterial({ color: look[2], transparent: true, opacity: 0.4, depthWrite: false }), [0, 0, -0.3], 1.2);
+    return g;
+  }
   part(g, ball(), mat('#fff0a0', 1), [0, 0, 0.35], 0.5);
   part(g, ball(), new THREE.MeshBasicMaterial({ color: '#ff3d14', transparent: true, opacity: 0.82, depthWrite: false }), [0, 0, 0], 0.85);
   part(g, ball(), new THREE.MeshBasicMaterial({ color: '#c4161c', transparent: true, opacity: 0.35, depthWrite: false }), [0, 0, -0.3], 1.2);
@@ -278,7 +294,56 @@ function monster(): FoeModel {
   };
 }
 
-export const buildFoe: Record<FoeKind, () => FoeModel> = { ptero, dragon, monster };
+/** Giant octopus: armoured brow, burning eyes and eight tentacles that curl towards the plane. */
+function octopus(): FoeModel {
+  const root = new THREE.Group(), skin = mat('#8e1f4f'), dark = mat('#4d0f33'), pad = mat('#ff9ab0', 0.15), spot = mat('#ff5a3d', 0.8);
+  part(root, ball(), skin, [0, 1.5, -0.5], [1.9, 2.2, 1.9], [-0.25, 0, 0]);
+  part(root, ball(), skin, [0, 0, 0.1], [1.55, 1.1, 1.4]);
+  for (const [x, y, z, r] of [[-0.9, 2.6, 0.75, 0.24], [0.6, 3, 0.55, 0.3], [1.2, 2.1, 0.75, 0.2], [-0.2, 2.2, 1.3, 0.17], [-1.4, 1.7, 0.6, 0.18]]) part(root, ball(), spot, [x, y, z], [r, r, r * 0.5]);
+  for (const s of [-1, 1]) {
+    part(root, ball(), mat('#ffd21f', 1.1), [s * 0.78, 0.5, 1.15], [0.5, 0.38, 0.34], [0, 0, s * 0.35]);
+    part(root, ball(), mat('#120410'), [s * 0.74, 0.48, 1.46], [0.11, 0.32, 0.1]);
+    part(root, box(), dark, [s * 0.8, 0.94, 1.25], [1.25, 0.32, 0.62], [0.2, 0, s * 0.42]);
+    for (let i = 0; i < 3; i++) part(root, cone(), dark, [s * (0.5 + i * 0.5), 3.2 - i * 0.55, -0.4], [0.17, 0.8, 0.17], [-0.3, 0, -s * (0.25 + i * 0.35)]);
+  }
+  part(root, cone(), mat('#1c1420'), [0, -0.55, 1.35], [0.34, 0.75, 0.3], [HALF + 0.5, 0, 0]);
+  const arms = Array.from({ length: 8 }, (_, i) => {
+    const a = ((i + 0.5) / 8) * Math.PI * 2, base = new THREE.Group();
+    base.position.set(Math.cos(a) * 1.05, -0.55 + Math.sin(a) * 0.35, Math.sin(a) * 0.5); base.rotation.z = a; root.add(base);
+    const joints: THREE.Group[] = []; let at: THREE.Group = base;
+    for (let k = 0; k < 7; k++) {
+      const j = new THREE.Group(), r = 0.44 - k * 0.055; if (k) j.position.x = 0.78 - (k - 1) * 0.05; at.add(j); at = j; joints.push(j);
+      part(j, ball(), k % 2 ? dark : skin, [0.3, 0, 0], [0.56, r, r]);
+      part(j, ball(), pad, [0.3, 0, r * 0.75], [r * 0.5, r * 0.5, r * 0.4]);
+    }
+    return { joints, i };
+  });
+  return { root, animate: (t) => {
+    for (const { joints, i } of arms) joints.forEach((j, k) => { j.rotation.z = Math.sin(t * 2.3 + i * 1.1 - k * 0.65) * 0.3; j.rotation.y = -0.16 + Math.cos(t * 1.7 + i - k * 0.5) * 0.18; });
+  } };
+}
+
+/** Alien saucer: spiked rim, spinning lights and a black-eyed pilot under the dome. */
+function alien(): FoeModel {
+  const root = new THREE.Group(), steel = armor('#59627a'), dark = armor('#232838'), lime = mat('#5dff6a', 1.5), skin = mat('#7fd67a');
+  const disc = (y: number, r0: number, r1: number, h: number, m: THREE.Material) => part(root, geo(`disc${r0}-${r1}`, () => new THREE.CylinderGeometry(r0, r1, 1, 16)), m, [0, y, 0], [1, h, 1]);
+  disc(0.22, 1.05, 2.5, 0.5, steel); disc(-0.2, 2.5, 1.2, 0.4, dark); disc(-0.55, 0.9, 0.45, 0.35, steel);
+  part(root, ring(0.045), lime, [0, 0, 0], 2.5, [HALF, 0, 0]);
+  const spin = new THREE.Group(); root.add(spin);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    part(spin, ball(), i % 2 ? lime : mat('#ff3b5c', 1.4), [Math.cos(a) * 1.9, 0.24, Math.sin(a) * 1.9], 0.17);
+    if (i % 2) part(spin, cone(), dark, [Math.cos(a) * 2.85, 0, Math.sin(a) * 2.85], [0.2, 0.95, 0.2], [0, -a, -HALF]);
+  }
+  part(root, ball(), skin, [0, 1.05, 0.1], [0.55, 0.6, 0.5]);
+  for (const s of [-1, 1]) part(root, ball(), mat('#08090f'), [s * 0.24, 1.08, 0.5], [0.24, 0.16, 0.12], [0, s * 0.3, s * 0.55]);
+  part(root, ball(), new THREE.MeshStandardMaterial({ color: '#8dffb0', transparent: true, opacity: 0.26, roughness: 0.08, depthWrite: false }), [0, 0.6, 0], [1.05, 1.25, 1.05]);
+  part(root, ball(), lime, [0, -0.78, 0], [0.42, 0.16, 0.42]);
+  for (const s of [-1, 1]) part(root, tube(), dark, [s * 1.15, -0.4, 1.3], [0.12, 1.5, 0.12], [HALF, 0, 0]);
+  return { root, animate: (t) => { spin.rotation.y = t * 2.6; root.rotation.z = Math.sin(t * 2.1) * 0.2; root.rotation.x = 0.22; } };
+}
+
+export const buildFoe: Record<FoeKind, () => FoeModel> = { ptero, octopus, dragon, alien, monster };
 
 /** A cauliflower puff: the shape every cloud is made of. */
 export function blobGeo(seed: number): THREE.BufferGeometry {

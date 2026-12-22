@@ -4,7 +4,7 @@ export interface PlaneDef {
   id: string; name: string; emoji: string; blurb: string;
   /** Colours; the jet and the spaceship it turns into wear them too. */
   main: string; accent: string; trim: string;
-  /** 1–5: top speed, how sharply it turns, how fast missiles reload. */
+  /** 1–5: top speed, how sharply it turns, how many missiles each crate gives. */
   spd: number; turn: number; load: number;
 }
 export const STAT_TOTAL = 9;

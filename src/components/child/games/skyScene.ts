@@ -1,6 +1,6 @@
 // Draws the sky game with three.js. The plane stays near the origin; the world scrolls past it.
 import * as THREE from 'three';
-import { PLANETS, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
+import { FOES, PLANETS, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
 import { blobGeo, buildAirship, buildFoe, buildGalaxy, buildIsland, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, type FoeModel } from './skyModels';
 import { buildPlane, seatParent, type Plane } from './skyPlanes';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
@@ -165,6 +165,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   const shield = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 16), new THREE.MeshBasicMaterial({ color: '#ff9a3d', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(shield);
   const items = new Map<number, THREE.Object3D>(), mines = new Map<number, THREE.Object3D>(), missiles = new Map<number, THREE.Object3D>(), shots = new Map<number, THREE.Object3D>();
+  const leavers: { o: THREE.Object3D; side: number; t: number }[] = [];
   const foes = new Map<number, FoeModel & { flash: number }>();
 
   const aimTex = (() => {
@@ -196,6 +197,8 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     for (const ev of g.ev) {
       const z = -ev.z;
       if (ev.t === 'star') spark(ev.x, ev.y, z, 7, '#ffe27a', 7, 0.5, 0.45);
+      else if (ev.t === 'ammo') spark(ev.x, ev.y, z, 22, '#b8ff6a', 10, 0.8, 0.6);
+      else if (ev.t === 'bye') { const o = buildItem(ev.n ? 'dad' : 'mom'), side = ev.n ? 1 : -1; o.position.set(ev.x + side * 1.6, ev.y + 1, -1); o.scale.setScalar(0.7); scene.add(o); leavers.push({ o, side, t: 0 }); }
       else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
       else if (ev.t === 'form') { spark(ev.x, ev.y, z, 60, ev.n === 2 ? '#a98bff' : '#7ff0ff', 18, 1.1, 0.9); shake = 0.35; }
@@ -226,6 +229,11 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     // plane
     if (form !== g.form) { scene.remove(plane.root); plane = buildPlane(g.form, model); form = g.form; pop = 1; scene.add(plane.root); }
     for (const who of ['mom', 'dad'] as const) if (g[who] && !plane.root.getObjectByName(who)) { seatParent(plane, who); pop = Math.max(pop, 0.35); }
+    for (const who of ['mom', 'dad'] as const) { const pod = plane.root.getObjectByName(who); if (pod && !g[who]) plane.root.remove(pod); }
+    for (const l of [...leavers]) { // Mom or Dad parachuting off, up and out of the picture
+      l.t += dt; l.o.position.x += l.side * 7 * dt; l.o.position.y += (4 + l.t * 5) * dt; l.o.position.z -= 5 * dt;
+      if (l.t > 2.2) { scene.remove(l.o); leavers.splice(leavers.indexOf(l), 1); }
+    }
     pop = Math.max(0, pop - dt * 1.3);
     const p = plane.root;
     p.position.set(g.x, g.y + Math.sin(time * 2.2) * 0.08, 0);
@@ -241,7 +249,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     // things in the air
     sync<Item>(g.items, items, (t) => buildItem(t.kind), (o, t) => {
       if (t.kind === 'portal') { o.rotation.z = time * 0.5; const s = o.getObjectByName('swirl') as THREE.Mesh; (s.material as THREE.ShaderMaterial).uniforms.t.value = time; }
-      else if (t.kind === 'mom' || t.kind === 'dad') { o.rotation.z = Math.sin(time * 2) * 0.14; o.rotation.y = Math.sin(time * 1.3) * 0.3; }
+      else if (t.kind === 'mom' || t.kind === 'dad' || t.kind === 'ammo') { o.rotation.z = Math.sin(time * 2) * 0.14; o.rotation.y = Math.sin(time * 1.3) * 0.3; }
       else { o.rotation.y = time * 2.4 + t.id; if (t.kind !== 'star') o.position.y += Math.sin(time * 3) * 0.3; }
     });
     sync(g.mines, mines, buildMine, (o, t) => { o.rotation.z = Math.sin(time * 1.5 + t.id) * 0.12; });
@@ -249,7 +257,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       o.lookAt(t.x - t.vx, t.y - t.vy, -t.z + t.vz);
       spark(t.x, t.y, -t.z + 0.8, 1, '#fff3e0', 1, 0.75, 0.55);
     });
-    sync(g.shots, shots, buildShot, (o) => { o.scale.setScalar(1 + Math.sin(time * 25) * 0.15); });
+    sync(g.shots, shots, (t) => buildShot(t.from), (o) => { o.scale.setScalar(1 + Math.sin(time * 25) * 0.15); });
 
     for (const [id, f] of foes) if (!g.foes.some((x) => x.id === id)) { scene.remove(f.root); f.tail?.forEach((s) => scene.remove(s)); foes.delete(id); }
     for (const t of g.foes) {
@@ -262,7 +270,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       f.animate(time + t.phase);
       f.root.position.set(t.x + Math.sin(time * 70) * f.flash * 0.5, t.y, -t.z);
       f.root.rotation.y = Math.atan2(g.x - t.x, t.z) * 0.7;
-      if (t.kind !== 'monster') f.root.scale.setScalar(t.kind === 'ptero' ? 1.4 : 1.9);
+      if (t.kind !== 'monster') f.root.scale.setScalar({ ptero: 1.4, dragon: 1.9, octopus: 1.9, alien: 1.3 }[t.kind]);
       else f.root.scale.multiplyScalar(1.35);
       let prev = f.root.position;
       f.tail?.forEach((s, i) => { // a rope of segments dragged behind the head, swaying as it goes
@@ -274,9 +282,9 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
 
     // lock-on
-    const locked = g.foes.find((f) => f.id === g.lock) ?? g.mines.find((x) => x.id === g.lock);
+    const foe = g.foes.find((f) => f.id === g.lock), locked = foe ?? g.mines.find((x) => x.id === g.lock);
     aim.visible = !!locked;
-    if (locked) { aim.position.set(locked.x, locked.y + ('kind' in locked ? 0 : 0.6), -locked.z); aim.scale.setScalar(('kind' in locked ? (locked.kind === 'ptero' ? 7 : 16) : 4.5) + Math.sin(time * 8) * 0.4); aim.material.rotation = time * 1.4; }
+    if (locked) { aim.position.set(locked.x, locked.y + (foe ? 0 : 0.6), -locked.z); aim.scale.setScalar((foe ? (FOES[foe.kind].count > 1 ? 7 : 16) : 4.5) + Math.sin(time * 8) * 0.4); aim.material.rotation = time * 1.4; }
 
     // galaxy tour
     tourGroup.visible = galaxy.visible = inSpace && space > 0.3;
