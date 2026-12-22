@@ -57,28 +57,48 @@ function starGeo() {
   });
 }
 
-/** Mom and Dad are cats too, told apart from behind: Mom's straw sun hat, Dad's blue cap. Faces -z. */
-export function buildParent(who: 'mom' | 'dad'): THREE.Group {
-  const g = new THREE.Group(), mom = who === 'mom', fur = mat(mom ? '#8a5a44' : '#8b8fa3');
-  part(g, ball(), fur, [0, 0.35, 0], [0.4, 0.37, 0.38]);
-  part(g, ball(), mat(mom ? '#ff7fb0' : '#2f6fd6'), [0, -0.12, 0], [0.36, 0.3, 0.33]);
-  part(g, ball(), mat(mom ? '#f3d9c0' : '#e8e9f0'), [0, 0.25, -0.31], [0.17, 0.11, 0.11]);
-  part(g, ball(), mat('#ff8fa3'), [0, 0.3, -0.42], 0.045);
+/** A flat-shaded skin stretched over cross-sections: every hull, wing and blade is one of these. */
+export function loft(key: string, rings: () => V3[][]): THREE.BufferGeometry {
+  return geo(`loft-${key}`, () => {
+    const r = rings(), v: number[] = [], tri = (...p: V3[]) => p.forEach((q) => v.push(...q)), n = r[0].length;
+    for (let i = 0; i + 1 < r.length; i++) for (let k = 0; k < n; k++) {
+      const j = (k + 1) % n, [a, b, c, d] = [r[i][k], r[i][j], r[i + 1][j], r[i + 1][k]];
+      tri(a, b, c); tri(a, c, d);
+    }
+    for (const e of [r[0], r[r.length - 1]]) for (let k = 1; k + 1 < n; k++) tri(e[0], e[k], e[k + 1]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+    return g;
+  });
+}
+/** Painted metal. Two-sided, so a mirrored wing or either winding is lit the right way. */
+export function armor(color: string): THREE.Material {
+  const k = `armor${color}`;
+  if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.46, side: THREE.DoubleSide, flatShading: true }));
+  return mats.get(k)!;
+}
+
+export type Who = 'pilot' | 'mom' | 'dad';
+const GEAR: Record<Who, [helmet: string, stripe: string, suit: string]> = { pilot: ['#2c3347', '#ff4a2e', '#3b4254'], mom: ['#e8437f', '#ffffff', '#4a3350'], dad: ['#2563c9', '#ffd23f', '#2b3a55'] };
+/** Head and shoulders of somebody in a flight helmet; `whole` adds arms and legs. Faces -z. */
+export function buildAviator(who: Who, whole = false): THREE.Group {
+  const g = new THREE.Group(), [shell, stripe, suit] = GEAR[who], dark = mat('#1b2030');
+  part(g, ball(), mat(shell), [0, 0.35, 0.02], [0.36, 0.37, 0.4]);
+  part(g, box(), mat(stripe), [0, 0.7, 0.04], [0.11, 0.06, 0.52]);
+  part(g, box(), mat(stripe), [0, 0.42, 0.41], [0.11, 0.5, 0.05]);
+  part(g, ball(), new THREE.MeshStandardMaterial({ color: who === 'mom' ? '#ffcf5a' : '#39c4ff', metalness: 0.5, roughness: 0.15 }), [0, 0.36, -0.14], [0.31, 0.2, 0.3]);
+  part(g, ball(), dark, [0, 0.14, -0.27], [0.17, 0.13, 0.17]);
+  part(g, ball(), mat(suit), [0, -0.16, 0.02], [0.46, 0.28, 0.32]);
   for (const s of [-1, 1]) {
-    part(g, cone(), fur, [s * 0.25, 0.72, 0], [0.13, 0.28, 0.1], [0, 0, -s * 0.25]);
-    part(g, ball(), mat('#1a1022'), [s * 0.15, 0.42, -0.33], [0.055, 0.075, 0.05]);
-    if (!mom) part(g, ball(), mat('#4a3a3a'), [s * 0.1, 0.25, -0.43], [0.12, 0.045, 0.04], [0, 0, s * 0.25]);
+    part(g, tube(), dark, [s * 0.36, 0.33, 0.02], [0.13, 0.08, 0.13], [0, 0, HALF]);
+    if (!whole) continue;
+    part(g, tube(), mat(suit), [s * 0.52, 0.2, 0], [0.1, 0.75, 0.1], [0, 0, -s * 0.35]);
+    part(g, ball(), dark, [s * 0.66, 0.58, 0], 0.12);
+    part(g, tube(), mat(suit), [s * 0.17, -0.95, 0], [0.14, 0.85, 0.14], [0, 0, s * 0.08]);
+    part(g, box(), dark, [s * 0.2, -1.42, -0.07], [0.22, 0.17, 0.4]);
   }
-  if (mom) {
-    part(g, tube(), mat('#f2cf7a'), [0, 0.62, 0.02], [0.66, 0.05, 0.66], [0.12, 0, 0]);
-    part(g, ball(), mat('#f2cf7a'), [0, 0.68, 0.02], [0.36, 0.28, 0.36]);
-    part(g, tube(), mat('#ff5b9c'), [0, 0.68, 0.02], [0.38, 0.09, 0.38]);
-    part(g, ball(), mat('#ff5b9c'), [0.2, 0.72, 0.36], 0.1);
-  } else {
-    part(g, ball(), mat('#2457b0'), [0, 0.66, 0.02], [0.36, 0.2, 0.36]);
-    part(g, tube(), mat('#ffd23f'), [0, 0.6, 0], [0.38, 0.06, 0.38]);
-    part(g, tube(), mat('#1a3d80'), [0, 0.59, -0.3], [0.26, 0.04, 0.2]);
-  }
+  if (whole) part(g, box(), mat(suit), [0, -0.4, 0], [0.62, 0.55, 0.38]);
+  if (who === 'mom') part(g, ball(), mat('#4a2a1c'), [0, 0, 0.42], [0.13, 0.34, 0.13]); // ponytail, seen from behind
   return g;
 }
 
@@ -116,7 +136,7 @@ export function buildItem(kind: ItemKind): THREE.Group {
     return g;
   }
   if (kind === 'mom' || kind === 'dad') { // drifting down under a parachute, waving to be picked up
-    const cat = buildParent(kind), main = kind === 'mom' ? '#ff7fb0' : '#2f6fd6'; cat.rotation.y = Math.PI; cat.scale.setScalar(2); g.add(cat);
+    const man = buildAviator(kind, true), main = kind === 'mom' ? '#e8437f' : '#2563c9'; man.rotation.y = Math.PI; man.scale.setScalar(1.5); g.add(man);
     part(g, geo('canopy', () => new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, 1.35)), new THREE.MeshStandardMaterial({ color: main, side: THREE.DoubleSide, roughness: 0.6 }), [0, 2.9, 0], [2.3, 1.5, 2.3]);
     part(g, ring(0.07), mat('#ffffff'), [0, 3.22, 0], 2.22, [HALF, 0, 0]);
     for (const s of [-1, 1]) part(g, tube(), mat('#ffffff'), [s * 1.2, 2.1, 0], [0.03, 2.9, 0.03], [0, 0, -s * 0.68]);

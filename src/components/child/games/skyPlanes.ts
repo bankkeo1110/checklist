@@ -1,299 +1,298 @@
-// The child's ten planes, plus the jet and the spaceship each one turns into. All look towards -z.
+// The child's ten fighters, plus the supersonic jet and the starship each one turns into. All look towards -z.
 import * as THREE from 'three';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
-import { ball, blobGeo, box, buildParent, cone, geo, mat, part, ring, slab, tube, type V3 } from './skyModels';
+import { armor, ball, box, buildAviator, cone, geo, loft, mat, part, ring, tube, type V3 } from './skyModels';
 
-export interface Plane { root: THREE.Group; flames: THREE.Mesh[]; scarf?: THREE.Object3D; /** spins props, flaps wings */ move?: (t: number) => void }
+export interface Plane { root: THREE.Group; flames: THREE.Mesh[]; /** rotors, reactors, plumes */ move?: (t: number) => void }
 
-const HALF = Math.PI / 2, DARK = '#26324d';
+const HALF = Math.PI / 2, DARK = '#171b28';
 const both = (f: (s: 1 | -1) => void) => { f(1); f(-1); };
 
-/** The pilot is an orange cat in goggles. */
-function pilot(to: THREE.Object3D, p: V3) {
-  const g = new THREE.Group(); g.position.set(...p); g.name = 'pilot'; to.add(g);
-  const fur = mat('#f59a3c');
-  part(g, ball(), fur, [0, 0.35, 0], [0.4, 0.37, 0.38]);
-  both((s) => {
-    part(g, cone(), fur, [s * 0.24, 0.74, 0], [0.13, 0.28, 0.1], [0, 0, -s * 0.25]);
-    part(g, ball(), mat('#bfefff', 0.4), [s * 0.16, 0.41, -0.31], [0.14, 0.12, 0.1]);
-  });
-  part(g, ball(), mat('#fff1d0'), [0, 0.24, -0.32], [0.15, 0.1, 0.1]);
-  part(g, ring(0.16), mat('#5b3a29'), [0, 0.4, 0], [0.39, 0.39, 0.6], [HALF, 0, 0]);
-  part(g, ball(), mat('#d9443f'), [0, 0.05, 0.02], [0.33, 0.15, 0.33]);
-  const scarf = new THREE.Group(); scarf.position.set(0.1, 0.08, 0.25); g.add(scarf);
-  part(scarf, box(), mat('#d9443f'), [0, 0, 0.45], [0.2, 0.06, 0.9]);
-  return scarf;
+/** Fuselage from [z, half width, half height, y] sections, with a fighter's sharp side edge. */
+function hull(to: THREE.Object3D, key: string, secs: [number, number, number, number?][], m: THREE.Material, p: V3 = [0, 0, 0]) {
+  const o = [[0, 1], [0.5, 0.74], [1, 0.02], [0.6, -0.62], [0, -0.78], [-0.6, -0.62], [-1, 0.02], [-0.5, 0.74]];
+  return part(to, loft(key, () => secs.map(([z, w, h, y = 0]) => o.map(([a, b]): V3 => [a * w, y + b * h, z]))), m, p);
+}
+type Sec = [x: number, y: number, front: number, back: number, thick: number];
+/** A blade with a diamond profile, built outwards along x: wings, fins, spikes. */
+const blade = (key: string, secs: Sec[]) => loft(key, () => secs.map(([x, y, a, b, t]): V3[] => [[x, y, a], [x, y + t, a + (b - a) * 0.45], [x, y, b], [x, y - t, a + (b - a) * 0.45]]));
+/** The same blade on both sides; `tilt` lifts it, HALF stands it upright. */
+function pair(to: THREE.Object3D, key: string, secs: Sec[], m: THREE.Material, p: V3 = [0, 0, 0], tilt = 0, k = 1) {
+  const g = blade(key, secs);
+  both((s) => { const o = part(to, g, m, [s * p[0], p[1], p[2]], k, [0, 0, s * tilt]); o.scale.x *= s; });
+}
+const upright = (to: THREE.Object3D, key: string, secs: Sec[], m: THREE.Material, p: V3) => part(to, blade(key, secs), m, p, 1, [0, 0, HALF]);
+const bar = (to: THREE.Object3D, color: string, p: V3, s: V3, r: V3 = [0, 0, 0], glow = 1.3) => part(to, box(), mat(color, glow), p, s, r);
+
+function missile(to: THREE.Object3D, x: number, y: number, z: number, tip: string, len = 1.3) {
+  part(to, tube(), mat('#d9dee6'), [x, y, z], [0.1, len, 0.1], [HALF, 0, 0]);
+  part(to, cone(), mat(tip, 0.3), [x, y, z - len / 2 - 0.14], [0.1, 0.28, 0.1], [-HALF, 0, 0]);
+  for (const r of [0.78, -0.78]) part(to, box(), mat(DARK), [x, y, z + len / 2 - 0.12], [0.46, 0.03, 0.2], [0, 0, r]);
+}
+function gun(to: THREE.Object3D, x: number, y: number, z: number, len: number, glow: string, r = 0.07) {
+  part(to, tube(), armor(DARK), [x, y, z], [r, len, r], [HALF, 0, 0]);
+  part(to, tube(), mat(glow, 1.4), [x, y, z - len / 2], [r * 1.3, 0.1, r * 1.3], [HALF, 0, 0]);
+}
+/** Tinted canopy with the pilot's helmet inside. */
+function cockpit(to: THREE.Object3D, y: number, z: number, tint = '#5fd4ff', k = 1) {
+  const g = buildAviator('pilot'); g.name = 'pilot'; g.position.set(0, y - 0.06 * k, z); g.scale.setScalar(0.6 * k); to.add(g);
+  const glass = new THREE.MeshStandardMaterial({ color: tint, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.36, side: THREE.DoubleSide, flatShading: true, depthWrite: false });
+  const c = hull(to, 'canopy', [[-1.25, 0.04, 0.03, -0.02], [-0.65, 0.33, 0.36], [0, 0.42, 0.6], [0.5, 0.36, 0.5], [1, 0.1, 0.12]], glass, [0, y - 0.08, z]); c.scale.setScalar(k);
+}
+type Flame = (x: number, y: number, z: number, r: number, k: number, color: string) => void;
+/** Heavy nozzle with a hot core; the flame grows on boost. */
+function engine(to: THREE.Object3D, flame: Flame, x: number, y: number, z: number, r: number, color: string, k = 0.5) {
+  part(to, geo('nozzle', () => new THREE.CylinderGeometry(0.82, 1, 1, 10, 1, true)), armor('#3a3f4e'), [x, y, z - r * 0.5], [r * 1.18, r * 1.5, r * 1.18], [HALF, 0, 0]);
+  part(to, ring(0.12), armor(DARK), [x, y, z + r * 0.2], r);
+  flame(x, y, z, r * 0.8, k, color);
 }
 
-function propeller(to: THREE.Object3D, p: V3, r: number, hub: string, blades = 1) {
-  const g = new THREE.Group(); g.position.set(...p); to.add(g);
-  part(g, cone(), mat(hub), [0, 0, -0.1], [0.18 * r, 0.36 * r, 0.18 * r], [-HALF, 0, 0]);
-  for (let i = 0; i < blades; i++) part(g, box(), mat(DARK), [0, 0, 0], [0.15 * r, 2 * r, 0.06], [0, 0, (i * Math.PI) / blades]);
-  part(g, geo('disc', () => new THREE.CircleGeometry(1, 28)), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), [0, 0, 0], r);
-  return g;
-}
-
-/** A pair of wings hinged at the body; flap() beats them. */
-function wings(to: THREE.Object3D, p: V3, build: (w: THREE.Group, s: 1 | -1) => void) {
-  const pair = ([1, -1] as const).map((s) => { const w = new THREE.Group(); w.position.set(s * p[0], p[1], p[2]); to.add(w); build(w, s); return { w, s }; });
-  return (a: number) => { for (const { w, s } of pair) w.rotation.z = s * a; };
-}
-/** The same outline on either side. */
-function side(to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p: V3, s: 1 | -1, k = 1) {
-  const o = part(to, g, m, p, k); o.scale.x *= s; return o;
-}
-const eyes = (to: THREE.Object3D, x: number, y: number, z: number, r: number) => both((s) => {
-  part(to, ball(), mat('#ffffff', 0.15), [s * x, y, z], r);
-  part(to, ball(), mat('#1a1022'), [s * x * 1.12, y, z - r * 0.55], r * 0.62);
-});
-const tail = (to: THREE.Object3D, y: number, z: number, m: THREE.Material) =>
-  part(to, slab('tail0', [[-1.25, -0.25], [-1.1, 0.25], [0, 0.45], [1.1, 0.25], [1.25, -0.25]], 0.08), m, [0, y, z]);
-const fin = (to: THREE.Object3D, y: number, z: number, m: THREE.Material, k = 1) =>
-  part(to, slab('fin0', [[0, -0.35], [1.05, -0.4], [1, 0.05], [0, 0.55]], 0.08), m, [0.04, y, z], k, [0, 0, HALF]);
-
-type Build = (root: THREE.Group, c: PlaneDef) => Omit<Plane, 'root' | 'flames'>;
+type Build = (root: THREE.Group, c: PlaneDef, flame: Flame) => Plane['move'] | void;
 const BUILD: Record<string, Build> = {
-  'gio-bien': (root, c) => {
-    const main = mat(c.main), acc = mat(c.accent), trim = mat(c.trim);
-    part(root, geo('fus0', () => new THREE.CylinderGeometry(0.62, 0.22, 3.6, 18)), main, [0, 0, 0.35], 1, [-HALF, 0, 0]);
-    part(root, ball(), trim, [0, 0, -1.45], [0.66, 0.66, 0.5]);
-    part(root, slab('wing0', [[-3.3, -0.35], [-3.5, 0.1], [-3, 0.5], [0, 0.75], [3, 0.5], [3.5, 0.1], [3.3, -0.35], [0, -0.6]]), main, [0, -0.15, -0.35]);
+  'chim-ung': (root, c, flame) => {
+    const main = armor(c.main), acc = armor(c.accent), trim = armor(c.trim), dark = armor(DARK);
+    hull(root, 'ung', [[-3.1, 0.03, 0.03, -0.08], [-2.2, 0.27, 0.24], [-1, 0.5, 0.42], [0.5, 0.78, 0.46], [1.9, 0.72, 0.36]], main);
+    hull(root, 'ung-nose', [[-3.12, 0.035, 0.035, -0.08], [-2.5, 0.2, 0.17, -0.02]], dark);
+    pair(root, 'ung-wing', [[0.4, 0, -0.7, 1.7, 0.16], [1.7, -0.02, 0.35, 1.75, 0.09], [3.2, -0.06, 1.35, 1.8, 0.03]], main);
+    pair(root, 'ung-edge', [[1.72, 0.04, 0.3, 0.75, 0.09], [3.24, -0.03, 1.3, 1.62, 0.04]], acc);
+    pair(root, 'ung-canard', [[0.35, 0.1, -1.6, -0.85, 0.07], [1.35, 0.14, -0.95, -0.65, 0.02]], acc);
+    pair(root, 'ung-fin', [[0, 0, -0.6, 0.65, 0.09], [1.35, 0, 0.3, 0.8, 0.03]], main, [0.62, 0.22, 1.2], 1.25);
+    pair(root, 'ung-fintip', [[1.05, 0, 0.1, 0.76, 0.055], [1.38, 0, 0.32, 0.82, 0.03]], acc, [0.62, 0.22, 1.2], 1.25);
+    both((s) => { part(root, box(), dark, [s * 0.66, -0.14, -0.5], [0.34, 0.36, 0.5], [0, s * 0.2, 0]); part(root, box(), trim, [s * 0.74, -0.12, 0.3], [0.32, 0.36, 1.3]); missile(root, s * 1.7, -0.24, 0.8, c.accent); missile(root, s * 2.4, -0.22, 1.2, c.accent, 1); engine(root, flame, s * 0.38, 0, 2.05, 0.34, '#ff9a3d'); });
+    cockpit(root, 0.42, -0.85, '#ffc56b');
+  },
+
+  'ong-bap-cay': (root, c, flame) => {
+    const main = armor(c.main), dark = armor(c.accent), steel = armor(c.trim);
+    hull(root, 'ong', [[-2.3, 0.18, 0.16], [-1.7, 0.42, 0.38], [-0.4, 0.62, 0.52], [0.7, 0.66, 0.56], [1.5, 0.5, 0.42]], main);
+    for (const [z, w] of [[-0.05, 0.67], [0.5, 0.7], [1.05, 0.65]]) hull(root, `ong-band${z}`, [[z, w, w * 0.86], [z + 0.26, w, w * 0.86]], dark);
+    // insect wings: a long pair raised in front, a short pair drooping behind
+    pair(root, 'ong-wing', [[0.3, 0, -0.75, 0.55, 0.13], [1.7, 0.1, 0.1, 0.95, 0.08], [3.3, 0.35, 1.5, 1.85, 0.02]], dark, [0.1, 0.25, -0.35], 0.16);
+    pair(root, 'ong-stripe', [[1.75, 0.115, 0.13, 0.98, 0.09], [2.2, 0.17, 0.52, 1.22, 0.07]], main, [0.1, 0.25, -0.35], 0.16);
+    pair(root, 'ong-hind', [[0.3, 0, -0.4, 0.6, 0.1], [2.1, -0.1, 1.1, 1.4, 0.02]], main, [0.1, -0.1, 0.95], -0.32);
+    both((s) => { gun(root, s * 1.05, 0.12, -0.75, 1.5, '#ff4a2e'); part(root, box(), dark, [s * 1.05, 0.2, -0.2], [0.2, 0.22, 0.8]); });
+    both((s) => { bar(root, '#ff3b2e', [s * 0.3, 0.2, -1.92], [0.3, 0.09, 0.34], [0, s * 0.35, -s * 0.4], 1.6); engine(root, flame, s * 0.5, -0.05, 1.75, 0.27, '#ffb03d'); part(root, box(), steel, [s * 0.52, -0.05, 1.1], [0.42, 0.42, 1.1]); });
+    gun(root, 0, -0.05, -2.8, 1.6, '#ff4a2e', 0.11);
+    upright(root, 'ong-fin', [[0, 0, -0.7, 0.55, 0.09], [0.95, 0, 0.25, 0.75, 0.03]], dark, [0, 0.4, 1]);
+    cockpit(root, 0.44, -0.75, '#ffd76b');
+  },
+
+  'ca-map-thep': (root, c, flame) => {
+    const main = armor(c.main), belly = armor(c.trim), dark = armor(DARK);
+    hull(root, 'map', [[-3, 0.14, 0.14, 0.08], [-2.4, 0.42, 0.36, 0.06], [-1.2, 0.66, 0.56], [0.4, 0.74, 0.58], [1.6, 0.46, 0.4, 0.05], [2.3, 0.26, 0.26, 0.08]], main);
+    hull(root, 'map-belly', [[-2.5, 0.3, 0.24, -0.16], [-1.2, 0.56, 0.44, -0.2], [0.4, 0.62, 0.44, -0.22], [1.5, 0.34, 0.26, -0.12]], belly);
+    hull(root, 'map-mouth', [[-2.78, 0.24, 0.1, -0.12], [-2.2, 0.46, 0.14, -0.15], [-1.5, 0.62, 0.1, -0.12]], mat('#8f1218', 0.15));
     both((s) => {
-      part(root, box(), trim, [s * 2.55, -0.04, -0.35], [0.34, 0.16, 0.94]);
-      part(root, box(), acc, [s * 2.1, -0.04, -0.35], [0.2, 0.15, 1]);
-    });
-    tail(root, 0.05, 1.85, main); fin(root, 0.1, 1.85, acc);
-    part(root, ring(0.2), mat(DARK), [0, 0.52, 0.05], [0.42, 0.55, 0.5], [HALF, 0, 0]);
-    const prop = propeller(root, [0, 0, -2], 1.25, c.accent);
-    return { scarf: pilot(root, [0, 0.42, 0.1]), move: (t) => { prop.rotation.z = t * 32; } };
-  },
-
-  'ong-vang': (root, c) => {
-    const main = mat(c.main), acc = mat(c.accent);
-    const glass = new THREE.MeshStandardMaterial({ color: c.trim, transparent: true, opacity: 0.72, roughness: 0.2 });
-    part(root, ball(), main, [0, 0, 0.5], [0.85, 0.8, 1.7]);
-    for (const [z, r] of [[0.45, 0.87], [1.05, 0.81], [1.6, 0.64]]) part(root, tube(), acc, [0, 0, z], [r, 0.3, r * 0.95], [HALF, 0, 0]);
-    part(root, cone(), acc, [0, 0, 2.45], [0.2, 0.8, 0.2], [HALF, 0, 0]);
-    part(root, ball(), main, [0, 0.05, -1.3], 0.72); eyes(root, 0.38, 0.25, -1.78, 0.26);
-    both((s) => {
-      part(root, tube(), acc, [s * 0.32, 0.9, -1.6], [0.045, 0.75, 0.045], [-0.4, 0, -s * 0.35]);
-      part(root, ball(), acc, [s * 0.46, 1.26, -1.76], 0.13);
-      for (const x of [1.2, 2.3]) part(root, tube(), acc, [s * x, 0.52, -0.35], [0.05, 1.5, 0.05]);
-    });
-    const w = slab('beewing', [[-3, -0.45], [-3.3, 0], [-3, 0.45], [0, 0.55], [3, 0.45], [3.3, 0], [3, -0.45], [0, -0.55]], 0.06);
-    part(root, w, glass, [0, 1.25, -0.35]); part(root, w, glass, [0, -0.25, -0.35], [0.9, 1, 1]);
-    const prop = propeller(root, [0, 0, -2.15], 0.95, c.accent);
-    return { scarf: pilot(root, [0, 0.45, -0.15]), move: (t) => { prop.rotation.z = t * 34; } };
-  },
-
-  'ca-map': (root, c) => {
-    const main = mat(c.main), trim = mat(c.trim), acc = mat(c.accent);
-    part(root, ball(), main, [0, 0, 0], [0.8, 0.72, 2.5]);
-    part(root, ball(), trim, [0, -0.2, -0.15], [0.72, 0.6, 2.25]);
-    part(root, ball(), acc, [0, -0.32, -1.85], [0.44, 0.2, 0.42]);
-    for (let i = -2; i <= 2; i++) part(root, cone(), mat('#ffffff'), [i * 0.15, -0.2, -2.18 + Math.abs(i) * 0.06], [0.08, 0.2, 0.06], [Math.PI, 0, 0]);
-    eyes(root, 0.5, 0.22, -1.7, 0.18);
-    const dorsal = slab('dorsal', [[0, -0.8], [1.5, -0.95], [1.35, -0.55], [0, 0.75]], 0.14);
-    part(root, dorsal, main, [0.07, 0.5, 0.95], 1, [0, 0, HALF]);
-    part(root, dorsal, main, [0.05, 0, 2.55], [0.95, 0.8, 0.7], [0, 0, HALF]);
-    part(root, dorsal, main, [-0.05, 0, 2.55], [0.7, 0.8, 0.7], [0, 0, -HALF]);
-    const propz: THREE.Object3D[] = [];
-    both((s) => {
-      side(root, slab('sharkwing', [[0, 0.85], [3.3, -0.65], [3.1, -1], [0, -0.55]]), main, [s * 0.5, -0.15, 0], s);
-      part(root, ball(), acc, [s * 1.7, -0.12, -0.15], [0.28, 0.28, 0.75]);
-      propz.push(propeller(root, [s * 1.7, -0.12, -0.95], 0.8, c.trim));
-    });
-    return { scarf: pilot(root, [0, 0.5, -0.55]), move: (t) => propz.forEach((p, i) => { p.rotation.z = (i ? -1 : 1) * t * 34; }) };
-  },
-
-  'canh-buom': (root, c) => {
-    const main = mat(c.main), acc = mat(c.accent), trim = mat(c.trim, 0.2);
-    part(root, ball(), acc, [0, 0, 0.2], [0.45, 0.45, 1.8]);
-    part(root, ball(), acc, [0, 0.12, -1.5], 0.5); eyes(root, 0.26, 0.24, -1.84, 0.2);
-    both((s) => { part(root, tube(), acc, [s * 0.35, 0.85, -1.75], [0.04, 1, 0.04], [-0.35, 0, -s * 0.5]); part(root, ball(), trim, [s * 0.58, 1.3, -1.93], 0.14); });
-    const flap = wings(root, [0.3, 0.1, 0], (w, s) => {
-      side(w, slab('bfly1', [[0, 0.5], [1.4, 1.9], [2.7, 2.1], [3.4, 1.4], [3, 0.2], [1.6, -0.3], [0, -0.3]], 0.08), main, [0, 0, -0.1], s);
-      side(w, slab('bfly2', [[0, 0.2], [1.8, 0.1], [2.5, -0.7], [2.2, -1.7], [1.3, -2.1], [0.4, -1.2]], 0.08), acc, [0, -0.03, 0.4], s);
-      side(w, slab('bfly3', [[0.5, 0.5], [1.6, 1.4], [2.5, 1.6], [2.8, 1.2], [2.4, 0.5], [1.5, 0.1]], 0.1), mat('#ffa9d0'), [0, 0.03, -0.1], s);
-      for (const [x, z, r] of [[2.35, -1.25, 0.3], [1.5, -0.8, 0.2], [1.6, 1.4, 0.28]]) part(w, tube(), trim, [s * x, 0.12, z], [r, 0.12, r]);
-    });
-    return { scarf: pilot(root, [0, 0.3, -0.5]), move: (t) => flap(0.22 + Math.sin(t * 5) * 0.32) };
-  },
-
-  'rong-con': (root, c) => {
-    const main = mat(c.main), acc = mat(c.accent), belly = mat(c.trim);
-    part(root, ball(), main, [0, 0, 0], [0.82, 0.76, 1.7]);
-    part(root, ball(), belly, [0, -0.2, -0.05], [0.68, 0.64, 1.55]);
-    part(root, ball(), main, [0, 0.35, -1.75], [0.62, 0.55, 0.62]);
-    part(root, ball(), main, [0, 0.2, -2.25], [0.42, 0.3, 0.45]); eyes(root, 0.36, 0.62, -2.05, 0.2);
-    const segs = Array.from({ length: 6 }, (_, i) => {
-      const g = new THREE.Group(); root.add(g); g.position.z = 1.45 + i * 0.42;
-      const r = 0.5 - i * 0.07; part(g, ball(), main, [0, 0, 0], [r, r, 0.42]);
-      if (i < 5) part(g, cone(), acc, [0, r + 0.1, 0], [0.12, 0.36, 0.18]); else part(g, cone(), acc, [0, 0, 0.45], [0.34, 0.8, 0.12], [HALF, 0, 0]);
-      return g;
-    });
-    for (const z of [0.55, 1.05]) part(root, cone(), acc, [0, 0.8, z], [0.16, 0.5, 0.24]);
-    both((s) => { part(root, cone(), belly, [s * 0.3, 1, -1.55], [0.11, 0.6, 0.11], [0.5, 0, -s * 0.2]); part(root, ball(), main, [s * 0.65, -0.55, 0.6], [0.24, 0.24, 0.42]); });
-    const flap = wings(root, [0.55, 0.3, -0.2], (w, s) => {
-      side(w, slab('drwing', [[0, 0.6], [1.5, 1.2], [3.1, 0.5], [2.6, -0.2], [2.2, -0.9], [1.6, -0.45], [1, -1.05], [0.5, -0.55], [0, -0.7]], 0.06), acc, [0, 0, 0], s);
-      part(w, tube(), main, [s * 0.75, 0.08, -0.9], [0.1, 1.65, 0.1], [0, s * 0.38, HALF]);
-      part(w, tube(), main, [s * 2.3, 0.08, -0.85], [0.08, 1.75, 0.08], [0, -s * 0.41, HALF]);
-    });
-    return { scarf: pilot(root, [0, 0.6, -0.55]), move: (t) => { flap(0.15 + Math.sin(t * 5.5) * 0.36); segs.forEach((g, i) => { g.position.x = Math.sin(t * 3.4 - i * 0.6) * i * 0.09; g.position.y = Math.cos(t * 2.6 - i * 0.5) * i * 0.05; }); } };
-  },
-
-  'chuon-chuon': (root, c) => {
-    const main = mat(c.main), acc = mat(c.accent), dark = mat(DARK);
-    part(root, ball(), main, [0, 0, -0.35], [0.95, 0.88, 1.3]);
-    both((s) => part(root, ball(), new THREE.MeshStandardMaterial({ color: '#9ff0ff', roughness: 0.1, transparent: true, opacity: 0.75 }), [s * 0.48, 0.18, -1.1], [0.5, 0.52, 0.55]));
-    for (let i = 0; i < 6; i++) part(root, ball(), i % 2 ? acc : main, [0, 0.1, 0.95 + i * 0.42], [0.34 - i * 0.03, 0.34 - i * 0.03, 0.3]);
-    fin(root, 0.2, 3.1, acc, 0.75);
-    both((s) => {
-      part(root, tube(), dark, [s * 0.7, -1.15, -0.2], [0.07, 2.5, 0.07], [HALF, 0, 0]);
-      for (const z of [-0.8, 0.35]) part(root, tube(), dark, [s * 0.62, -0.88, z], [0.05, 0.6, 0.05], [0, 0, s * 0.25]);
-    });
-    // the cat sits in front of the mast so the big rotor turns above its ears
-    const scarf = pilot(root, [0, 0.6, -0.55]);
-    part(root, tube(), dark, [0, 1.25, 0.25], [0.1, 1.2, 0.1]);
-    const rotor = new THREE.Group(); rotor.position.set(0, 1.88, 0.25); root.add(rotor);
-    for (let i = 0; i < 2; i++) part(rotor, box(), mat(c.trim), [0, 0, 0], [6.2, 0.05, 0.3], [0, i * HALF, 0]);
-    part(rotor, ball(), acc, [0, 0.05, 0], [0.26, 0.18, 0.26]);
-    part(rotor, geo('disc', () => new THREE.CircleGeometry(1, 28)), new THREE.MeshBasicMaterial({ color: c.trim, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }), [0, 0, 0], 3.1, [HALF, 0, 0]);
-    const back = new THREE.Group(); back.position.set(0.3, 0.5, 3.15); root.add(back);
-    for (const r of [0, HALF]) part(back, box(), dark, [0, 0, 0], [0.05, 1.3, 0.12], [r, 0, 0]);
-    return { scarf, move: (t) => { rotor.rotation.y = t * 21; back.rotation.x = t * 27; } };
-  },
-
-  'ca-voi': (root, c) => {
-    const main = mat(c.main), belly = mat(c.trim), acc = mat(c.accent);
-    part(root, ball(), main, [0, 0, -0.2], [1.3, 1.1, 2.1]);
-    part(root, ball(), belly, [0, -0.28, -0.35], [1.18, 0.92, 1.95]);
-    for (let i = -2; i <= 2; i++) part(root, tube(), mat('#b9cdf0'), [i * 0.3, -1.08 + Math.abs(i) * 0.09, -0.6], [0.035, 1.6, 0.035], [HALF, 0, 0]);
-    eyes(root, 0.98, 0.12, -1.35, 0.2); both((s) => part(root, ball(), acc, [s * 1.02, -0.22, -1.3], [0.16, 0.1, 0.16]));
-    part(root, cone(), main, [0, 0.1, 2.1], [0.75, 2, 0.65], [HALF, 0, 0]);
-    const fluke = new THREE.Group(); fluke.position.set(0, 0.15, 2.8); root.add(fluke);
-    const flap = wings(root, [1.05, -0.3, -0.35], (w, s) => { side(w, slab('whalefin', [[0, 0.55], [1.5, 0.35], [2.4, -0.55], [2.1, -0.85], [0, -0.45]], 0.16), main, [0, 0, 0], s); });
-    both((s) => side(fluke, slab('fluke', [[0, 0.4], [0.9, 0.35], [1.8, -0.55], [1, -0.4], [0, -0.35]], 0.12), main, [0, 0, 0], s));
-    const water = new THREE.Group(); water.position.set(0, 0.9, -1.35); root.add(water);
-    for (let i = 0; i < 5; i++) part(water, ball(), mat('#9fe8ff', 0.35), [(i - 2) * 0.24, 0.9 - Math.abs(i - 2) * 0.22, 0], 0.17);
-    part(water, tube(), mat('#9fe8ff', 0.35), [0, 0.4, 0], [0.09, 0.8, 0.09]);
-    return { scarf: pilot(root, [0, 0.85, -0.5]), move: (t) => { flap(-0.1 + Math.sin(t * 2.6) * 0.2); fluke.rotation.x = Math.sin(t * 2.6) * 0.3; water.scale.y = 0.8 + Math.sin(t * 6) * 0.25; } };
-  },
-
-  'may-bay-giay': (root, c) => {
-    // two folded sheets meeting in a keel; vertices listed by hand so the creases stay sharp
-    const sheet = (v: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
-    const paper = new THREE.MeshStandardMaterial({ color: c.main, side: THREE.DoubleSide, roughness: 0.9 }), under = new THREE.MeshStandardMaterial({ color: '#d9dce6', side: THREE.DoubleSide, roughness: 0.9 });
-    both((s) => {
-      part(root, sheet([0.12 * s, 0.15, -2.9, 2.7 * s, 0.45, 2, 0.28 * s, 0.15, 2]), paper, [0, 0, 0]);
-      part(root, sheet([0, -0.05, -2.9, 0.28 * s, 0.15, 2, 0, -0.95, 2]), under, [0, 0, 0]);
-      part(root, sheet([0.12 * s, 0.19, -2.9, 1.5 * s, 0.34, 0.6, 0.24 * s, 0.2, 0.9]), under, [0, 0, 0]);
-      const a = new THREE.Vector3(), b = new THREE.Vector3(); // ruled lines, like a page from an exercise book
-      for (let i = 1; i < 7; i++) {
-        const k = i / 7, z = -2.9 + 4.9 * k; a.set((0.12 + 0.16 * k) * s, 0.17, z); b.set((0.12 + 2.58 * k) * s, 0.17 + 0.3 * k, z);
-        const line = part(root, box(), mat(i === 5 ? c.accent : c.trim), [(a.x + b.x) / 2, (a.y + b.y) / 2 + 0.03, z], [a.distanceTo(b), 0.02, 0.05]); line.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
+      for (let i = 0; i < 6; i++) { // steel teeth, upper and lower
+        const z = -2.68 + i * 0.22, x = s * (0.25 + i * 0.066);
+        part(root, cone(), mat('#ffffff', 0.2), [x, -0.06, z], [0.075, 0.24, 0.05], [Math.PI, s * 1.2, 0]);
+        if (i < 5) part(root, cone(), mat('#ffffff', 0.2), [x + s * 0.03, -0.24, z + 0.1], [0.07, 0.2, 0.05], [0, s * 1.2, 0]);
       }
+      bar(root, '#ff2a2a', [s * 0.43, 0.24, -2.05], [0.06, 0.09, 0.36], [0.25, s * 0.25, 0], 1.7);
+      for (let i = 0; i < 3; i++) part(root, box(), dark, [s * 0.7, 0.02, -0.75 + i * 0.2], [0.09, 0.42, 0.06], [0.3, 0, 0]);
+      part(root, tube(), dark, [s * 1.45, -0.1, 0.45], [0.34, 1.5, 0.34], [HALF, 0, 0]); part(root, cone(), belly, [s * 1.45, -0.1, -0.5], [0.2, 0.5, 0.2], [-HALF, 0, 0]);
+      engine(root, flame, s * 1.45, -0.1, 1.35, 0.32, '#4fb8ff'); missile(root, s * 2.2, -0.26, 0.6, c.accent);
     });
-    part(root, slab('heart0', [[0, -0.5], [0.55, 0.1], [0.5, 0.4], [0.22, 0.45], [0, 0.22], [-0.22, 0.45], [-0.5, 0.4], [-0.55, 0.1]], 0.04), mat(c.accent), [1.35, 0.36, 1.35], 0.7, [0, 0, 0.12]);
-    return { scarf: pilot(root, [0, 0.15, 0.2]) };
+    pair(root, 'map-wing', [[0.45, -0.05, -0.75, 0.95, 0.15], [1.9, -0.1, 0.1, 1.1, 0.09], [3.35, -0.28, 1.2, 1.6, 0.03]], main);
+    upright(root, 'map-dorsal', [[0, 0, -0.95, 0.85, 0.13], [0.9, 0, 0.05, 0.85, 0.08], [1.55, 0, 0.75, 1.1, 0.02]], main, [0, 0.42, 0.75]);
+    upright(root, 'map-tail', [[-0.8, 0, 0.45, 0.8, 0.03], [0, 0, -0.35, 0.4, 0.1], [1.25, 0, 0.65, 1.05, 0.03]], main, [0, 0.08, 2.1]);
+    pair(root, 'map-stab', [[0.15, 0, -0.3, 0.35, 0.07], [1.15, 0, 0.3, 0.6, 0.02]], main, [0, 0.05, 1.8]);
+    cockpit(root, 0.48, -0.85, '#7fdcff');
   },
 
-  'phuong-hoang': (root, c) => {
-    const main = mat(c.main, 0.12), gold = mat(c.accent, 0.3), trim = mat(c.trim);
-    part(root, ball(), main, [0, 0, 0], [0.68, 0.66, 1.65]);
-    part(root, ball(), gold, [0, -0.2, -0.2], [0.55, 0.52, 1.35]);
-    part(root, ball(), main, [0, 0.45, -1.6], [0.48, 0.46, 0.52]); eyes(root, 0.3, 0.55, -1.9, 0.16);
-    part(root, cone(), gold, [0, 0.36, -2.3], [0.18, 0.7, 0.18], [-HALF - 0.15, 0, 0]);
-    for (const a of [-0.35, 0, 0.35]) part(root, cone(), gold, [a * 0.5, 1.05, -1.35], [0.1, 0.8, 0.1], [0.6, 0, -a]);
-    const feather = slab('feather', [[0, 0.25], [1.1, 0.3], [2, 0], [1.1, -0.3], [0, -0.25]], 0.06);
-    const flap = wings(root, [0.45, 0.2, -0.25], (w, s) => {
-      for (let i = 0; i < 6; i++) { const f = side(w, feather, i % 2 ? gold : main, [s * (0.15 + i * 0.12), -i * 0.02, -0.55 + i * 0.27], s, 1.6 - i * 0.16); f.rotation.y = -s * (0.05 + i * 0.17); }
-      side(w, slab('phbar', [[0, 0.3], [2.3, 0.25], [2.4, 0], [0, -0.35]], 0.1), trim, [0, 0.07, -0.55], s, 0.75);
+  'bong-ma': (root, c, flame) => {
+    const main = armor(c.main), panel = armor(c.trim);
+    pair(root, 'ma-wing', [[0, 0, -2.5, 1.25, 0.42], [0.85, 0, -1.45, 1.75, 0.3], [1.9, -0.02, -0.15, 1.2, 0.13], [3.6, -0.06, 1.85, 2.2, 0.03]], main);
+    pair(root, 'ma-panel', [[0.45, 0.17, -1.35, 0.9, 0.2], [1.25, 0.1, -0.45, 0.9, 0.12]], panel);
+    both((s) => {
+      // violet light runs along the leading edge
+      const a = new THREE.Vector3(s * 0.12, 0.03, -2.42), b = new THREE.Vector3(s * 1.9, 0.02, -0.2), d = new THREE.Vector3(s * 3.55, -0.04, 1.8);
+      for (const [p, q] of [[a, b], [b, d]]) { const o = bar(root, c.accent, [0, 0, 0], [0.07, 0.07, p.distanceTo(q)], [0, 0, 0], 1.8); o.position.copy(p).add(q).multiplyScalar(0.5); o.lookAt(q); }
+      part(root, box(), armor(DARK), [s * 0.72, 0.3, -0.25], [0.5, 0.2, 0.8], [0.18, -s * 0.2, 0]);
+      bar(root, c.accent, [s * 0.72, 0.32, -0.64], [0.4, 0.07, 0.05], [0, -s * 0.2, 0], 1.6);
+      engine(root, flame, s * 0.72, 0.12, 1.65, 0.25, '#b46bff', 0.55);
+      bar(root, c.accent, [s * 1.35, 0.13, 0.75], [0.62, 0.04, 0.06], [0, -s * 0.5, 0]);
     });
-    const plume = [-0.55, -0.27, 0, 0.27, 0.55].map((a, i) => {
-      const g = new THREE.Group(); g.position.set(a * 0.4, 0.05, 1.3); g.rotation.y = a; root.add(g);
-      part(g, slab('plume', [[-0.14, 0], [0.14, 0], [0.24, -1.7], [0, -2.3], [-0.24, -1.7]], 0.05), i % 2 ? gold : main, [0, 0, 0]);
-      part(g, ball(), gold, [0, 0.06, 1.75], [0.17, 0.08, 0.26]);
-      return g;
-    });
-    return { scarf: pilot(root, [0, 0.5, -0.4]), move: (t) => { flap(0.12 + Math.sin(t * 6) * 0.34); plume.forEach((g, i) => { g.rotation.x = Math.sin(t * 5 - i * 0.7) * 0.14; }); } };
+    pair(root, 'ma-fin', [[0, 0, -0.45, 0.4, 0.06], [0.7, 0, 0.2, 0.55, 0.02]], main, [1.3, 0.12, 1.1], 1);
+    cockpit(root, 0.36, -0.75, '#c08bff');
   },
 
-  'can-dau-van': (root, c) => {
-    const main = mat(c.main, 0.12), light = mat(c.trim, 0.12);
-    const puffs = ([[0, 0, -1, 0.85], [0.95, -0.05, -0.55, 0.75], [-0.95, -0.05, -0.55, 0.75], [1.5, -0.1, 0.25, 0.6], [-1.5, -0.1, 0.25, 0.6], [0, 0, 0.1, 1.05], [0.75, 0, 0.75, 0.75], [-0.75, 0, 0.75, 0.75], [0, -0.05, 1.35, 0.68], [0.15, 0, 2, 0.48], [-0.1, 0.05, 2.5, 0.33], [0.05, 0.12, 2.9, 0.2]] as const)
-      .map(([x, y, z, r], i) => part(root, blobGeo(i), i % 3 === 2 ? light : main, [x, y - 0.2, z], [r, r * 0.72, r]));
-    both((s) => part(root, ring(0.16), light, [s * 1.15, 0.12, -0.75], [0.42, 0.42, 0.7], [0.5, s * 0.5, 0]));
-    // no hull here, so the cat gets a body to sit on the cloud with
-    part(root, ball(), mat('#f59a3c'), [0, 0.75, 0.05], [0.36, 0.42, 0.34]);
-    part(root, ball(), mat('#fff1d0'), [0, 0.72, -0.12], [0.24, 0.32, 0.24]);
-    both((s) => { part(root, ball(), mat('#f59a3c'), [s * 0.28, 0.5, -0.4], [0.14, 0.13, 0.36]); part(root, ball(), mat('#f59a3c'), [s * 0.42, 0.85, 0], [0.12, 0.28, 0.12], [0, 0, s * 0.7]); });
-    part(root, tube(), mat(c.accent), [0.75, 0.85, -0.1], [0.06, 2.4, 0.06], [0.25, 0, -0.5]);
-    both((s) => part(root, tube(), mat('#ffc23d', 0.3), [0.75 + s * 0.52, 0.85 + s * 0.96, -0.1 + s * 0.24], [0.08, 0.3, 0.08], [0.25, 0, -0.5]));
-    const base = puffs.map((p) => p.position.clone());
-    return { scarf: pilot(root, [0, 1.05, 0]), move: (t) => puffs.forEach((p, i) => { p.position.y = base[i].y + Math.sin(t * 3 + i) * 0.05; if (i > 8) p.position.x = base[i].x + Math.sin(t * 4 - i) * 0.16; }) };
+  'hac-long': (root, c, flame) => {
+    const main = armor(c.main), dark = armor(c.trim), bone = armor('#cfd6c4');
+    hull(root, 'long', [[-1.7, 0.34, 0.32, 0.05], [-0.6, 0.62, 0.52], [0.5, 0.7, 0.52], [1.6, 0.44, 0.36], [2.3, 0.2, 0.2]], main);
+    // the head: long snout, open jaw, horns swept back
+    hull(root, 'long-head', [[-3.05, 0.14, 0.12, 0.06], [-2.5, 0.32, 0.24, 0.1], [-1.9, 0.44, 0.36, 0.14], [-1.4, 0.36, 0.32, 0.08]], main);
+    hull(root, 'long-jaw', [[-2.8, 0.1, 0.06, -0.34], [-2.2, 0.26, 0.12, -0.3], [-1.5, 0.3, 0.16, -0.18]], dark);
+    bar(root, c.accent, [0, -0.13, -2.25], [0.36, 0.08, 0.8], [0.1, 0, 0], 1.6);
+    both((s) => {
+      bar(root, c.accent, [s * 0.36, 0.33, -2.12], [0.08, 0.1, 0.36], [0.3, s * 0.3, s * 0.5], 2);
+      for (let i = 0; i < 4; i++) part(root, cone(), bone, [s * (0.14 + i * 0.05), -0.06, -2.85 + i * 0.2], [0.045, 0.2, 0.045], [Math.PI, 0, 0]);
+      part(root, cone(), bone, [s * 0.36, 0.55, -1.25], [0.12, 1.25, 0.12], [1.15, 0, -s * 0.3]);
+      part(root, cone(), bone, [s * 0.5, 0.2, -1.2], [0.08, 0.8, 0.08], [1.3, 0, -s * 0.8]);
+      bar(root, c.accent, [s * 0.62, 0.16, 0.1], [0.05, 0.06, 1.3], [0, -s * 0.05, 0], 1.4);
+      engine(root, flame, s * 0.42, -0.05, 1.95, 0.28, '#4dff9a', 0.55);
+    });
+    // three hooked fingers per wing with torn membranes between them
+    pair(root, 'long-w1', [[0.4, 0.1, -0.7, 1, 0.14], [1.6, 0.55, -0.55, 0.8, 0.08], [3.4, 0.35, 0.95, 1.25, 0.02]], main);
+    pair(root, 'long-w2', [[0.4, 0.06, 0.2, 1.25, 0.09], [1.5, 0.36, 0.4, 1.3, 0.05], [2.7, 0.12, 1.75, 2, 0.015]], dark);
+    pair(root, 'long-w3', [[0.4, 0.02, 0.6, 1.5, 0.08], [1.2, 0.16, 1, 1.7, 0.04], [1.85, -0.02, 2.2, 2.4, 0.015]], main);
+    pair(root, 'long-claw', [[0, 0, -0.35, 0.1, 0.07], [0.1, 0.1, -0.75, -0.5, 0.02]], bone, [1.6, 0.55, -0.4]);
+    for (let i = 0; i < 7; i++) upright(root, 'long-spine', [[0, 0, -0.2, 0.22, 0.05], [0.52, 0, 0.32, 0.4, 0.01]], i % 2 ? mat(c.accent, 0.9) : bone, [0, 0.42 - i * 0.04, 0.1 + i * 0.36]);
+    upright(root, 'long-tail', [[-0.55, 0, 0.7, 0.8, 0.02], [0, 0, -0.1, 0.55, 0.07], [0.55, 0, 0.7, 0.8, 0.02]], dark, [0, 0, 2.5]);
+    cockpit(root, 0.42, -0.6, '#8dffc0');
+  },
+
+  'bo-cap': (root, c, flame) => {
+    const main = armor(c.main), dark = armor(c.trim), acc = mat(c.accent, 1.2);
+    hull(root, 'cap', [[-2.3, 0.2, 0.18, -0.12], [-1.6, 0.42, 0.42, -0.02], [-0.3, 0.6, 0.62], [0.9, 0.56, 0.52, 0.04], [1.6, 0.26, 0.28, 0.12]], main);
+    // the tail arches up over the body like a sting
+    const tail: [number, number][] = [[0.15, 1.5], [0.35, 2.1], [0.75, 2.6], [1.3, 2.85]];
+    tail.slice(1).forEach(([y, z], i) => { const [py, pz] = tail[i], o = part(root, box(), i % 2 ? dark : main, [0, (y + py) / 2, (z + pz) / 2], [0.36 - i * 0.06, 0.34 - i * 0.05, Math.hypot(y - py, z - pz) + 0.12]); o.rotation.x = -Math.atan2(y - py, z - pz); });
+    gun(root, 0, 1.45, 2.45, 1.1, c.accent, 0.1);
+    const rear = new THREE.Group(); rear.position.set(0.24, 0.85, 2.7); root.add(rear);
+    for (const r of [0, HALF]) part(rear, box(), dark, [0, 0, 0], [0.05, 1.25, 0.12], [r, 0, 0]);
+    both((s) => {
+      part(root, blade('cap-stub', [[0.4, 0, -0.35, 0.6, 0.1], [1.75, -0.08, -0.1, 0.45, 0.05]]), main, [0, -0.05, 0]).scale.x = s;
+      for (const x of [1.05, 1.65]) { part(root, geo('pod', () => new THREE.CylinderGeometry(1, 1, 1, 8)), dark, [s * x, -0.3, 0], [0.23, 1.15, 0.23], [HALF, 0, 0]); for (const [a, b] of [[-0.09, 0.08], [0.09, 0.08], [0, -0.09]]) part(root, ball(), acc, [s * x + a, -0.3 + b, -0.6], 0.065); }
+      part(root, box(), dark, [s * 0.48, 0.52, 0.45], [0.36, 0.34, 1.2]); engine(root, flame, s * 0.48, 0.52, 1.2, 0.17, '#ff9a3d', 0.32);
+      for (const y of [0, 1]) part(root, box(), dark, [s * (0.62 - y * 0.14), -0.86 + y * 0.18, -0.1 - y * 0.35], [0.07, y ? 0.4 : 0.07, y ? 0.08 : 2.3], [0, 0, y ? s * 0.4 : 0]);
+      bar(root, '#ff3a1f', [s * 0.26, 0, -2], [0.2, 0.07, 0.2], [0, s * 0.5, -s * 0.3], 1.7);
+    });
+    gun(root, 0, -0.42, -2.1, 1.3, c.accent, 0.09);
+    part(root, tube(), dark, [0, 0.95, 0.35], [0.12, 0.9, 0.12]);
+    const rotor = new THREE.Group(); rotor.position.set(0, 1.42, 0.35); root.add(rotor);
+    for (let i = 0; i < 3; i++) { part(rotor, box(), dark, [0, 0, 0], [5.8, 0.05, 0.26], [0, (i * Math.PI) / 3, 0]); both((s) => part(rotor, box(), acc, [Math.cos((i * Math.PI) / 3) * s * 2.75, 0.01, -Math.sin((i * Math.PI) / 3) * s * 2.75], [0.3, 0.06, 0.27], [0, (i * Math.PI) / 3, 0])); }
+    part(rotor, geo('disc', () => new THREE.CircleGeometry(1, 28)), new THREE.MeshBasicMaterial({ color: '#20242f', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), [0, 0, 0], 2.9, [HALF, 0, 0]);
+    cockpit(root, 0.42, -0.85, '#ffb27a', 0.95);
+    return (t) => { rotor.rotation.y = t * 21; rear.rotation.x = t * 27; };
+  },
+
+  'phao-dai': (root, c, flame) => {
+    const main = armor(c.main), dark = armor(c.trim), acc = armor(c.accent);
+    hull(root, 'dai', [[-2.5, 0.36, 0.3, -0.05], [-1.9, 0.68, 0.56], [0, 0.92, 0.68], [1.5, 0.84, 0.6], [2.2, 0.5, 0.42]], main);
+    hull(root, 'dai-plate', [[-1.7, 0.5, 0.14, 0.52], [0.2, 0.62, 0.18, 0.62], [1.6, 0.5, 0.14, 0.54]], dark);
+    pair(root, 'dai-wing', [[0.6, 0.05, -0.8, 1.35, 0.26], [2.1, 0.05, -0.35, 1.2, 0.18], [3.5, 0.08, 0.35, 1.05, 0.06]], main);
+    pair(root, 'dai-mark', [[2.75, 0.06, 0, 1.12, 0.15], [3.05, 0.07, 0.14, 1.1, 0.12]], acc);
+    both((s) => {
+      for (const x of [1.35, 2.4]) { part(root, geo('pod', () => new THREE.CylinderGeometry(1, 1, 1, 8)), dark, [s * x, -0.08, 0.05], [0.36, 1.9, 0.36], [HALF, 0, 0]); part(root, ring(0.12), acc, [s * x, -0.08, -0.9], 0.33); part(root, ball(), armor('#0b0d14'), [s * x, -0.08, -0.85], [0.28, 0.28, 0.1]); engine(root, flame, s * x, -0.08, 1.15, 0.33, '#ffb03d', 0.42); }
+      for (const x of [0.95, 1.85, 2.9]) missile(root, s * x, -0.52, 0.1, '#ff3b2e', 1.35);
+      gun(root, s * 0.42, 0.1, -2.7, 1.1, c.accent, 0.09);
+    });
+    const turret = new THREE.Group(); turret.position.set(0, 0.86, 1.15); root.add(turret);
+    part(turret, geo('pod', () => new THREE.CylinderGeometry(1, 1, 1, 8)), dark, [0, 0, 0], [0.42, 0.34, 0.42]); both((s) => gun(turret, s * 0.16, 0.1, -0.65, 1.2, c.accent));
+    pair(root, 'dai-fin', [[0, 0, -0.5, 0.65, 0.12], [1.3, 0, 0.15, 0.75, 0.05]], main, [0.62, 0.35, 1.75], 1.35);
+    cockpit(root, 0.6, -1.05, '#ffcf7a');
+    return (t) => { turret.rotation.y = Math.sin(t * 0.8) * 0.5; };
+  },
+
+  'tia-chop': (root, c, flame) => {
+    const main = armor(c.main), blue = armor(c.accent), dark = armor(c.trim);
+    hull(root, 'chop', [[-4, 0.02, 0.02, -0.06], [-2.6, 0.17, 0.15, -0.02], [-1.2, 0.34, 0.32], [0.6, 0.44, 0.38], [1.9, 0.5, 0.4]], main);
+    hull(root, 'chop-nose', [[-4.02, 0.025, 0.025, -0.06], [-3.1, 0.12, 0.11, -0.03]], blue);
+    pair(root, 'chop-wing', [[0.2, -0.05, -1.9, 1.8, 0.09], [0.75, -0.05, -0.2, 1.85, 0.09], [2.3, -0.08, 1.45, 2.15, 0.02]], main);
+    pair(root, 'chop-tip', [[1.5, -0.03, 0.62, 1.98, 0.07], [2.36, -0.06, 1.48, 2.2, 0.03]], blue);
+    both((s) => { // lightning bolts down each wing
+      ([[0.75, 0.2, 0.75, 0.55], [0.92, 0.72, 0.45, -0.75], [1.14, 1.2, 0.75, 0.5]] as const).forEach(([x, z, l, a]) => bar(root, '#48c8ff', [s * x, 0.06, z], [0.1, 0.05, l], [0, s * a, 0], 1.6));
+      part(root, box(), dark, [s * 0.46, -0.14, -0.1], [0.24, 0.32, 1.1]); gun(root, s * 0.3, -0.16, -1.7, 1.1, '#48c8ff', 0.05);
+    });
+    pair(root, 'chop-fin', [[0, 0, -0.55, 0.5, 0.07], [1.05, 0, 0.4, 0.75, 0.02]], blue, [0.38, 0.28, 1.4], 1.05);
+    engine(root, flame, 0, 0, 2.15, 0.46, '#4fd0ff', 0.75);
+    cockpit(root, 0.3, -0.8, '#7fdcff', 0.92);
+  },
+
+  'phuong-hoang': (root, c, flame) => {
+    const main = armor(c.main), gold = armor(c.accent), dark = armor(c.trim);
+    hull(root, 'hoang', [[-1.9, 0.22, 0.2, 0.05], [-0.9, 0.5, 0.42], [0.5, 0.62, 0.44], [1.7, 0.42, 0.34]], main);
+    hull(root, 'hoang-beak', [[-3.2, 0.02, 0.03, -0.14], [-2.5, 0.16, 0.16, 0.02], [-1.7, 0.32, 0.27, 0.08]], gold);
+    // swept forward, finished with separate steel feathers
+    pair(root, 'hoang-wing', [[0.35, 0.05, -0.55, 1.1, 0.15], [1.7, 0.18, -0.95, 0.35, 0.09], [3.3, 0.4, -1.75, -1.2, 0.02]], main);
+    for (let i = 0; i < 6; i++) pair(root, 'hoang-feather', [[0, 0, -0.2, 0.3, 0.04], [0.1, 0, 0.5, 0.95, 0.035], [0.32, 0, 1.5, 1.58, 0.01]], i % 2 ? gold : dark, [0.75 + i * 0.42, 0.1 + i * 0.045, 0.75 - i * 0.36], 0.12, 1.05 - i * 0.07);
+    both((s) => {
+      bar(root, '#ffe14a', [s * 0.24, 0.2, -1.95], [0.06, 0.08, 0.32], [0.25, s * 0.2, 0], 2);
+      for (let i = 0; i < 3; i++) part(root, blade('hoang-crest', [[0, 0, -0.12, 0.2, 0.04], [0.6, 0, 0.62, 0.7, 0.01]]), i % 2 ? main : gold, [s * 0.12 * i, 0.32, -1.45 + i * 0.22], 1, [0, 0, HALF - s * i * 0.35]);
+      gun(root, s * 0.5, -0.12, -1.2, 1.2, c.accent); engine(root, flame, s * 0.42, 0, 1.85, 0.33, '#ff7a1f', 0.85);
+    });
+    const plumes = [-0.6, 0, 0.6].map((a, i) => { const g = new THREE.Group(); g.position.set(a * 0.7, 0.18, 1.6); g.rotation.y = a * 0.5; root.add(g); part(g, blade('hoang-plume', [[-0.2, 0, 0.3, 1.5, 0.02], [0, 0, -0.1, 2.3, 0.06], [0.2, 0, 0.3, 1.5, 0.02]]), i === 1 ? gold : main, [0, 0, 0]); return g; });
+    cockpit(root, 0.38, -0.6, '#ffb04a');
+    return (t) => plumes.forEach((g, i) => { g.rotation.x = -0.12 + Math.sin(t * 4 - i) * 0.06; });
+  },
+
+  'than-sam': (root, c, flame) => {
+    const main = armor(c.main), dark = armor(c.trim), volt = mat(c.accent, 1.8);
+    hull(root, 'sam', [[-1.9, 0.2, 0.18], [-1, 0.5, 0.42], [0.5, 0.62, 0.5], [1.8, 0.42, 0.36]], dark);
+    hull(root, 'sam-plate', [[-1.8, 0.26, 0.12, 0.12], [-0.4, 0.5, 0.18, 0.32], [1.3, 0.42, 0.16, 0.36]], main);
+    both((s) => {
+      // twin prongs, each edged with a blade of electricity
+      hull(root, `sam-prong${s}`, [[-3.3, 0.03, 0.05], [-1.9, 0.18, 0.18], [0.2, 0.32, 0.26], [1.5, 0.24, 0.2]], main, [s * 1.2, -0.05, 0]);
+      bar(root, c.accent, [s * 0.98, 0, -1.9], [0.06, 0.08, 2.4], [0, -s * 0.03, 0], 2);
+      part(root, box(), dark, [s * 0.8, -0.02, 0.4], [0.6, 0.22, 1]);
+      engine(root, flame, s * 1.2, -0.05, 1.75, 0.26, '#4fe3ff', 0.6);
+    });
+    pair(root, 'sam-wing', [[1.35, 0, -0.3, 1.2, 0.13], [2.3, 0.22, 0.35, 1.35, 0.08], [3.3, 0.85, 1.4, 1.75, 0.02]], main);
+    pair(root, 'sam-low', [[1.35, -0.05, 0.2, 1.2, 0.09], [2.5, -0.65, 1.3, 1.7, 0.02]], dark);
+    const reactor = new THREE.Group(); reactor.position.set(0, 0.12, 1.5); root.add(reactor);
+    part(reactor, ring(0.1), main, [0, 0, 0], 1.02); part(reactor, ring(0.05), volt, [0, 0, 0.08], 0.86);
+    for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; part(reactor, box(), volt, [Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0], [0.32, 0.1, 0.16], [0, 0, a]); }
+    engine(root, flame, 0, 0.05, 2, 0.34, '#9ff4ff', 0.6);
+    cockpit(root, 0.42, -0.5, '#8ff0ff');
+    return (t) => { reactor.rotation.z = t * 3.5; };
   },
 };
 
 export function buildPlane(form: 0 | 1 | 2, c: PlaneDef = PLANES[0]): Plane {
   const root = new THREE.Group(), flames: THREE.Mesh[] = [];
-  if (form === 0) return { root, flames, ...BUILD[c.id](root, c) };
-
-  const flame = (x: number, y: number, z: number, r: number, len: number, color: string) => {
-    flames.push(part(root, geo('flame', () => { const k = new THREE.ConeGeometry(1, 1, 14, 1, true); k.translate(0, 0.5, 0); return k; }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide }), [x, y, z], [r, len, r], [HALF, 0, 0]));
-    part(root, ball(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }), [x, y, z], r * 0.6);
+  const flame: Flame = (x, y, z, r, k, color) => {
+    const f = part(root, geo('flame', () => { const g = new THREE.ConeGeometry(1, 1, 14, 1, true); g.translate(0, 0.5, 0); return g; }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), [x, y, z], [r, 2 * k, r], [HALF, 0, 0]);
+    f.userData.k = k; flames.push(f);
+    part(root, ball(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), [x, y, z], r * 0.62);
   };
-  const main = mat(c.main), acc = mat(c.accent), trim = mat(c.trim);
-  if (form === 1) {
-    part(root, geo('fus1', () => new THREE.CylinderGeometry(0.5, 0.55, 3.2, 18)), trim, [0, 0, 0.3], 1, [-HALF, 0, 0]);
-    part(root, cone(), main, [0, 0, -2.3], [0.5, 2, 0.5], [-HALF, 0, 0]);
-    part(root, slab('wing1', [[0, 1.6], [0.5, 1.2], [3, -1], [3, -1.5], [0, -1.1], [-3, -1.5], [-3, -1], [-0.5, 1.2]]), main, [0, -0.1, 0.3]);
-    both((s) => {
-      part(root, slab('fin1', [[0, -0.6], [1.2, -0.8], [1.2, -0.35], [0, 0.6]], 0.08), acc, [s * 0.75, 0.1, 1.4], 1, [0, 0, HALF - s * 0.3]);
-      part(root, tube(), mat('#2b3350'), [s * 0.62, -0.05, 1.3], [0.36, 1.5, 0.36], [HALF, 0, 0]);
-      part(root, tube(), trim, [s * 2.5, -0.3, 0.9], [0.13, 1.6, 0.13], [HALF, 0, 0]);
-      part(root, cone(), acc, [s * 2.5, -0.3, -0.1], [0.13, 0.4, 0.13], [-HALF, 0, 0]);
-      flame(s * 0.62, -0.05, 2.05, 0.3, 1.9, '#ff9a3d');
-    });
-    return { root, flames, scarf: pilot(root, [0, 0.4, -0.2]) };
+  if (form === 0) return { root, flames, move: BUILD[c.id](root, c, flame) ?? undefined };
+
+  const main = armor(c.main), acc = armor(c.accent), trim = armor(c.trim), dark = armor(DARK);
+  if (form === 1) { // supersonic: long body, huge delta, two roaring engines
+    hull(root, 'jet', [[-3.8, 0.02, 0.02, -0.05], [-2.6, 0.24, 0.22], [-1.2, 0.48, 0.42], [0.4, 0.95, 0.46], [2, 0.98, 0.42]], main);
+    pair(root, 'jet-wing', [[0.45, 0, -1.7, 2, 0.17], [1.5, 0, 0, 2.1, 0.12], [3.5, -0.05, 1.8, 2.35, 0.03]], main);
+    pair(root, 'jet-edge', [[2.4, 0.03, 0.75, 2.24, 0.09], [3.55, -0.02, 1.76, 2.4, 0.04]], acc);
+    pair(root, 'jet-fin', [[0, 0, -0.8, 0.75, 0.1], [1.65, 0, 0.45, 1, 0.03]], acc, [0.85, 0.25, 1.4], 1.2);
+    both((s) => { part(root, box(), dark, [s * 0.72, -0.12, -0.45], [0.46, 0.42, 0.7], [0, s * 0.15, 0]); part(root, box(), trim, [s * 0.75, 0.18, 0.7], [0.3, 0.32, 2.2]); missile(root, s * 1.7, -0.26, 1, '#ff3b2e', 1.6); missile(root, s * 2.4, -0.24, 1.5, '#ff3b2e'); engine(root, flame, s * 0.52, 0.02, 2.3, 0.45, '#ff9a3d', 1); });
+    cockpit(root, 0.4, -1, '#ffc56b');
+    return { root, flames };
   }
-  const cyan = mat('#5ff2ff', 1.4), gold = mat('#ffc83d', 0.15);
-  part(root, ball(), mat('#eef2ff'), [0, 0, -0.1], [0.95, 0.55, 2.5]);
-  part(root, ball(), new THREE.MeshStandardMaterial({ color: '#8fe9ff', transparent: true, opacity: 0.38, roughness: 0.1 }), [0, 0.5, -0.45], [0.66, 0.72, 0.95]);
-  pilot(root, [0, 0.3, -0.4]);
-  part(root, slab('wing2', [[0, 1.3], [1.2, 0.5], [3.4, 1.2], [2.9, -1.1], [1.1, -1], [0, -1.4], [-1.1, -1], [-2.9, -1.1], [-3.4, 1.2], [-1.2, 0.5]]), main, [0, -0.12, 0.6]);
+  hull(root, 'ship', [[-3.2, 0.1, 0.06, -0.05], [-2, 0.55, 0.3], [-0.4, 0.95, 0.5], [1.2, 1, 0.52], [2, 0.7, 0.4]], armor('#dfe5f2')); // starship
+  hull(root, 'ship-spine', [[-2.2, 0.2, 0.1, 0.22], [0.4, 0.42, 0.2, 0.42], [1.9, 0.34, 0.2, 0.38]], main);
+  pair(root, 'ship-wing', [[0.8, 0, -1, 1.5, 0.2], [2.1, 0.12, -0.9, 1.1, 0.13], [3.5, 0.45, -1.9, 0.4, 0.03]], main);
+  pair(root, 'ship-low', [[0.7, -0.1, 0, 1.6, 0.12], [2.3, -0.75, 1.2, 1.9, 0.03]], trim);
+  pair(root, 'ship-fin', [[0, 0, -0.5, 0.7, 0.09], [1.15, 0, 0.55, 0.95, 0.02]], acc, [0.8, 0.3, 1.3], 1.1);
   both((s) => {
-    part(root, box(), cyan, [s * 2.2, 0.06, 0.5], [1.3, 0.06, 0.12], [0, s * 0.25, 0]);
-    part(root, tube(), acc, [s * 1.35, 0, 1.2], [0.42, 1.5, 0.42], [HALF, 0, 0]);
-    part(root, ring(0.12), cyan, [s * 1.35, 0, 1.95], 0.4);
-    flame(s * 1.35, 0, 1.95, 0.36, 2.6, '#4fd8ff');
+    bar(root, '#5ff2ff', [s * 2.8, 0.36, -0.75], [1.5, 0.07, 0.1], [0, s * 0.6, s * 0.24], 1.8);
+    gun(root, s * 3.45, 0.44, -1.6, 2, '#5ff2ff', 0.08); gun(root, s * 0.55, -0.1, -2.6, 1.2, '#5ff2ff', 0.08);
+    engine(root, flame, s * 1.1, 0, 2, 0.42, '#4fd8ff', 1.1);
   });
-  part(root, ring(0.07), gold, [0, 0, 0.3], [1.25, 0.8, 1]);
-  flame(0, 0, 2.2, 0.42, 3.2, '#b08bff');
+  engine(root, flame, 0, 0.05, 2.3, 0.5, '#a98bff', 1.3);
+  cockpit(root, 0.5, -0.75, '#8fe9ff');
   return { root, flames };
 }
 
-/** Seats Mom (left) and Dad (right) in little sidecars next to the pilot, whatever the plane. */
+/** Seats Mom (left) and Dad (right) in armoured pods next to the pilot, whatever the plane. */
 export function seatParent(plane: Plane, who: 'mom' | 'dad') {
   const seat = plane.root.getObjectByName('pilot')!.position, pod = new THREE.Group(), s = who === 'mom' ? -1 : 1;
-  pod.position.set(seat.x + s * 1.08, seat.y + 0.12, seat.z + 0.25); pod.name = who; plane.root.add(pod);
-  part(pod, ball(), mat(who === 'mom' ? '#ffb3d0' : '#7fb0f5'), [0, -0.32, 0.05], [0.5, 0.38, 0.68]);
-  part(pod, ring(0.14), mat('#ffffff'), [0, -0.12, 0.05], [0.44, 0.58, 0.5], [HALF, 0, 0]);
-  part(pod, tube(), mat(DARK), [-s * 0.55, -0.3, 0], [0.06, 0.7, 0.06], [0, 0, HALF]);
-  pod.add(buildParent(who));
+  pod.position.set(seat.x + s * 0.98, seat.y + 0.1, seat.z + 0.55); pod.name = who; plane.root.add(pod);
+  hull(pod, 'pod-hull', [[-1.2, 0.05, 0.05, -0.28], [-0.4, 0.38, 0.3, -0.26], [0.3, 0.42, 0.34, -0.26], [0.9, 0.2, 0.2, -0.24]], armor(who === 'mom' ? '#a82a5c' : '#1e4a9a'));
+  part(pod, box(), armor(DARK), [-s * 0.5, -0.32, 0.1], [0.5, 0.12, 0.5]);
+  const man = buildAviator(who); man.scale.setScalar(0.75); pod.add(man);
 }
 
 /** One picture per plane for the hangar, shot with a throwaway renderer; null without WebGL. */
-export function planePhotos(w = 300, h = 200): Record<string, string> | null {
+export function planePhotos(w = 600, h = 400): Record<string, string> | null {
   let r: THREE.WebGLRenderer;
   try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return null; }
   r.setSize(w, h, false);
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(23, w / h, 0.1, 100), sun = new THREE.DirectionalLight('#fff2dc', 2.6);
-  sun.position.set(-4, 8, -7); scene.add(new THREE.HemisphereLight('#ffffff', '#a99fd0', 1.7), sun);
-  cam.position.set(-6.6, 5.6, -11); cam.lookAt(0, 0.25, 0.15);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(23.5, w / h, 0.1, 100), sun = new THREE.DirectionalLight('#fff2dc', 3.2), rim = new THREE.DirectionalLight('#7fb0ff', 2.6);
+  sun.position.set(-5, 7, -5); rim.position.set(6, 3, 5); scene.add(new THREE.HemisphereLight('#dfe8ff', '#6a5a80', 1.5), sun, rim);
+  cam.position.set(-7.55, 4.4, -10.65); cam.lookAt(-0.55, 0.15, 0.15);
   const out: Record<string, string> = {};
   for (const c of PLANES) {
-    const p = buildPlane(0, c); p.move?.(0.12); scene.add(p.root);
+    const p = buildPlane(0, c); p.move?.(0.12); for (const f of p.flames) f.scale.y = 2.4 * f.userData.k; scene.add(p.root);
     r.render(scene, cam); out[c.id] = r.domElement.toDataURL(); scene.remove(p.root);
   }
   r.dispose(); r.forceContextLoss();

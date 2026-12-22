@@ -220,11 +220,14 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   if (stage === 'menu') {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-        <div className="rounded-2xl bg-gradient-to-br from-[#2350a8] via-[#8b6cc4] to-[#ffb27a] p-6 text-center text-white shadow-xl">
-          <h2 className="text-3xl font-black">🛩️ Phi công bầu trời</h2>
-          <p className="mt-1 font-semibold">Gom sao, biến hình, hạ quái vật và bay ra tận dải Ngân Hà!</p>
-          <p className="mt-2 text-sm font-bold">{!preview && <>⏱️ Giờ chơi còn {clock} · </>}🏆 Kỷ lục {best.toLocaleString('vi-VN')}</p>
-          <button onClick={start} className="mt-4 rounded-full bg-[#ffc23d] px-10 py-3 text-lg font-black text-[#1f2440] shadow-lg">▶ Cất cánh với {plane.name}</button>
+        <div className="overflow-hidden rounded-2xl bg-gradient-to-b from-[#141b3d] via-[#53397a] to-[#d9774f] p-5 text-center text-white shadow-xl">
+          <h2 className="text-3xl font-black">Phi công bầu trời</h2>
+          <p className="mt-1 text-sm font-bold">{!preview && <>⏱️ Giờ chơi còn {clock} · </>}🏆 Kỷ lục {best.toLocaleString('vi-VN')}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
+          {photos ? <img src={photos[plane.id]} alt={plane.name} className="mx-auto aspect-[3/2] w-full max-w-md object-contain" /> : <div className="py-8 text-7xl">{plane.emoji}</div>}
+          <p className="text-2xl font-black">{plane.name}</p>
+          <p className="font-semibold">{plane.blurb}</p>
+          <button onClick={start} className="mt-3 rounded-full bg-[#ffb01f] px-10 py-3 text-lg font-black text-[#171c33] shadow-lg">▶ Cất cánh với {plane.name}</button>
         </div>
 
         <div>
@@ -232,13 +235,13 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Chọn máy bay">
             {PLANES.map((p) => (
               <button key={p.id} onClick={() => pickPlane(p.id)} aria-pressed={p.id === planeId}
-                className={`flex flex-col items-center rounded-2xl border-4 bg-white p-1.5 text-center ${p.id === planeId ? 'border-yellow-400 shadow-lg' : 'border-transparent shadow'}`}>
-                <span className="flex aspect-[3/2] w-full items-center justify-center rounded-xl bg-gradient-to-b from-[#a9c4f0] to-[#ffdcc0] text-5xl">
+                className={`flex flex-col items-center rounded-2xl border-4 bg-[#171c33] p-1.5 text-center text-white ${p.id === planeId ? 'border-[#ffb01f] shadow-lg' : 'border-[#2d3560] shadow'}`}>
+                <span className="flex aspect-[3/2] w-full items-center justify-center rounded-xl bg-gradient-to-b from-[#27356e] via-[#6b4a86] to-[#d9774f] text-5xl">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
                   {photos ? <img src={photos[p.id]} alt="" className="h-full w-full object-contain" /> : p.emoji}
                 </span>
                 <span className="mt-1 text-sm font-black">{p.name}</span>
-                <span className="mb-1 min-h-[2.4em] text-[11px] font-semibold leading-tight text-gray-500">{p.blurb}</span>
+                <span className="mb-1 min-h-[2.4em] text-[11px] font-semibold leading-tight text-[#aeb8dc]">{p.blurb}</span>
                 <Stat label="Tốc độ" n={p.spd} /><Stat label="Lượn" n={p.turn} /><Stat label="Nạp đạn" n={p.load} />
               </button>
             ))}
@@ -342,9 +345,9 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
 
 function Stat({ label, n }: { label: string; n: number }) {
   return (
-    <span className="flex w-full items-center justify-between px-1 text-[10px] font-black text-gray-500" aria-label={`${label} ${n} trên 5`}>
+    <span className="flex w-full items-center justify-between px-1 text-[10px] font-black text-[#c9d1ee]" aria-label={`${label} ${n} trên 5`}>
       {label}
-      <span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((i) => <i key={i} className={`h-1.5 w-1.5 rounded-full ${i <= n ? 'bg-blue-500' : 'bg-gray-200'}`} />)}</span>
+      <span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((i) => <i key={i} className={`h-1.5 w-1.5 rounded-full ${i <= n ? 'bg-[#ffb01f]' : 'bg-white/15'}`} />)}</span>
     </span>
   );
 }

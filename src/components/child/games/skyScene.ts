@@ -234,8 +234,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
     p.visible = g.safe <= 0 || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
     plane.move?.(time);
-    if (plane.scarf) { plane.scarf.rotation.x = Math.sin(time * 9) * 0.22; plane.scarf.rotation.y = Math.sin(time * 6.5) * 0.3 + g.vx * 0.03; }
-    for (const f of plane.flames) f.scale.y = (g.boost > 0 ? 4.2 : 2) * (0.85 + Math.random() * 0.3);
+    for (const f of plane.flames) f.scale.y = f.userData.k * (g.boost > 0 ? 4.2 : 2) * (0.85 + Math.random() * 0.3);
     if (g.boost > 0) spark(g.x + rnd(-1, 1), g.y, 2.4, 1, Math.random() < 0.5 ? '#ffb03d' : '#ff5a2a', 3, 0.6, 0.35);
     shield.position.copy(p.position); (shield.material as THREE.MeshBasicMaterial).opacity = g.boost > 0 ? 0.16 + Math.sin(time * 14) * 0.05 : 0;
 

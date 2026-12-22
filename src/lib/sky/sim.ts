@@ -12,8 +12,8 @@ export const FAR = 170;
 const BASE_SPEED = 34, STEER = 19;
 
 export const FORMS = [
-  { name: 'Máy bay cánh quạt', emoji: '🛩️', speed: 1, missiles: 1 },
-  { name: 'Phản lực', emoji: '✈️', speed: 1.3, missiles: 2 },
+  { name: 'Chiến cơ', emoji: '🛩️', speed: 1, missiles: 1 },
+  { name: 'Phản lực siêu thanh', emoji: '✈️', speed: 1.3, missiles: 2 },
   { name: 'Tàu vũ trụ', emoji: '🚀', speed: 1.55, missiles: 3 },
 ] as const;
 
