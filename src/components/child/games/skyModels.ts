@@ -1,10 +1,10 @@
 // Every 3D model in the sky game, built from primitives (no files to download).
-// The plane looks towards -z; foes look towards +z (at the plane).
+// Foes look towards +z (at the plane). The child's planes live in skyPlanes.ts.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FoeKind, ItemKind } from '@/lib/sky/sim';
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 const mats = new Map<string, THREE.Material>();
 export function mat(color: string, glow = 0): THREE.Material {
   const k = `${color}|${glow}`;
@@ -15,17 +15,17 @@ export function mat(color: string, glow = 0): THREE.Material {
 /** Matte, for wide flat tops that would mirror the low sun. */
 const matte = (color: string) => { const k = `matte${color}`; if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ color })); return mats.get(k)!; };
 const geos = new Map<string, THREE.BufferGeometry>();
-function geo<T extends THREE.BufferGeometry>(k: string, make: () => T): T {
+export function geo<T extends THREE.BufferGeometry>(k: string, make: () => T): T {
   if (!geos.has(k)) geos.set(k, make());
   return geos.get(k) as T;
 }
-const ball = () => geo('ball', () => new THREE.SphereGeometry(1, 20, 14));
-const box = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
-const cone = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 16));
-const tube = () => geo('tube', () => new THREE.CylinderGeometry(1, 1, 1, 18));
-const ring = (t: number) => geo(`ring${t}`, () => new THREE.TorusGeometry(1, t, 10, 32));
+export const ball = () => geo('ball', () => new THREE.SphereGeometry(1, 20, 14));
+export const box = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
+export const cone = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 16));
+export const tube = () => geo('tube', () => new THREE.CylinderGeometry(1, 1, 1, 18));
+export const ring = (t: number) => geo(`ring${t}`, () => new THREE.TorusGeometry(1, t, 10, 32));
 
-function part(to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p: V3, s: V3 | number = 1, r: V3 = [0, 0, 0]) {
+export function part(to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p: V3, s: V3 | number = 1, r: V3 = [0, 0, 0]) {
   const o = new THREE.Mesh(g, m);
   o.position.set(...p); o.rotation.set(...r);
   if (typeof s === 'number') o.scale.setScalar(s); else o.scale.set(...s);
@@ -33,7 +33,7 @@ function part(to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, p:
   return o;
 }
 /** A flat slab cut from a 2D outline, lying in the xz plane: wings and fins. */
-function slab(key: string, pts: [number, number][], h = 0.12) {
+export function slab(key: string, pts: [number, number][], h = 0.12) {
   return geo(key, () => {
     const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
     const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.04, bevelSegments: 1 });
@@ -42,76 +42,6 @@ function slab(key: string, pts: [number, number][], h = 0.12) {
   });
 }
 const glowMat = (color: string, opacity = 0.9) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
-
-export interface Plane { root: THREE.Group; prop?: THREE.Object3D; flames: THREE.Mesh[]; scarf?: THREE.Object3D }
-
-/** The pilot is an orange cat in goggles, seen from behind. */
-function pilot(to: THREE.Object3D, p: V3) {
-  const g = new THREE.Group(); g.position.set(...p); to.add(g);
-  const fur = mat('#f59a3c');
-  part(g, ball(), fur, [0, 0.35, 0], [0.4, 0.37, 0.38]);
-  for (const s of [-1, 1]) part(g, cone(), fur, [s * 0.24, 0.74, 0], [0.13, 0.28, 0.1], [0, 0, -s * 0.25]);
-  part(g, ring(0.16), mat('#5b3a29'), [0, 0.4, 0], [0.39, 0.39, 0.6], [Math.PI / 2, 0, 0]);
-  part(g, ball(), mat('#d9443f'), [0, 0.05, 0.02], [0.33, 0.15, 0.33]);
-  const scarf = new THREE.Group(); scarf.position.set(0.1, 0.08, 0.25); g.add(scarf);
-  part(scarf, box(), mat('#d9443f'), [0, 0, 0.45], [0.2, 0.06, 0.9]);
-  return scarf;
-}
-
-export function buildPlane(form: 0 | 1 | 2): Plane {
-  const root = new THREE.Group(), flames: THREE.Mesh[] = [];
-  const flame = (x: number, y: number, z: number, r: number, len: number, color: string) => {
-    flames.push(part(root, geo('flame', () => { const c = new THREE.ConeGeometry(1, 1, 14, 1, true); c.translate(0, 0.5, 0); return c; }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide }), [x, y, z], [r, len, r], [Math.PI / 2, 0, 0]));
-    part(root, ball(), glowMat('#ffffff', 0.8), [x, y, z], r * 0.6);
-  };
-  if (form === 0) {
-    const teal = mat('#1fb5a8'), cream = mat('#fff1d0'), dark = mat('#26324d');
-    part(root, geo('fus0', () => new THREE.CylinderGeometry(0.62, 0.22, 3.6, 18)), teal, [0, 0, 0.35], 1, [-Math.PI / 2, 0, 0]);
-    part(root, ball(), cream, [0, 0, -1.45], [0.66, 0.66, 0.5]);
-    part(root, slab('wing0', [[-3.3, -0.35], [-3.5, 0.1], [-3, 0.5], [0, 0.75], [3, 0.5], [3.5, 0.1], [3.3, -0.35], [0, -0.6]]), teal, [0, -0.15, -0.35]);
-    for (const s of [-1, 1]) {
-      part(root, box(), cream, [s * 2.55, -0.04, -0.35], [0.34, 0.16, 0.94]);
-      part(root, box(), mat('#ff8a3d'), [s * 2.1, -0.04, -0.35], [0.2, 0.15, 1]);
-    }
-    part(root, slab('tail0', [[-1.25, -0.25], [-1.1, 0.25], [0, 0.45], [1.1, 0.25], [1.25, -0.25]], 0.08), teal, [0, 0.05, 1.85]);
-    part(root, slab('fin0', [[0, -0.35], [1.05, -0.4], [1, 0.05], [0, 0.55]], 0.08), mat('#ff8a3d'), [0.04, 0.1, 1.85], 1, [0, 0, Math.PI / 2]);
-    part(root, ring(0.2), dark, [0, 0.52, 0.05], [0.42, 0.55, 0.5], [Math.PI / 2, 0, 0]);
-    const prop = new THREE.Group(); prop.position.z = -2; root.add(prop);
-    part(prop, cone(), mat('#ff8a3d'), [0, 0, -0.1], [0.22, 0.45, 0.22], [-Math.PI / 2, 0, 0]);
-    part(prop, box(), dark, [0, 0, 0], [0.18, 2.5, 0.06]);
-    part(prop, geo('disc', () => new THREE.CircleGeometry(1.25, 28)), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), [0, 0, 0]);
-    return { root, prop, flames, scarf: pilot(root, [0, 0.42, 0.1]) };
-  }
-  if (form === 1) {
-    const red = mat('#e4473f'), white = mat('#f7f4ee'), dark = mat('#2b3350');
-    part(root, geo('fus1', () => new THREE.CylinderGeometry(0.5, 0.55, 3.2, 18)), white, [0, 0, 0.3], 1, [-Math.PI / 2, 0, 0]);
-    part(root, cone(), red, [0, 0, -2.3], [0.5, 2, 0.5], [-Math.PI / 2, 0, 0]);
-    part(root, slab('wing1', [[0, 1.6], [0.5, 1.2], [3, -1], [3, -1.5], [0, -1.1], [-3, -1.5], [-3, -1], [-0.5, 1.2]]), red, [0, -0.1, 0.3]);
-    for (const s of [-1, 1]) {
-      part(root, slab('fin1', [[0, -0.6], [1.2, -0.8], [1.2, -0.35], [0, 0.6]], 0.08), white, [s * 0.75, 0.1, 1.4], 1, [0, 0, Math.PI / 2 - s * 0.3]);
-      part(root, tube(), dark, [s * 0.62, -0.05, 1.3], [0.36, 1.5, 0.36], [Math.PI / 2, 0, 0]);
-      part(root, tube(), white, [s * 2.5, -0.3, 0.9], [0.13, 1.6, 0.13], [Math.PI / 2, 0, 0]);
-      part(root, cone(), mat('#ffcf4a'), [s * 2.5, -0.3, -0.1], [0.13, 0.4, 0.13], [-Math.PI / 2, 0, 0]);
-      flame(s * 0.62, -0.05, 2.05, 0.3, 1.9, '#ff9a3d');
-    }
-    const scarf = pilot(root, [0, 0.4, -0.2]);
-    return { root, flames, scarf };
-  }
-  const white = mat('#eef2ff'), gold = mat('#ffc83d', 0.15), violet = mat('#6b4fe0'), cyan = mat('#5ff2ff', 1.4);
-  part(root, ball(), white, [0, 0, -0.1], [0.95, 0.55, 2.5]);
-  part(root, ball(), new THREE.MeshStandardMaterial({ color: '#8fe9ff', transparent: true, opacity: 0.38, roughness: 0.1 }), [0, 0.5, -0.45], [0.66, 0.72, 0.95]);
-  pilot(root, [0, 0.3, -0.4]);
-  part(root, slab('wing2', [[0, 1.3], [1.2, 0.5], [3.4, 1.2], [2.9, -1.1], [1.1, -1], [0, -1.4], [-1.1, -1], [-2.9, -1.1], [-3.4, 1.2], [-1.2, 0.5]]), violet, [0, -0.12, 0.6]);
-  for (const s of [-1, 1]) {
-    part(root, box(), cyan, [s * 2.2, 0.06, 0.5], [1.3, 0.06, 0.12], [0, s * 0.25, 0]);
-    part(root, tube(), gold, [s * 1.35, 0, 1.2], [0.42, 1.5, 0.42], [Math.PI / 2, 0, 0]);
-    part(root, ring(0.12), cyan, [s * 1.35, 0, 1.95], 0.4);
-    flame(s * 1.35, 0, 1.95, 0.36, 2.6, '#4fd8ff');
-  }
-  part(root, ring(0.07), gold, [0, 0, 0.3], [1.25, 0.8, 1]);
-  flame(0, 0, 2.2, 0.42, 3.2, '#b08bff');
-  return { root, flames };
-}
 
 function starGeo() {
   return geo('star', () => {

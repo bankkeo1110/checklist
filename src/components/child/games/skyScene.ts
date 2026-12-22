@@ -1,7 +1,9 @@
 // Draws the sky game with three.js. The plane stays near the origin; the world scrolls past it.
 import * as THREE from 'three';
 import { PLANETS, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
-import { blobGeo, buildAirship, buildFoe, buildGalaxy, buildIsland, buildItem, buildMine, buildMissile, buildPlane, buildPlanet, buildShot, planetSize, type FoeModel, type Plane } from './skyModels';
+import { blobGeo, buildAirship, buildFoe, buildGalaxy, buildIsland, buildItem, buildMine, buildMissile, buildPlanet, buildShot, planetSize, type FoeModel } from './skyModels';
+import { buildPlane, type Plane } from './skyPlanes';
+import { PLANES, type PlaneDef } from '@/lib/sky/planes';
 
 interface Theme { top: string; mid: string; low: string; sun: string; light: string; tone: string; shade: string; dir: [number, number, number]; night: number }
 /** Sunset first, then a new sky after every galaxy trip. */
@@ -24,7 +26,7 @@ const CHUNK = 260, CHUNKS = 3, SPARKS = 700, LINES = 70, STARS = 900;
 export interface SkyScene { render: (g: Sky, dt: number) => void; dispose: () => void }
 
 /** Throws when the device has no WebGL; the caller shows a message instead. */
-export function createSky(host: HTMLElement): SkyScene {
+export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0]): SkyScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(ratio);
@@ -158,7 +160,7 @@ export function createSky(host: HTMLElement): SkyScene {
   // ── moving things ──
   const galaxy = buildGalaxy(); galaxy.visible = false; scene.add(galaxy);
   const tourGroup = new THREE.Group(); scene.add(tourGroup);
-  let plane: Plane = buildPlane(0), form = 0, pop = 0; scene.add(plane.root);
+  let plane: Plane = buildPlane(0, model), form = 0, pop = 0; scene.add(plane.root);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 16), new THREE.MeshBasicMaterial({ color: '#ff9a3d', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(shield);
   const items = new Map<number, THREE.Object3D>(), mines = new Map<number, THREE.Object3D>(), missiles = new Map<number, THREE.Object3D>(), shots = new Map<number, THREE.Object3D>();
@@ -221,14 +223,14 @@ export function createSky(host: HTMLElement): SkyScene {
     });
 
     // plane
-    if (form !== g.form) { scene.remove(plane.root); plane = buildPlane(g.form); form = g.form; pop = 1; scene.add(plane.root); }
+    if (form !== g.form) { scene.remove(plane.root); plane = buildPlane(g.form, model); form = g.form; pop = 1; scene.add(plane.root); }
     pop = Math.max(0, pop - dt * 1.3);
     const p = plane.root;
     p.position.set(g.x, g.y + Math.sin(time * 2.2) * 0.08, 0);
     p.rotation.set(g.vy * 0.022, -g.vx * 0.014, -g.vx * 0.04 + pop * pop * 12);
     p.scale.setScalar(0.92 + Math.sin(pop * 3.14) * 0.5);
     p.visible = g.safe <= 0 || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
-    if (plane.prop) plane.prop.rotation.z += dt * 32;
+    plane.move?.(time);
     if (plane.scarf) { plane.scarf.rotation.x = Math.sin(time * 9) * 0.22; plane.scarf.rotation.y = Math.sin(time * 6.5) * 0.3 + g.vx * 0.03; }
     for (const f of plane.flames) f.scale.y = (g.boost > 0 ? 4.2 : 2) * (0.85 + Math.random() * 0.3);
     if (g.boost > 0) spark(g.x + rnd(-1, 1), g.y, 2.4, 1, Math.random() < 0.5 ? '#ffb03d' : '#ff5a2a', 3, 0.6, 0.35);

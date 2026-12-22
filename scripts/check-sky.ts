@@ -2,6 +2,7 @@
 // A clumsy child, a good player and one who never touches the controls fly for real, so the
 // pacing (foe every 30 s, every special reachable in a short session) stays honest.
 import { BOUND_X, DT, FOE_EVERY, FORM_SEC, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, PLANETS, TOUR_STOPS, newSky, step, tourStops, type EvType, type Sky } from '../src/lib/sky/sim';
+import { PLANES, STAT_TOTAL } from '../src/lib/sky/planes';
 
 let bad = 0;
 const check = (ok: boolean, m: string) => { if (!ok) { bad++; console.log('FAIL', m); } };
@@ -11,8 +12,8 @@ const KID: Pilot = { react: 18, err: 4, fire: 0.03 };
 const PRO: Pilot = { react: 3, err: 0.3, fire: 1 };
 const IDLE: Pilot = { react: 60, err: 0, fire: 0, idle: true };
 
-function fly(p: Pilot, seconds: number) {
-  const g = newSky(), n: Partial<Record<EvType, number>> = {}, first: Partial<Record<EvType, number>> = {};
+function fly(p: Pilot, seconds: number, plane = PLANES[0]) {
+  const g = newSky([], plane), n: Partial<Record<EvType, number>> = {}, first: Partial<Record<EvType, number>> = {};
   const calmGaps: number[] = [];
   let dx = 0, dy = 0, forms = 0, lastEnd = 0, toured = 0;
   for (let f = 0; f < seconds * 60 && !g.over; f++) {
@@ -61,6 +62,17 @@ for (const [name, p] of [['bé', KID], ['giỏi', PRO], ['không bấm gì', IDL
     for (const k of ['boost', 'heart', 'form', 'revert', 'planet', 'tourend', 'foehit', 'foedown', 'boom'] as EvType[]) check(runs.some((r) => r.n[k]), `"${k}" never happens`);
   }
 }
+
+// Ten planes, all fair: no plane may be a trap for a clumsy child or a must-have.
+check(PLANES.length === 10 && new Set(PLANES.map((p) => p.id)).size === 10, 'the hangar needs ten different planes');
+const scores = PLANES.map((p) => {
+  check(p.spd + p.turn + p.load === STAT_TOTAL, `${p.name} has ${p.spd + p.turn + p.load} stars`);
+  const runs = Array.from({ length: 30 }, () => fly(KID, 180, p));
+  check(avg(runs.map((r) => r.g.t)) > 120, `a clumsy child crashes ${p.name} too soon`);
+  return avg(runs.map((r) => r.g.score));
+});
+console.log(PLANES.map((p, i) => `${p.name} ${scores[i].toFixed(0)}`).join(' · '));
+check(Math.max(...scores) / Math.min(...scores) < 1.5, 'one plane scores far more than another');
 
 check(tourStops([]).join() === '0,1,2,3' && tourStops([0, 1, 2, 3]).join() === '4,5,6,7', 'the second trip must show the four other planets');
 check(tourStops([...PLANETS.keys()]).length === TOUR_STOPS, 'a full album still gets a tour');

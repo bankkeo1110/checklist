@@ -59,6 +59,8 @@ export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'portal' |
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
+  /** Multipliers from the chosen plane. */
+  k: { speed: number; turn: number; load: number };
   t: number; x: number; y: number; vx: number; vy: number; speed: number;
   hp: number; safe: number; ammo: number; cool: number;
   form: 0 | 1 | 2; formT: number; boost: number;
@@ -72,8 +74,10 @@ export interface Sky {
   lock: number; over: boolean; ev: Ev[]; nextId: number;
 }
 
-export function newSky(visited: number[] = []): Sky {
+/** Three stars is neutral; one star more or less is felt but never decides a flight. */
+export function newSky(visited: number[] = [], p: { spd: number; turn: number; load: number } = { spd: 3, turn: 3, load: 3 }): Sky {
   return {
+    k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, load: 0.7 + p.load * 0.1 },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: MAX_AMMO, cool: 0,
     form: 0, formT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], shots: [],
@@ -215,12 +219,12 @@ export function step(g: Sky, inp: Input) {
   g.t += DT;
 
   const l = Math.max(1, Math.hypot(inp.dx, inp.dy));
-  g.vx += ((inp.dx / l) * STEER - g.vx) * 0.14; g.vy += ((inp.dy / l) * STEER * 0.8 - g.vy) * 0.14;
+  g.vx += ((inp.dx / l) * STEER * g.k.turn - g.vx) * 0.14; g.vy += ((inp.dy / l) * STEER * g.k.turn * 0.8 - g.vy) * 0.14;
   g.x = clamp(g.x + g.vx * DT, -BOUND_X, BOUND_X); g.y = clamp(g.y + g.vy * DT, MIN_Y, MAX_Y);
-  g.speed += (BASE_SPEED * FORMS[g.form].speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
+  g.speed += (BASE_SPEED * FORMS[g.form].speed * g.k.speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
 
   g.safe = Math.max(0, g.safe - DT); g.boost = Math.max(0, g.boost - DT); g.cool -= DT;
-  g.ammo = Math.min(MAX_AMMO, g.ammo + DT * 1.1);
+  g.ammo = Math.min(MAX_AMMO, g.ammo + DT * 1.1 * g.k.load);
   if (g.form && (g.formT -= DT) <= 0) { g.form = 0; emit(g, 'revert'); }
 
   stepFight(g);
