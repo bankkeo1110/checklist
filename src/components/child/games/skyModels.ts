@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FoeKind, ItemKind } from '@/lib/sky/sim';
 
+const HALF = Math.PI / 2;
 export type V3 = [number, number, number];
 const mats = new Map<string, THREE.Material>();
 export function mat(color: string, glow = 0): THREE.Material {
@@ -56,6 +57,46 @@ function starGeo() {
   });
 }
 
+/** Mom and Dad are cats too, told apart from behind: Mom's straw sun hat, Dad's blue cap. Faces -z. */
+export function buildParent(who: 'mom' | 'dad'): THREE.Group {
+  const g = new THREE.Group(), mom = who === 'mom', fur = mat(mom ? '#8a5a44' : '#8b8fa3');
+  part(g, ball(), fur, [0, 0.35, 0], [0.4, 0.37, 0.38]);
+  part(g, ball(), mat(mom ? '#ff7fb0' : '#2f6fd6'), [0, -0.12, 0], [0.36, 0.3, 0.33]);
+  part(g, ball(), mat(mom ? '#f3d9c0' : '#e8e9f0'), [0, 0.25, -0.31], [0.17, 0.11, 0.11]);
+  part(g, ball(), mat('#ff8fa3'), [0, 0.3, -0.42], 0.045);
+  for (const s of [-1, 1]) {
+    part(g, cone(), fur, [s * 0.25, 0.72, 0], [0.13, 0.28, 0.1], [0, 0, -s * 0.25]);
+    part(g, ball(), mat('#1a1022'), [s * 0.15, 0.42, -0.33], [0.055, 0.075, 0.05]);
+    if (!mom) part(g, ball(), mat('#4a3a3a'), [s * 0.1, 0.25, -0.43], [0.12, 0.045, 0.04], [0, 0, s * 0.25]);
+  }
+  if (mom) {
+    part(g, tube(), mat('#f2cf7a'), [0, 0.62, 0.02], [0.66, 0.05, 0.66], [0.12, 0, 0]);
+    part(g, ball(), mat('#f2cf7a'), [0, 0.68, 0.02], [0.36, 0.28, 0.36]);
+    part(g, tube(), mat('#ff5b9c'), [0, 0.68, 0.02], [0.38, 0.09, 0.38]);
+    part(g, ball(), mat('#ff5b9c'), [0.2, 0.72, 0.36], 0.1);
+  } else {
+    part(g, ball(), mat('#2457b0'), [0, 0.66, 0.02], [0.36, 0.2, 0.36]);
+    part(g, tube(), mat('#ffd23f'), [0, 0.6, 0], [0.38, 0.06, 0.38]);
+    part(g, tube(), mat('#1a3d80'), [0, 0.59, -0.3], [0.26, 0.04, 0.2]);
+  }
+  return g;
+}
+
+/** A pill with somebody's name on it. */
+export function buildTag(text: string, bg: string): THREE.Sprite {
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, font = '900 52px system-ui, sans-serif';
+  x.font = font;
+  c.width = Math.ceil(x.measureText(text).width) + 56; c.height = 80; // resizing resets the context
+  x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = bg; x.beginPath(); x.roundRect(3, 3, c.width - 6, 74, 37); x.fill();
+  x.lineWidth = 5; x.strokeStyle = '#ffffff'; x.stroke();
+  x.fillStyle = '#ffffff'; x.fillText(text, c.width / 2, 43);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+  s.scale.set((0.62 * c.width) / 80, 0.62, 1); s.renderOrder = 9;
+  return s;
+}
+
 export function buildItem(kind: ItemKind): THREE.Group {
   const g = new THREE.Group();
   if (kind === 'star') { part(g, starGeo(), mat('#ffd23f', 0.45), [0, 0, 0], 0.72); return g; }
@@ -72,6 +113,14 @@ export function buildItem(kind: ItemKind): THREE.Group {
           gl_FragColor = vec4(c, .92); }`,
     }), [0, 0, 0]);
     swirl.name = 'swirl';
+    return g;
+  }
+  if (kind === 'mom' || kind === 'dad') { // drifting down under a parachute, waving to be picked up
+    const cat = buildParent(kind), main = kind === 'mom' ? '#ff7fb0' : '#2f6fd6'; cat.rotation.y = Math.PI; cat.scale.setScalar(2); g.add(cat);
+    part(g, geo('canopy', () => new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, 1.35)), new THREE.MeshStandardMaterial({ color: main, side: THREE.DoubleSide, roughness: 0.6 }), [0, 2.9, 0], [2.3, 1.5, 2.3]);
+    part(g, ring(0.07), mat('#ffffff'), [0, 3.22, 0], 2.22, [HALF, 0, 0]);
+    for (const s of [-1, 1]) part(g, tube(), mat('#ffffff'), [s * 1.2, 2.1, 0], [0.03, 2.9, 0.03], [0, 0, -s * 0.68]);
+    const tag = buildTag(kind === 'mom' ? 'Mẹ' : 'Ba', main); tag.scale.multiplyScalar(2.4); tag.position.set(0, 5.3, 0); g.add(tag);
     return g;
   }
   // the other specials float inside a bubble so they read as gifts, whatever the sky colour

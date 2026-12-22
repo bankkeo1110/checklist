@@ -1,8 +1,8 @@
 // Draws the sky game with three.js. The plane stays near the origin; the world scrolls past it.
 import * as THREE from 'three';
 import { PLANETS, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
-import { blobGeo, buildAirship, buildFoe, buildGalaxy, buildIsland, buildItem, buildMine, buildMissile, buildPlanet, buildShot, planetSize, type FoeModel } from './skyModels';
-import { buildPlane, type Plane } from './skyPlanes';
+import { blobGeo, buildAirship, buildFoe, buildGalaxy, buildIsland, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, type FoeModel } from './skyModels';
+import { buildPlane, seatParent, type Plane } from './skyPlanes';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
 
 interface Theme { top: string; mid: string; low: string; sun: string; light: string; tone: string; shade: string; dir: [number, number, number]; night: number }
@@ -26,7 +26,7 @@ const CHUNK = 260, CHUNKS = 3, SPARKS = 700, LINES = 70, STARS = 900;
 export interface SkyScene { render: (g: Sky, dt: number) => void; dispose: () => void }
 
 /** Throws when the device has no WebGL; the caller shows a message instead. */
-export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0]): SkyScene {
+export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotName = ''): SkyScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(ratio);
@@ -161,6 +161,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0]): SkySc
   const galaxy = buildGalaxy(); galaxy.visible = false; scene.add(galaxy);
   const tourGroup = new THREE.Group(); scene.add(tourGroup);
   let plane: Plane = buildPlane(0, model), form = 0, pop = 0; scene.add(plane.root);
+  const nameTag = pilotName ? buildTag(pilotName, '#26324d') : null; if (nameTag) scene.add(nameTag);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 16), new THREE.MeshBasicMaterial({ color: '#ff9a3d', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(shield);
   const items = new Map<number, THREE.Object3D>(), mines = new Map<number, THREE.Object3D>(), missiles = new Map<number, THREE.Object3D>(), shots = new Map<number, THREE.Object3D>();
@@ -195,7 +196,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0]): SkySc
     for (const ev of g.ev) {
       const z = -ev.z;
       if (ev.t === 'star') spark(ev.x, ev.y, z, 7, '#ffe27a', 7, 0.5, 0.45);
-      else if (ev.t === 'heart') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
+      else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
       else if (ev.t === 'form') { spark(ev.x, ev.y, z, 60, ev.n === 2 ? '#a98bff' : '#7ff0ff', 18, 1.1, 0.9); shake = 0.35; }
       else if (ev.t === 'boom') { spark(ev.x, ev.y, z, 26, '#ff8a3d', 14, 1.7, 0.7); spark(ev.x, ev.y, z, 14, '#fff1c9', 9, 1.2, 0.5); }
@@ -224,11 +225,13 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0]): SkySc
 
     // plane
     if (form !== g.form) { scene.remove(plane.root); plane = buildPlane(g.form, model); form = g.form; pop = 1; scene.add(plane.root); }
+    for (const who of ['mom', 'dad'] as const) if (g[who] && !plane.root.getObjectByName(who)) { seatParent(plane, who); pop = Math.max(pop, 0.35); }
     pop = Math.max(0, pop - dt * 1.3);
     const p = plane.root;
     p.position.set(g.x, g.y + Math.sin(time * 2.2) * 0.08, 0);
     p.rotation.set(g.vy * 0.022, -g.vx * 0.014, -g.vx * 0.04 + pop * pop * 12);
     p.scale.setScalar(0.92 + Math.sin(pop * 3.14) * 0.5);
+    nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
     p.visible = g.safe <= 0 || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
     plane.move?.(time);
     if (plane.scarf) { plane.scarf.rotation.x = Math.sin(time * 9) * 0.22; plane.scarf.rotation.y = Math.sin(time * 6.5) * 0.3 + g.vx * 0.03; }
@@ -239,6 +242,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0]): SkySc
     // things in the air
     sync<Item>(g.items, items, (t) => buildItem(t.kind), (o, t) => {
       if (t.kind === 'portal') { o.rotation.z = time * 0.5; const s = o.getObjectByName('swirl') as THREE.Mesh; (s.material as THREE.ShaderMaterial).uniforms.t.value = time; }
+      else if (t.kind === 'mom' || t.kind === 'dad') { o.rotation.z = Math.sin(time * 2) * 0.14; o.rotation.y = Math.sin(time * 1.3) * 0.3; }
       else { o.rotation.y = time * 2.4 + t.id; if (t.kind !== 'star') o.position.y += Math.sin(time * 3) * 0.3; }
     });
     sync(g.mines, mines, buildMine, (o, t) => { o.rotation.z = Math.sin(time * 1.5 + t.id) * 0.12; });

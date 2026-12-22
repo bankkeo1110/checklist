@@ -33,6 +33,7 @@ function fly(p: Pilot, seconds: number, plane = PLANES[0]) {
       if (e.t === 'cleared' || e.t === 'escaped') { lastEnd = g.t; toured = 0; }
       if (e.t === 'warn') calmGaps.push(g.t - lastEnd - toured);
     }
+    if ((n.mom ?? 0) > 1 || (n.dad ?? 0) > 1) throw new Error('somebody boarded twice');
     sane(g);
   }
   return { g, n, first, forms, calmGaps };
@@ -54,12 +55,14 @@ for (const [name, p] of [['bé', KID], ['giỏi', PRO], ['không bấm gì', IDL
   if (p === KID) {
     check(alive > 120, `a clumsy child only survives ${alive.toFixed(0)}s`);
     check(beat >= 1, 'a clumsy child never beats a foe');
+    check(runs.filter((r) => r.g.mom && r.g.dad).length >= 25, 'most children must get Mom and Dad aboard');
     check(ship >= 25 && tour.length >= 25, 'most children must see the spaceship and the galaxy');
   }
   if (p === PRO) {
     check(tour.length === 40 && avg(tour) < 130, 'the galaxy comes too late for a short session');
     check(beat >= 3, 'a good player should clear every wave');
-    for (const k of ['boost', 'heart', 'form', 'revert', 'planet', 'tourend', 'foehit', 'foedown', 'boom'] as EvType[]) check(runs.some((r) => r.n[k]), `"${k}" never happens`);
+    for (const r of runs) check((r.first.dad ?? 999) < 90, 'Dad comes too late for a short session');
+    for (const k of ['boost', 'heart', 'form', 'revert', 'mom', 'dad', 'care', 'planet', 'tourend', 'foehit', 'foedown', 'boom'] as EvType[]) check(runs.some((r) => r.n[k]), `"${k}" never happens`);
   }
 }
 

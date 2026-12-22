@@ -7,7 +7,7 @@ export default function ParentSkyPreviewPage() {
       <Link href="/phu-huynh/games" className="text-sm font-bold text-blue-text">
         ← Trò chơi thưởng
       </Link>
-      <SkyGame preview />
+      <SkyGame pilot="Phụ huynh" preview />
     </div>
   );
 }

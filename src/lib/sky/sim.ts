@@ -34,7 +34,7 @@ export const TOUR_STOPS = 4;
 export const stopTime = (i: number) => 7 + i * 8;
 export const TOUR_SEC = stopTime(TOUR_STOPS) + 5;
 
-export type ItemKind = 'star' | 'boost' | 'core' | 'portal' | 'heart';
+export type ItemKind = 'star' | 'boost' | 'core' | 'portal' | 'heart' | 'mom' | 'dad';
 export type FoeKind = 'ptero' | 'dragon' | 'monster';
 export const FOES: Record<FoeKind, { name: string; emoji: string; hp: number; count: number; reload: number; points: number; r: number }> = {
   ptero: { name: 'Đàn khủng long bay', emoji: '🦖', hp: 1, count: 5, reload: 1.7, points: 100, r: 2.6 },
@@ -43,7 +43,9 @@ export const FOES: Record<FoeKind, { name: string; emoji: string; hp: number; co
 };
 export const FOE_ORDER: FoeKind[] = ['ptero', 'dragon', 'monster'];
 /** A special item comes round in this order; one that was missed is offered again. */
-export const SPECIALS: ItemKind[] = ['boost', 'core', 'heart', 'core', 'portal'];
+export const SPECIALS: ItemKind[] = ['boost', 'core', 'mom', 'core', 'dad', 'portal', 'heart'];
+/** Mom heals a heart this often, Dad fires a free missile this often while a foe is around. */
+export const MOM_EVERY = 15, DAD_EVERY = 2.5;
 const SPECIAL_EVERY = 7;
 
 interface Thing { id: number; x: number; y: number; z: number }
@@ -54,7 +56,7 @@ export interface Missile extends Thing { vx: number; vy: number; vz: number; tar
 export interface Shot extends Thing { vx: number; vy: number; vz: number }
 export interface Input { dx: number; dy: number; fire: boolean }
 
-export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'portal' | 'planet' | 'tourend' | 'warn'
+export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'portal' | 'planet' | 'tourend' | 'warn'
   | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
@@ -71,6 +73,8 @@ export interface Sky {
   /** Which sky we are under; changes after every galaxy trip. */
   theme: number;
   tour: { t: number; stops: number[]; passed: number } | null; visited: number[];
+  /** Who came aboard; they stay for the whole flight. */
+  mom: boolean; dad: boolean; momT: number; dadT: number;
   lock: number; over: boolean; ev: Ev[]; nextId: number;
 }
 
@@ -82,7 +86,7 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
     form: 0, formT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], shots: [],
     calm: FOE_EVERY, fight: null, waveIn: 30, specialT: 6, special: 0,
-    theme: 0, tour: null, visited: [...visited], lock: 0, over: false, ev: [], nextId: 1,
+    theme: 0, tour: null, visited: [...visited], mom: false, dad: false, momT: MOM_EVERY, dadT: DAD_EVERY, lock: 0, over: false, ev: [], nextId: 1,
   };
 }
 
@@ -135,6 +139,7 @@ function take(g: Sky, it: Item) {
   g.special++; g.score += 50 * twice;
   if (it.kind === 'boost') { g.boost = BOOST_SEC; emit(g, 'boost', it); }
   else if (it.kind === 'heart') { g.hp = Math.min(MAX_HP, g.hp + 2); emit(g, 'heart', it); }
+  else if (it.kind === 'mom' || it.kind === 'dad') { g[it.kind] = true; emit(g, it.kind, it); }
   else if (it.kind === 'core') { g.form = Math.min(2, g.form + 1) as 0 | 1 | 2; g.formT = FORM_SEC; g.ammo = MAX_AMMO; emit(g, 'form', it, g.form); }
   else startTour(g);
 }
@@ -213,6 +218,15 @@ function stepTour(g: Sky) {
   emit(g, 'tourend');
 }
 
+function launch(g: Sky, side: number) {
+  g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y - 0.3, z: 1, vx: side * 14, vy: 4, vz: 45, target: pickTarget(g), life: 3 });
+}
+
+function stepFamily(g: Sky) {
+  if (g.mom && g.hp < MAX_HP && (g.momT -= DT) <= 0) { g.momT = MOM_EVERY; g.hp++; emit(g, 'care'); }
+  if (g.dad && g.foes.some((f) => f.z < 110) && (g.dadT -= DT) <= 0) { g.dadT = DAD_EVERY; launch(g, 1); emit(g, 'fire'); }
+}
+
 export function step(g: Sky, inp: Input) {
   g.ev = [];
   if (g.over) return;
@@ -234,6 +248,7 @@ export function step(g: Sky, inp: Input) {
   if ((g.waveIn -= dz) <= 0) spawnWave(g);
   // specials wait for calm sky, and only one is on its way at a time
   if (!g.fight && !g.tour && !g.items.some((i) => i.kind !== 'star') && (g.specialT -= DT) <= 0) {
+    while ((SPECIALS[g.special % SPECIALS.length] === 'mom' && g.mom) || (SPECIALS[g.special % SPECIALS.length] === 'dad' && g.dad)) g.special++; // already aboard
     add(g, SPECIALS[g.special % SPECIALS.length], rnd(-6, 6), rnd(-2, 4), FAR);
     g.specialT = SPECIAL_EVERY;
   }
@@ -254,13 +269,14 @@ export function step(g: Sky, inp: Input) {
   g.shots = g.shots.filter((s) => s.z > -8 && !struck.includes(s));
   if (struck.length) hurt(g);
 
+  if (g.over) return;
+  stepFamily(g);
   g.lock = pickTarget(g);
   if (inp.fire && g.cool <= 0 && g.ammo >= 1) {
     g.cool = 0.32; g.ammo--;
     const n = FORMS[g.form].missiles;
     for (let i = 0; i < n; i++) {
-      const side = n === 1 ? (Math.floor(g.t * 3) % 2 ? 1 : -1) : i - (n - 1) / 2;
-      g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y - 0.3, z: 1, vx: side * 14, vy: 4, vz: 45, target: pickTarget(g), life: 3 });
+      launch(g, n === 1 ? (Math.floor(g.t * 3) % 2 ? 1 : -1) : i - (n - 1) / 2);
     }
     emit(g, 'fire');
   }

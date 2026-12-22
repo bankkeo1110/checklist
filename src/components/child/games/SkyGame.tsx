@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
 import { getCredit } from '@/lib/mathfun/footballCredit';
-import { BOOST_SEC, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, PLANETS, newSky, step, type Ev, type Sky } from '@/lib/sky/sim';
+import { BOOST_SEC, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, newSky, step, type Ev, type Sky } from '@/lib/sky/sim';
 import { PLANES, planeById } from '@/lib/sky/planes';
 import { planePhotos } from './skyPlanes';
 import { clockText, usePauseWhenHidden, usePlayClock } from './playClock';
 import { createSky } from './skyScene';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
-interface Hud { hp: number; ammo: number; score: number; form: number; formT: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; tour: boolean }
+interface Hud { hp: number; ammo: number; score: number; form: number; formT: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; tour: boolean; mom: boolean; dad: boolean }
 interface Note { id: number; big: string; small?: string; sec: number }
 interface Result { score: number; stars: number; downed: number; best: boolean; crashed: boolean; planets: number[] }
 
@@ -27,17 +27,20 @@ function loadAlbum(): number[] {
 const save = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* storage blocked */ } };
 
 const hudOf = (g: Sky): Hud => ({
-  hp: g.hp, ammo: Math.floor(g.ammo), score: g.score, form: g.form, formT: g.formT, boost: g.boost, tour: !!g.tour,
+  hp: g.hp, ammo: Math.floor(g.ammo), score: g.score, form: g.form, formT: g.formT, boost: g.boost, tour: !!g.tour, mom: g.mom, dad: g.dad,
   foe: g.fight ? { name: FOES[g.fight.kind].name, emoji: FOES[g.fight.kind].emoji, pct: (g.foes.reduce((a, f) => a + f.hp, 0) / g.fight.maxHp) * 100 } : null,
 });
 
 /** What the pilot reads on screen when something big happens. */
-function noteFor(e: Ev): Omit<Note, 'id'> | null {
+function noteFor(e: Ev, who: string): Omit<Note, 'id'> | null {
   switch (e.t) {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH: ${FORMS[e.n].name.toUpperCase()}!`, small: `Bắn ${FORMS[e.n].missiles} tên lửa một lúc`, sec: 2.6 };
     case 'revert': return { big: '🛩️ Trở lại hình dạng ban đầu', small: 'Tìm lõi năng lượng xanh để biến hình tiếp', sec: 2 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
+    case 'mom': return { big: '👩 Mẹ lên máy bay!', small: `“Mẹ bay cùng ${who} nhé!” — mẹ hồi 1 tim mỗi ${MOM_EVERY} giây`, sec: 3.2 };
+    case 'dad': return { big: '👨 Ba lên máy bay!', small: `“Để ba bắn phụ ${who}!” — ba tự bắn thêm tên lửa khi có kẻ địch`, sec: 3.2 };
+    case 'care': return { big: '💗 Mẹ hồi cho con 1 tim', sec: 1.4 };
     case 'portal': return { big: '🌌 CỔNG NGÂN HÀ MỞ RA!', small: 'Ngồi vững nhé, ta bay ra ngoài vũ trụ', sec: 3 };
     case 'planet': { const p = PLANETS[e.n] ?? MILKY_WAY; return { big: `${p.emoji} ${p.name}`, small: p.fact, sec: 6.5 }; }
     case 'tourend': return { big: '🌤️ Về lại bầu trời', small: 'Bầu trời đã đổi màu rồi kìa!', sec: 2.5 };
@@ -48,7 +51,7 @@ function noteFor(e: Ev): Omit<Note, 'id'> | null {
   }
 }
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
-  star: sfx.coin, boost: sfx.power, form: sfx.magic, heart: sfx.correct, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
+  star: sfx.coin, boost: sfx.power, form: sfx.magic, heart: sfx.correct, care: sfx.correct, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
   foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile,
 };
 
@@ -65,8 +68,8 @@ function Album({ seen }: { seen: number[] }) {
   );
 }
 
-/** preview = parent view: no time limit, nothing is spent or saved. */
-export default function SkyGame({ preview = false }: { preview?: boolean }) {
+/** pilot = who is signed in. preview = parent view: no time limit, nothing is spent or saved. */
+export default function SkyGame({ pilot, preview = false }: { pilot: string; preview?: boolean }) {
   const [stage, setStage] = useState<Stage>('menu');
   const [paused, setPaused] = useState(false);
   const [best, setBest] = useState(0);
@@ -101,7 +104,7 @@ export default function SkyGame({ preview = false }: { preview?: boolean }) {
     if (stage !== 'play' || !hostRef.current) return;
     let scene: ReturnType<typeof createSky>;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- only known once a WebGL context is requested
-    try { scene = createSky(hostRef.current, planeById(planeId)); } catch { setStage('nogl'); return; }
+    try { scene = createSky(hostRef.current, planeById(planeId), pilot); } catch { setStage('nogl'); return; }
     const g = newSky(loadAlbum(), planeById(planeId)), k = keys.current;
     Object.assign(k, { left: false, right: false, up: false, down: false, fire: false, ax: 0, ay: 0 });
     let last = performance.now(), acc = 0, raf = 0, hudT = 0, noteT = 0, noteId = 0, crash = 0;
@@ -123,7 +126,7 @@ export default function SkyGame({ preview = false }: { preview?: boolean }) {
       }
       for (const e of seen) {
         SOUND[e.t]?.();
-        const n = noteFor(e);
+        const n = noteFor(e, preview ? 'con' : pilot);
         if (n) { noteT = n.sec; setNote({ ...n, id: ++noteId }); }
         if (e.t === 'planet' && !preview) { save(ALBUM_KEY, JSON.stringify(g.visited)); setAlbum([...g.visited]); }
       }
@@ -135,7 +138,7 @@ export default function SkyGame({ preview = false }: { preview?: boolean }) {
     };
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); scene.dispose(); setNote(null); };
-  }, [stage, preview, planeId]);
+  }, [stage, preview, planeId, pilot]);
 
   // keyboard
   useEffect(() => {
@@ -221,11 +224,11 @@ export default function SkyGame({ preview = false }: { preview?: boolean }) {
           <h2 className="text-3xl font-black">🛩️ Phi công bầu trời</h2>
           <p className="mt-1 font-semibold">Gom sao, biến hình, hạ quái vật và bay ra tận dải Ngân Hà!</p>
           <p className="mt-2 text-sm font-bold">{!preview && <>⏱️ Giờ chơi còn {clock} · </>}🏆 Kỷ lục {best.toLocaleString('vi-VN')}</p>
-          <button onClick={start} className="mt-4 rounded-full bg-[#ffc23d] px-10 py-3 text-lg font-black text-[#1f2440] shadow-lg">▶ Cất cánh với {plane.name}{preview ? ' (phụ huynh chơi thử)' : ''}</button>
+          <button onClick={start} className="mt-4 rounded-full bg-[#ffc23d] px-10 py-3 text-lg font-black text-[#1f2440] shadow-lg">▶ Cất cánh với {plane.name}</button>
         </div>
 
         <div>
-          <p className="mb-2 text-center text-lg font-black">🛫 Chọn máy bay</p>
+          <p className="mb-2 text-center text-lg font-black">🛫 Phi công {pilot}, chọn máy bay nào</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Chọn máy bay">
             {PLANES.map((p) => (
               <button key={p.id} onClick={() => pickPlane(p.id)} aria-pressed={p.id === planeId}
@@ -248,6 +251,8 @@ export default function SkyGame({ preview = false }: { preview?: boolean }) {
             ['🟠', 'Tăng tốc X2', `Nhanh gấp đôi, bất tử và nhân đôi điểm trong ${BOOST_SEC} giây.`],
             ['🔷', 'Lõi năng lượng', 'Biến thành phản lực ✈️, nhặt thêm một lõi nữa thành tàu vũ trụ 🚀.'],
             ['🌀', 'Cổng Ngân Hà', 'Bay ra vũ trụ, mỗi chuyến ghé 4 hành tinh.'],
+            ['👩', 'Đón mẹ', `Mẹ ngồi cạnh phi công, hồi 1 tim mỗi ${MOM_EVERY} giây.`],
+            ['👨', 'Đón ba', 'Ba ngồi cạnh phi công, tự bắn thêm tên lửa khi có kẻ địch.'],
             ['💖', 'Trái tim', 'Hồi 2 tim. Né khinh khí cầu mang bom và cầu lửa nhé.'],
           ].map(([icon, name, text]) => (
             <div key={name} className="flex gap-3 rounded-xl bg-white p-3 shadow"><span className="text-2xl">{icon}</span><span><b className="text-gray-900">{name}</b><br />{text}</span></div>
@@ -279,8 +284,11 @@ export default function SkyGame({ preview = false }: { preview?: boolean }) {
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="text-lg leading-none sm:text-2xl" role="img" aria-label={`Còn ${hud.hp} trên ${MAX_HP} tim`}>{'❤️'.repeat(Math.max(0, hud.hp))}<span className="opacity-35 grayscale">{'❤️'.repeat(MAX_HP - Math.max(0, hud.hp))}</span></div>
-              <div className="mt-1.5 text-sm font-black sm:text-base">{hud.form ? `${FORMS[hud.form].emoji} ${FORMS[hud.form].name}` : `${plane.emoji} ${plane.name}`}</div>
+              <div className="mt-1.5 w-fit rounded-lg bg-[#1f2048]/60 px-2 py-1">
+              <div className="text-sm font-black sm:text-base">{hud.form ? `${FORMS[hud.form].emoji} ${FORMS[hud.form].name}` : `${plane.emoji} ${plane.name}`}</div>
+              <div className="text-sm font-black sm:text-base">🧑‍✈️ {pilot}{hud.mom && ' · 👩 Mẹ'}{hud.dad && ' · 👨 Ba'}</div>
               {hud.form > 0 && <Bar pct={(hud.formT / FORM_SEC) * 100} color="#5ff2ff" />}
+              </div>
               {hud.boost > 0 && <><div className="mt-1 text-sm font-black">⚡ X2</div><Bar pct={(hud.boost / BOOST_SEC) * 100} color="#ffb03d" /></>}
             </div>
             <div className="text-right">

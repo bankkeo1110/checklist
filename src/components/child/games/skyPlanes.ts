@@ -1,7 +1,7 @@
 // The child's ten planes, plus the jet and the spaceship each one turns into. All look towards -z.
 import * as THREE from 'three';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
-import { ball, blobGeo, box, cone, geo, mat, part, ring, slab, tube, type V3 } from './skyModels';
+import { ball, blobGeo, box, buildParent, cone, geo, mat, part, ring, slab, tube, type V3 } from './skyModels';
 
 export interface Plane { root: THREE.Group; flames: THREE.Mesh[]; scarf?: THREE.Object3D; /** spins props, flaps wings */ move?: (t: number) => void }
 
@@ -10,7 +10,7 @@ const both = (f: (s: 1 | -1) => void) => { f(1); f(-1); };
 
 /** The pilot is an orange cat in goggles. */
 function pilot(to: THREE.Object3D, p: V3) {
-  const g = new THREE.Group(); g.position.set(...p); to.add(g);
+  const g = new THREE.Group(); g.position.set(...p); g.name = 'pilot'; to.add(g);
   const fur = mat('#f59a3c');
   part(g, ball(), fur, [0, 0.35, 0], [0.4, 0.37, 0.38]);
   both((s) => {
@@ -271,6 +271,16 @@ export function buildPlane(form: 0 | 1 | 2, c: PlaneDef = PLANES[0]): Plane {
   part(root, ring(0.07), gold, [0, 0, 0.3], [1.25, 0.8, 1]);
   flame(0, 0, 2.2, 0.42, 3.2, '#b08bff');
   return { root, flames };
+}
+
+/** Seats Mom (left) and Dad (right) in little sidecars next to the pilot, whatever the plane. */
+export function seatParent(plane: Plane, who: 'mom' | 'dad') {
+  const seat = plane.root.getObjectByName('pilot')!.position, pod = new THREE.Group(), s = who === 'mom' ? -1 : 1;
+  pod.position.set(seat.x + s * 1.08, seat.y + 0.12, seat.z + 0.25); pod.name = who; plane.root.add(pod);
+  part(pod, ball(), mat(who === 'mom' ? '#ffb3d0' : '#7fb0f5'), [0, -0.32, 0.05], [0.5, 0.38, 0.68]);
+  part(pod, ring(0.14), mat('#ffffff'), [0, -0.12, 0.05], [0.44, 0.58, 0.5], [HALF, 0, 0]);
+  part(pod, tube(), mat(DARK), [-s * 0.55, -0.3, 0], [0.06, 0.7, 0.06], [0, 0, HALF]);
+  pod.add(buildParent(who));
 }
 
 /** One picture per plane for the hangar, shot with a throwaway renderer; null without WebGL. */
