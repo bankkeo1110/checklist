@@ -6,10 +6,10 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { LEVELS } from '@/lib/sky/levels';
 import { BEAM_BURN, BEAM_WARN, FOES, PLANETS, ROLL_SEC, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
-import { blobGeo, buildAirship, buildGalaxy, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, type FoeModel } from './skyModels';
+import { blobGeo, buildAirship, buildGalaxy, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, setReflections, type FoeModel } from './skyModels';
 import { FOE_SCALE, buildFoe, repaint } from './skyFoes';
 import { WORLDS, buildBoulder, buildScenery } from './skyWorlds';
-import { buildPlane, seatParent, type Plane } from './skyPlanes';
+import { buildPlane, reflections, seatParent, type Plane } from './skyPlanes';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
 
 const SPACE = new THREE.Color('#0a0722');
@@ -43,6 +43,8 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     renderer.setSize(w, h, false); composer?.setPixelRatio(ratio); composer?.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
+
+  setReflections(reflections(renderer, W.top, W.low, W.shade));
 
   // ── light and sky ──
   const col = (s: string) => new THREE.Color(s);
@@ -230,6 +232,17 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0;
   const camPos = new THREE.Vector3(0, 3, 11), look = new THREE.Vector3();
 
+  // cannon tracers: a small ring of stretched boxes, reused
+  const bullets = Array.from({ length: 18 }, () => { const o = new THREE.Mesh(slab, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd98a').multiplyScalar(1.8), transparent: true, depthWrite: false })); o.visible = false; scene.add(o); return { o, t: 1, from: new THREE.Vector3(), to: new THREE.Vector3() }; });
+  let shotNo = 0;
+  function tracer(g: Sky, ev: { x: number; y: number; z: number; n: number }) {
+    for (const s of ev.n > 1 ? [-1, 1] : [shotNo % 2 ? 1 : -1]) {
+      const b = bullets[shotNo++ % bullets.length]; b.t = 0; b.o.visible = true;
+      b.from.set(g.x + s * (ev.n > 1 && shotNo % 4 > 1 ? 1.6 : 0.6), g.y, -2.6); b.to.set(ev.x + rnd(-1, 1), ev.y + rnd(-1, 1), -ev.z);
+      spark(b.from.x, b.from.y, -2.8, 1, '#ffe9a8', 2, 0.7, 0.1);
+    }
+  }
+
   function onEvents(g: Sky) {
     for (const ev of g.ev) {
       const z = -ev.z;
@@ -238,7 +251,8 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'bye') { const o = buildItem(ev.n ? 'dad' : 'mom'), side = ev.n ? 1 : -1; o.position.set(ev.x + side * 1.6, ev.y + 1, -1); o.scale.setScalar(0.7); scene.add(o); leavers.push({ o, side, t: 0 }); }
       else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
-      else if (ev.t === 'form') { spark(ev.x, ev.y, z, 60, ev.n === 2 ? '#a98bff' : '#7ff0ff', 18, 1.1, 0.9); shake = 0.35; }
+      else if (ev.t === 'form') { for (const c of [model.accent, '#ffffff']) { spark(g.x, g.y, 0, 50, c, 20, 1, 0.9); shock(g.x, g.y, 0, 6 + ev.n * 4, c); } shake = 0.3 + ev.n * 0.15; flash = ev.n * 0.2; }
+      else if (ev.t === 'gun') tracer(g, ev);
       else if (ev.t === 'boom') { spark(ev.x, ev.y, z, 26, '#ff8a3d', 14, 1.7, 0.7); spark(ev.x, ev.y, z, 14, '#fff1c9', 9, 1.2, 0.5); shock(ev.x, ev.y, z, 5, '#ffb066'); }
       else if (ev.t === 'foehit') { spark(ev.x, ev.y, z + 2, 16, '#ffb52e', 18, 0.8, 0.45); for (const f of foes.values()) f.flash = 1; }
       else if (ev.t === 'foedown') { spark(ev.x, ev.y, z, 60, '#ff9a3d', 24, 3, 1); spark(ev.x, ev.y, z, 40, '#ffffff', 16, 2, 0.8); shock(ev.x, ev.y, z, 14, '#ffd9a0'); shake = 0.5; }
@@ -278,7 +292,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     const p = plane.root;
     p.position.set(g.x, g.y + Math.sin(time * 2.2) * 0.08, 0);
     p.rotation.set(g.vy * 0.022, -g.vx * 0.014, -g.vx * 0.04 + pop * pop * 12 - (g.roll > 0 ? (1 - g.roll / ROLL_SEC) * Math.PI * 2 * (g.vx < 0 ? -1 : 1) : 0));
-    p.scale.setScalar(0.92 + Math.sin(pop * 3.14) * 0.5);
+    p.scale.setScalar((0.92 + g.form * 0.03) + Math.sin(pop * 3.14) * 0.5);
     nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
     if (g.roll > 0) spark(p.position.x, p.position.y, 0.5, 2, '#bff4ff', 4, 0.6, 0.4);
     p.visible = g.safe <= 0 || g.roll > 0 || !!g.win || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
@@ -343,6 +357,11 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       m.o.children.forEach((c, i) => { const w = i ? wide * 0.3 : wide; c.scale.set(b.up ? w : 90, b.up ? 90 : w * 0.8, deep); });
       m.wall.opacity = hot ? 0.42 * k + 0.08 : 0.2 + 0.14 * Math.sin(b.t * 40); m.core.opacity = hot ? 0.5 * k : 0.08;
     }
+    for (const b of bullets) {
+      if (!b.o.visible) continue;
+      b.t += dt * 5.5; b.o.position.lerpVectors(b.from, b.to, Math.min(1, b.t)); b.o.lookAt(b.to); b.o.scale.set(0.09, 0.09, 3.2);
+      if (b.t >= 1) { b.o.visible = false; spark(b.to.x, b.to.y, b.to.z + 2, 2, '#ffd36b', 9, 0.5, 0.25); }
+    }
     for (const w of [...waves]) {
       w.t += dt; w.o.scale.setScalar(1 + (1 - (1 - w.t / 0.7) ** 3) * w.big); w.o.material.opacity = Math.max(0, 0.8 * (1 - w.t / 0.7));
       if (w.t > 0.7) { scene.remove(w.o); w.o.material.dispose(); waves.splice(waves.indexOf(w), 1); }
@@ -400,7 +419,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     // camera: trails the plane, pulls back and widens with speed; a tall phone screen sits further away
     const tall = Math.max(0, 1.25 - cam.aspect);
     shake = Math.max(0, shake - dt * 1.4);
-    camPos.lerp(v3.set(g.x * 0.72, g.y * 0.68 + 2.9, 10.5 + tall * 9 + (g.boost > 0 ? 1.6 : 0)), Math.min(1, dt * 7));
+    camPos.lerp(v3.set(g.x * 0.72, g.y * 0.68 + 2.9, 10.5 + g.form * 0.45 + tall * 9 + (g.boost > 0 ? 1.6 : 0)), Math.min(1, dt * 7));
     cam.position.copy(camPos).add(s3.set(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(shake * 0.6));
     cam.lookAt(look.set(g.x * 0.82, g.y * 0.72 + 1.2, -26)); cam.rotateZ(-g.vx * 0.004);
     const fov = 58 + tall * 14 + (g.boost > 0 ? 20 : 0);

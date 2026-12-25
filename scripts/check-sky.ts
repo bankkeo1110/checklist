@@ -18,7 +18,7 @@ const IDLE: Pilot = { react: 60, err: 0, fire: 0, trick: 0, idle: true };
 
 function fly(p: Pilot, level: number, plane = PLANES[0]) {
   const g = newSky([], plane, level), n: Partial<Record<EvType, number>> = {}, gaps: number[] = [];
-  let dx = 0, dy = 0, lastEnd = 0, dry = 0;
+  let dx = 0, dy = 0, lastEnd = 0, dry = 0, top = 0;
   for (let f = 0; f < 600 * 60 && !g.over && !g.done; f++) {
     let scared = false;
     if (!p.idle && f % p.react === 0) {
@@ -34,6 +34,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0]) {
     }
     step(g, { dx, dy, fire: Math.random() < p.fire && g.foes.length > 0, roll: scared && Math.random() < p.trick * 8, blast: g.foes.length > 0 && Math.random() < p.trick });
     if (!g.ammo) dry += DT;
+    top = Math.max(top, g.form);
     for (const e of g.ev) {
       n[e.t] = (n[e.t] ?? 0) + 1;
       if (e.t === 'cleared' || e.t === 'escaped') lastEnd = g.t;
@@ -41,7 +42,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0]) {
     }
     sane(g);
   }
-  return { g, n, gaps, dry: dry / g.t };
+  return { g, n, gaps, top, dry: dry / g.t };
 }
 function sane(g: Sky) {
   if (![g.x, g.y, g.speed, g.score].every(Number.isFinite) || Math.abs(g.x) > BOUND_X || g.y < MIN_Y || g.y > MAX_Y) throw new Error('plane left the sky');
@@ -52,12 +53,12 @@ function sane(g: Sky) {
 }
 const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
-const wins: Record<string, number[]> = {}, seen = new Set<string>();
+const wins: Record<string, number[]> = {}, seen = new Set<string>(), tiers = new Set<number>();
 for (const [name, p] of [['vụng', KID], ['khá', HANDY], ['giỏi', PRO]] as const) {
   wins[name] = LEVELS.map((lv, l) => {
     const runs = Array.from({ length: RUNS }, () => fly(p, l)), won = runs.filter((r) => r.g.done);
     for (const r of runs) {
-      Object.keys(r.n).forEach((k) => seen.add(k));
+      Object.keys(r.n).forEach((k) => seen.add(k)); tiers.add(r.top);
       check(r.g.done || r.g.over, `${lv.name}: a flight never ended`);
       for (const gap of r.gaps) check(gap > FOE_EVERY - 0.1 && gap < FOE_EVERY + 22, `a foe came after ${gap.toFixed(1)}s of calm`);
     }
@@ -71,7 +72,9 @@ check(wins['khá'][0] >= 0.9 && wins['khá'][9] <= 0.6, 'a handy child should fi
 check(wins['giỏi'].every((w) => w >= 0.6), 'an expert must be able to finish every level');
 check(avg(wins['khá'].slice(0, 3)) > avg(wins['khá'].slice(7)) + 0.1 && avg(wins['vụng'].slice(0, 3)) > avg(wins['vụng'].slice(7)) + 0.4, 'the campaign does not get harder');
 check(Array.from({ length: 10 }, () => fly(IDLE, 0)).every((r) => r.g.over), 'doing nothing must not win');
-for (const k of ['boost', 'heart', 'form', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win']) check(seen.has(k), `"${k}" never happens`);
+for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win']) check(seen.has(k), `"${k}" never happens`);
+
+check(tiers.has(3), 'nobody ever reaches the third upgrade');
 
 // a beam always leaves time to get out from under it
 check(BEAM_WARN * 19 * 0.79 > 1.8 * 3, 'a beam burns before a slow plane can leave');

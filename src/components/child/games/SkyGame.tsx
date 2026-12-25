@@ -49,8 +49,8 @@ const hudOf = (g: Sky): Hud => ({
 function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
   switch (e.t) {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
-    case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH: ${FORMS[e.n].name.toUpperCase()}!`, small: `Bắn ${FORMS[e.n].missiles} tên lửa một lúc`, sec: 2.6 };
-    case 'revert': return { big: '🛩️ Trở lại hình dạng ban đầu', small: 'Tìm lõi năng lượng xanh để biến hình tiếp', sec: 2 };
+    case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Súng xoay tự bắn khi con ngắm trúng · 2 tên lửa một lúc', 'Đại bác vai, thêm giáp và cánh · 3 tên lửa một lúc', 'Cánh năng lượng, pháo điện từ · 4 tên lửa một lúc'][e.n], sec: 2.8 };
+    case 'revert': return { big: e.n ? `Hết năng lượng: còn cấp ${e.n}` : '🛩️ Trở lại nguyên bản', small: 'Nhặt lõi năng lượng xanh để lên cấp tiếp', sec: 2 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
     case 'mom': return { big: '👩 Mẹ lên máy bay!', small: `“Mẹ bay cùng ${who} nhé!” — mẹ đi cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây`, sec: 3.2 };
     case 'dad': return { big: '👨 Ba lên máy bay!', small: `“Để ba bắn phụ ${who}!” — ba đi cùng ${RIDE_SEC} giây, tự bắn thêm tên lửa`, sec: 3.2 };
@@ -73,7 +73,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
 }
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
   star: sfx.coin, boost: sfx.power, form: sfx.magic, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
-  foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile,
+  foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile, gun: sfx.gun,
   rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, burn: sfx.laser, win: () => { sfx.boom(); sfx.goal(); sfx.cheer(); },
 };
 
@@ -119,10 +119,16 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     try { setPlaneId(planeById(localStorage.getItem(PLANE_KEY)).id); } catch { /* storage blocked */ }
     const mine = preview ? { rate: LEVELS.map(() => 0), at: null } : loadProgress(pilot), next = mine.rate.indexOf(0);
     setProgress(mine); setLevel(mine.at?.level ?? (next < 0 ? 0 : next));
-    setPhotos(planePhotos());
+    setPhotos(planePhotos(PLANES.map((plane) => ({ plane, tier: 0 }))));
     setTouch(window.matchMedia('(pointer: coarse)').matches);
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [pilot, preview]);
+  // the chosen plane's three upgrades, photographed when first picked
+  useEffect(() => {
+    const shots = planePhotos([1, 2, 3].map((tier) => ({ plane: planeById(planeId), tier })));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- needs a WebGL context, so only after mount
+    if (shots) setPhotos((p) => ({ ...p, ...shots }));
+  }, [planeId]);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
   useEffect(() => { timeUp.current = secondsLeft !== null && secondsLeft <= 0; }, [secondsLeft]);
   usePauseWhenHidden(stage === 'play', useCallback(() => setPaused(true), []));
@@ -279,6 +285,17 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
           {gift > 0 && <p className="mx-auto mt-2 w-fit rounded-full bg-[#ffb01f] px-4 py-1 font-black text-[#171c33]">🎁 Ba mẹ tặng {pilot} {gift / 60} phút chơi!</p>}
           {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
           {photos ? <img src={photos[plane.id]} alt={plane.name} className="mx-auto aspect-[3/2] w-full max-w-md object-contain" /> : <div className="py-8 text-7xl">{plane.emoji}</div>}
+          {photos && (
+            <div className="mx-auto mb-3 grid max-w-lg grid-cols-3 gap-2">
+              {[1, 2, 3].map((n) => (
+                <div key={n} className="rounded-xl bg-black/30 p-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
+                  {photos[`${plane.id}-${n}`] && <img src={photos[`${plane.id}-${n}`]} alt="" className="aspect-[3/2] w-full object-contain" />}
+                  <p className="text-xs font-black">Cấp {n} · {FORMS[n].name}</p>
+                </div>
+              ))}
+            </div>
+          )}
           <p className="text-2xl font-black">{lv.emoji} Chặng {level + 1}: {lv.name}</p>
           <p className="font-semibold">{lv.blurb} · Trùm: {FOES[lv.boss.kind].emoji} {lv.boss.name}</p>
           {progress.at?.level === level && <p className="text-sm font-black">⏯️ Bay tiếp từ đợt {progress.at.wave + 1}</p>}
@@ -317,13 +334,14 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
               </button>
             ))}
           </div>
-          <p className="mt-2 text-center text-xs font-semibold text-gray-500">Máy bay nào cũng có 9 điểm sức mạnh. Khi biến hình, phản lực và tàu vũ trụ sẽ mang màu máy bay con chọn.</p>
+          <p className="mt-2 text-center text-xs font-semibold text-gray-500">Máy bay nào cũng có 9 điểm sức mạnh. Mỗi chiếc có 3 cấp biến hình riêng.</p>
         </div>
 
         <div className="grid grid-cols-1 gap-2 text-sm font-semibold text-gray-600 sm:grid-cols-2">
           {[
             ['🟠', 'Tăng tốc X2', `Nhanh gấp đôi, bất tử và nhân đôi điểm trong ${BOOST_SEC} giây.`],
-            ['🔷', 'Lõi năng lượng', 'Biến thành phản lực ✈️, nhặt thêm một lõi nữa thành tàu vũ trụ 🚀.'],
+            ['🔷', 'Lõi năng lượng', 'Mỗi lõi nâng máy bay lên một cấp biến hình, tối đa cấp 3. Mỗi cấp giữ được 60 giây.'],
+            ['🔫', 'Súng máy', 'Có từ biến hình cấp 1. Bay thẳng hàng với kẻ địch là súng tự bắn, không tốn tên lửa.'],
             ['🌌', 'Cổng Ngân Hà', 'Bay ra vũ trụ, mỗi chuyến ghé 4 hành tinh.'],
             ['👩', 'Đón mẹ', `Mẹ bay cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây.`],
             ['👨', 'Đón ba', `Ba bay cùng ${RIDE_SEC} giây, tự bắn thêm tên lửa khi có kẻ địch.`],
@@ -363,7 +381,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
             <div>
               <div className="text-lg leading-none sm:text-2xl" role="img" aria-label={`Còn ${hud.hp} trên ${MAX_HP} tim`}>{'❤️'.repeat(Math.max(0, hud.hp))}<span className="opacity-35 grayscale">{'❤️'.repeat(MAX_HP - Math.max(0, hud.hp))}</span></div>
               <div className="mt-1.5 w-fit rounded-lg bg-[#1f2048]/60 px-2 py-1">
-              <div className="text-sm font-black sm:text-base">{hud.form ? `${FORMS[hud.form].emoji} ${FORMS[hud.form].name}` : `${plane.emoji} ${plane.name}`}</div>
+              <div className="text-sm font-black sm:text-base">{plane.emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
               <div className="text-sm font-black sm:text-base">🧑‍✈️ {pilot}{hud.mom > 0 && ` · 👩 ${hud.mom}s`}{hud.dad > 0 && ` · 👨 ${hud.dad}s`}</div>
               {hud.form > 0 && <Bar pct={(hud.formT / FORM_SEC) * 100} color="#5ff2ff" />}
               </div>

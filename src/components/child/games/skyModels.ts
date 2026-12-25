@@ -78,6 +78,50 @@ export function armor(color: string): THREE.Material {
   return mats.get(k)!;
 }
 
+// ── surfaces with detail drawn in the shader, so there is still nothing to download ──
+/** `code` edits diffuseColor / roughnessFactor and may use vObj, the point on the untouched model. */
+function detail(m: THREE.MeshStandardMaterial, key: string, code: string) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObj; float hsh(vec2 p){ return fract(sin(dot(p, vec2(12.7, 78.2))) * 4375.5); }')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n{ ${code} }`);
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+let env: THREE.Texture | null = null;
+/** What polished metal reflects; set once per renderer, before the first frame. */
+export function setReflections(t: THREE.Texture | null) {
+  env = t;
+  for (const [k, m] of mats) if (k.startsWith('metal')) { (m as THREE.MeshStandardMaterial).envMap = t; m.needsUpdate = true; }
+}
+/** Aircraft skin: reflective, riveted panels with worn edges. */
+export function metal(color: string): THREE.Material {
+  const k = `metal${color}`;
+  if (!mats.has(k)) mats.set(k, detail(new THREE.MeshStandardMaterial({ color, metalness: 0.62, roughness: 0.36, side: THREE.DoubleSide, flatShading: true, envMap: env, envMapIntensity: 1.15 }), 'metal', `
+    vec3 gn = abs(normalize(cross(dFdx(vObj), dFdy(vObj))));
+    vec2 q = (gn.y > gn.x && gn.y > gn.z ? vObj.zx : gn.x > gn.z ? vObj.zy : vObj.yx) / vec2(.95, .5);
+    vec2 wd = fwidth(q); q.x += hsh(vec2(floor(q.y), 3.)) * .9;
+    vec2 cell = floor(q), f = abs(fract(q) - .5) * 2.; float far = 1. - smoothstep(.1, .5, max(wd.x, wd.y));
+    float seam = max(smoothstep(.955, .985, f.x), smoothstep(.93, .97, f.y)) * far, rivet = (1. - smoothstep(.05, .09, length(f - .8))) * far, tone = hsh(cell);
+    diffuseColor.rgb *= (.92 + .15 * tone) * (1. - seam * .42);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8), rivet * .22);
+    roughnessFactor = clamp(roughnessFactor + (tone - .5) * .22 + seam * .3, .1, 1.);`));
+  return mats.get(k)!;
+}
+/** Beast skin: overlapping scales, darker between them. */
+export function hide(color: string): THREE.Material {
+  const k = `hide${color}`;
+  if (!mats.has(k)) mats.set(k, detail(new THREE.MeshStandardMaterial({ color, metalness: 0.12, roughness: 0.5 }), 'hide', `
+    vec2 q = vec2(atan(vObj.x, vObj.y) * 3.2, vObj.z * 6.5); q.x += mod(floor(q.y), 2.) * .5;
+    vec2 cell = floor(q), f = fract(q) - .5; float d = length(f * vec2(1., .9) + vec2(0., .18)), far = 1. - smoothstep(.25, .8, max(fwidth(q.y), fwidth(vObj.z * 6.5)));
+    float edge = smoothstep(.36, .56, d) * far, tone = hsh(cell);
+    diffuseColor.rgb *= (.78 + .36 * tone) * (1. - edge * .55); diffuseColor.rgb += (1. - smoothstep(0., .3, d)) * .07 * far;
+    roughnessFactor = mix(roughnessFactor, .85, edge);`));
+  return mats.get(k)!;
+}
+
 export type Who = 'pilot' | 'mom' | 'dad';
 const GEAR: Record<Who, [helmet: string, stripe: string, suit: string]> = { pilot: ['#2c3347', '#ff4a2e', '#3b4254'], mom: ['#e8437f', '#ffffff', '#4a3350'], dad: ['#2563c9', '#ffd23f', '#2b3a55'] };
 /** Head and shoulders of somebody in a flight helmet; `whole` adds arms and legs. Faces -z. */
@@ -146,7 +190,7 @@ export function buildItem(kind: ItemKind): THREE.Group {
     return g;
   }
   if (kind === 'ammo') { // an open crate bristling with missiles
-    const green = armor('#4d6b2f'), lid = armor('#26331a');
+    const green = metal('#6b8f45'), lid = metal('#3a4a2a');
     part(g, box(), green, [0, -0.5, 0], [2.1, 1, 1.4]);
     for (const x of [-0.8, 0.8]) part(g, box(), lid, [x, -0.5, 0], [0.2, 1.08, 1.48]);
     part(g, box(), mat('#ffd23f', 0.6), [0, -0.5, 0.72], [0.9, 0.36, 0.05]); part(g, box(), mat('#ffd23f', 0.6), [0, -0.5, -0.72], [0.9, 0.36, 0.05]);
@@ -213,12 +257,16 @@ export function buildShot(from: FoeKind): THREE.Group {
 export interface FoeModel { root: THREE.Group; animate: (t: number) => void; tail?: THREE.Object3D[] }
 
 function eye(to: THREE.Object3D, p: V3, r: number, iris = '#ffe14a') {
-  part(to, ball(), mat(iris, 0.9), p, r);
-  part(to, ball(), mat('#1a1022'), [p[0] * 0.94, p[1], p[2] + r * 0.62], [r * 0.32, r * 0.62, r * 0.5]);
+  // narrow, slanted and under a heavy brow: angry, not cute
+  const s = Math.sign(p[0]) || 1;
+  part(to, ball(), mat('#160b14'), p, [r * 1.25, r * 0.95, r * 0.9], [0, 0, s * 0.4]);
+  part(to, ball(), mat(iris, 1.5), [p[0], p[1] - r * 0.05, p[2] + r * 0.35], [r * 1.02, r * 0.52, r * 0.7], [0, 0, s * 0.4]);
+  part(to, ball(), mat('#0a0508'), [p[0] * 0.95, p[1] - r * 0.05, p[2] + r * 0.88], [r * 0.15, r * 0.46, r * 0.25]);
+  part(to, box(), mat('#1f1018'), [p[0], p[1] + r * 0.72, p[2] + r * 0.45], [r * 2.5, r * 0.5, r * 1.1], [0.25, 0, s * 0.48]);
 }
 
 function ptero(): FoeModel {
-  const root = new THREE.Group(), skin = mat('#c2683a'), belly = mat('#ffd9a0'), web = mat('#e8925a');
+  const root = new THREE.Group(), skin = hide('#7a3b2a'), belly = hide('#c99a63'), web = hide('#a8472e');
   part(root, ball(), skin, [0, 0, 0], [0.75, 0.65, 1.4]);
   part(root, ball(), belly, [0, -0.2, 0.2], [0.6, 0.5, 1.15]);
   const head = new THREE.Group(); head.position.set(0, 0.7, 1.35); root.add(head);
@@ -237,14 +285,15 @@ function ptero(): FoeModel {
 }
 
 function dragon(): FoeModel {
-  const root = new THREE.Group(), red = mat('#d8362f'), gold = mat('#ffc23d', 0.15), cream = mat('#ffe9bd');
+  const root = new THREE.Group(), red = hide('#b3221f'), gold = mat('#e8a52a', 0.25), cream = hide('#d9b888');
   const head = new THREE.Group(); root.add(head);
   part(head, ball(), red, [0, 0.1, 0], [1.35, 1.15, 1.5]);
   part(head, ball(), red, [0, -0.1, 1.5], [0.9, 0.6, 1.1]);
   for (const s of [-1, 1]) {
     part(head, ball(), mat('#8e1f22'), [s * 0.36, 0.28, 2.4], 0.15);
     eye(head, [s * 0.72, 0.72, 0.95], 0.4);
-    part(head, box(), gold, [s * 0.75, 1.2, 1], [0.8, 0.16, 0.25], [0, 0, s * 0.45]);
+    for (let i = 0; i < 3; i++) part(head, cone(), mat('#f4e6cf'), [s * (0.28 + i * 0.2), -0.5, 2.35 - i * 0.35], [0.09, 0.42, 0.09], [Math.PI, 0, 0]);
+    for (let i = 0; i < 3; i++) part(head, cone(), gold, [s * (1.2 + i * 0.1), 0.5 - i * 0.45, -0.7], [0.18, 1.1, 0.18], [-1.1, 0, -s * (0.9 + i * 0.35)]);
     part(head, cone(), cream, [s * 0.75, 1.65, -0.5], [0.24, 1.9, 0.24], [-0.7, 0, -s * 0.35]);
     part(head, cone(), cream, [s * 1.05, 1.9, -1], [0.14, 0.9, 0.14], [-0.2, 0, -s * 1]);
     part(head, cone(), gold, [s * 1.45, 0, -0.4], [0.4, 1.7, 0.2], [0, 0, -s * 1.9]);
@@ -257,7 +306,7 @@ function dragon(): FoeModel {
   part(jaw, cone(), gold, [0, -0.7, 1.4], [0.3, 0.9, 0.2], [Math.PI, 0, 0]);
   const tail = Array.from({ length: 16 }, (_, i) => {
     const s = new THREE.Group(), r = 1.15 * (1 - i / 18) * (i ? 1 : 0.9);
-    part(s, ball(), i % 2 ? mat('#b92a2a') : red, [0, 0, 0], [r, r, r * 1.15]);
+    part(s, ball(), i % 2 ? hide('#8f1a1c') : red, [0, 0, 0], [r, r, r * 1.15]);
     part(s, ball(), cream, [0, -r * 0.35, 0], [r * 0.75, r * 0.75, r]);
     part(s, cone(), gold, [0, r * 1.15, 0], [r * 0.25, r * 0.9, r * 0.5], [-0.4, 0, 0]);
     if (i === 3 || i === 9) for (const k of [-1, 1]) part(s, cone(), gold, [k * r, -r * 0.8, 0.3], [0.22, 1.3, 0.22], [Math.PI - 0.5, 0, k * 0.4]);
@@ -268,7 +317,7 @@ function dragon(): FoeModel {
 }
 
 function monster(): FoeModel {
-  const root = new THREE.Group(), fluff = mat('#5a4a86'), dark = mat('#41346a');
+  const root = new THREE.Group(), fluff = hide('#4a3a74'), dark = hide('#2f2450');
   part(root, blobGeo(3), fluff, [0, 0, 0], [2.6, 2.2, 2]);
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
@@ -276,7 +325,6 @@ function monster(): FoeModel {
   }
   for (const s of [-1, 1]) {
     eye(root, [s * 0.95, 0.55, 1.6], 0.68, '#7dffb0');
-    part(root, box(), mat('#2b2147'), [s * 0.95, 1.3, 2], [1.3, 0.26, 0.3], [0, 0, s * 0.35]);
     part(root, cone(), mat('#ffd23f', 0.4), [s * 1.35, 2.5, 0], [0.36, 1.5, 0.36], [0, 0, -s * 0.4]);
   }
   part(root, ball(), mat('#2b1238'), [0, -0.7, 1.7], [1.05, 0.5, 0.35]);
@@ -298,7 +346,7 @@ function monster(): FoeModel {
 
 /** Giant octopus: armoured brow, burning eyes and eight tentacles that curl towards the plane. */
 function octopus(): FoeModel {
-  const root = new THREE.Group(), skin = mat('#8e1f4f'), dark = mat('#4d0f33'), pad = mat('#ff9ab0', 0.15), spot = mat('#ff5a3d', 0.8);
+  const root = new THREE.Group(), skin = hide('#8e1f4f'), dark = hide('#4d0f33'), pad = mat('#ff9ab0', 0.15), spot = mat('#ff5a3d', 0.8);
   part(root, ball(), skin, [0, 1.5, -0.5], [1.9, 2.2, 1.9], [-0.25, 0, 0]);
   part(root, ball(), skin, [0, 0, 0.1], [1.55, 1.1, 1.4]);
   for (const [x, y, z, r] of [[-0.9, 2.6, 0.75, 0.24], [0.6, 3, 0.55, 0.3], [1.2, 2.1, 0.75, 0.2], [-0.2, 2.2, 1.3, 0.17], [-1.4, 1.7, 0.6, 0.18]]) part(root, ball(), spot, [x, y, z], [r, r, r * 0.5]);
@@ -327,7 +375,7 @@ function octopus(): FoeModel {
 
 /** Alien saucer: spiked rim, spinning lights and a black-eyed pilot under the dome. */
 function alien(): FoeModel {
-  const root = new THREE.Group(), steel = armor('#59627a'), dark = armor('#232838'), lime = mat('#5dff6a', 1.5), skin = mat('#7fd67a');
+  const root = new THREE.Group(), steel = metal('#8a95b0'), dark = metal('#39415a'), lime = mat('#5dff6a', 1.5), skin = mat('#7fd67a');
   const disc = (y: number, r0: number, r1: number, h: number, m: THREE.Material) => part(root, geo(`disc${r0}-${r1}`, () => new THREE.CylinderGeometry(r0, r1, 1, 16)), m, [0, y, 0], [1, h, 1]);
   disc(0.22, 1.05, 2.5, 0.5, steel); disc(-0.2, 2.5, 1.2, 0.4, dark); disc(-0.55, 0.9, 0.45, 0.35, steel);
   part(root, ring(0.045), lime, [0, 0, 0], 2.5, [HALF, 0, 0]);

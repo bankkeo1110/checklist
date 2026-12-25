@@ -1,7 +1,7 @@
-// The child's ten fighters, plus the supersonic jet and the starship each one turns into. All look towards -z.
+// The child's ten fighters and the three upgrades of each. All look towards -z.
 import * as THREE from 'three';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
-import { armor, ball, box, buildAviator, cone, geo, loft, mat, part, ring, tube, type V3 } from './skyModels';
+import { ball, box, buildAviator, cone, geo, loft, mat, metal, part, ring, setReflections, tube, type V3 } from './skyModels';
 
 export interface Plane { root: THREE.Group; flames: THREE.Mesh[]; /** rotors, reactors, plumes */ move?: (t: number) => void }
 
@@ -30,7 +30,7 @@ function missile(to: THREE.Object3D, x: number, y: number, z: number, tip: strin
   for (const r of [0.78, -0.78]) part(to, box(), mat(DARK), [x, y, z + len / 2 - 0.12], [0.46, 0.03, 0.2], [0, 0, r]);
 }
 function gun(to: THREE.Object3D, x: number, y: number, z: number, len: number, glow: string, r = 0.07) {
-  part(to, tube(), armor(DARK), [x, y, z], [r, len, r], [HALF, 0, 0]);
+  part(to, tube(), metal(DARK), [x, y, z], [r, len, r], [HALF, 0, 0]);
   part(to, tube(), mat(glow, 1.4), [x, y, z - len / 2], [r * 1.3, 0.1, r * 1.3], [HALF, 0, 0]);
 }
 /** Tinted canopy with the pilot's helmet inside. */
@@ -42,15 +42,15 @@ function cockpit(to: THREE.Object3D, y: number, z: number, tint = '#5fd4ff', k =
 type Flame = (x: number, y: number, z: number, r: number, k: number, color: string) => void;
 /** Heavy nozzle with a hot core; the flame grows on boost. */
 function engine(to: THREE.Object3D, flame: Flame, x: number, y: number, z: number, r: number, color: string, k = 0.5) {
-  part(to, geo('nozzle', () => new THREE.CylinderGeometry(0.82, 1, 1, 10, 1, true)), armor('#3a3f4e'), [x, y, z - r * 0.5], [r * 1.18, r * 1.5, r * 1.18], [HALF, 0, 0]);
-  part(to, ring(0.12), armor(DARK), [x, y, z + r * 0.2], r);
+  part(to, geo('nozzle', () => new THREE.CylinderGeometry(0.82, 1, 1, 10, 1, true)), metal('#3a3f4e'), [x, y, z - r * 0.5], [r * 1.18, r * 1.5, r * 1.18], [HALF, 0, 0]);
+  part(to, ring(0.12), metal(DARK), [x, y, z + r * 0.2], r);
   flame(x, y, z, r * 0.8, k, color);
 }
 
 type Build = (root: THREE.Group, c: PlaneDef, flame: Flame) => Plane['move'] | void;
 const BUILD: Record<string, Build> = {
   'chim-ung': (root, c, flame) => {
-    const main = armor(c.main), acc = armor(c.accent), trim = armor(c.trim), dark = armor(DARK);
+    const main = metal(c.main), acc = metal(c.accent), trim = metal(c.trim), dark = metal(DARK);
     hull(root, 'ung', [[-3.1, 0.03, 0.03, -0.08], [-2.2, 0.27, 0.24], [-1, 0.5, 0.42], [0.5, 0.78, 0.46], [1.9, 0.72, 0.36]], main);
     hull(root, 'ung-nose', [[-3.12, 0.035, 0.035, -0.08], [-2.5, 0.2, 0.17, -0.02]], dark);
     pair(root, 'ung-wing', [[0.4, 0, -0.7, 1.7, 0.16], [1.7, -0.02, 0.35, 1.75, 0.09], [3.2, -0.06, 1.35, 1.8, 0.03]], main);
@@ -63,7 +63,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'ong-bap-cay': (root, c, flame) => {
-    const main = armor(c.main), dark = armor(c.accent), steel = armor(c.trim);
+    const main = metal(c.main), dark = metal(c.accent), steel = metal(c.trim);
     hull(root, 'ong', [[-2.3, 0.18, 0.16], [-1.7, 0.42, 0.38], [-0.4, 0.62, 0.52], [0.7, 0.66, 0.56], [1.5, 0.5, 0.42]], main);
     for (const [z, w] of [[-0.05, 0.67], [0.5, 0.7], [1.05, 0.65]]) hull(root, `ong-band${z}`, [[z, w, w * 0.86], [z + 0.26, w, w * 0.86]], dark);
     // insect wings: a long pair raised in front, a short pair drooping behind
@@ -78,7 +78,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'ca-map-thep': (root, c, flame) => {
-    const main = armor(c.main), belly = armor(c.trim), dark = armor(DARK);
+    const main = metal(c.main), belly = metal(c.trim), dark = metal(DARK);
     hull(root, 'map', [[-3, 0.14, 0.14, 0.08], [-2.4, 0.42, 0.36, 0.06], [-1.2, 0.66, 0.56], [0.4, 0.74, 0.58], [1.6, 0.46, 0.4, 0.05], [2.3, 0.26, 0.26, 0.08]], main);
     hull(root, 'map-belly', [[-2.5, 0.3, 0.24, -0.16], [-1.2, 0.56, 0.44, -0.2], [0.4, 0.62, 0.44, -0.22], [1.5, 0.34, 0.26, -0.12]], belly);
     hull(root, 'map-mouth', [[-2.78, 0.24, 0.1, -0.12], [-2.2, 0.46, 0.14, -0.15], [-1.5, 0.62, 0.1, -0.12]], mat('#8f1218', 0.15));
@@ -101,14 +101,14 @@ const BUILD: Record<string, Build> = {
   },
 
   'bong-ma': (root, c, flame) => {
-    const main = armor(c.main), panel = armor(c.trim);
+    const main = metal(c.main), panel = metal(c.trim);
     pair(root, 'ma-wing', [[0, 0, -2.5, 1.25, 0.42], [0.85, 0, -1.45, 1.75, 0.3], [1.9, -0.02, -0.15, 1.2, 0.13], [3.6, -0.06, 1.85, 2.2, 0.03]], main);
     pair(root, 'ma-panel', [[0.45, 0.17, -1.35, 0.9, 0.2], [1.25, 0.1, -0.45, 0.9, 0.12]], panel);
     both((s) => {
       // violet light runs along the leading edge
       const a = new THREE.Vector3(s * 0.12, 0.03, -2.42), b = new THREE.Vector3(s * 1.9, 0.02, -0.2), d = new THREE.Vector3(s * 3.55, -0.04, 1.8);
       for (const [p, q] of [[a, b], [b, d]]) { const o = bar(root, c.accent, [0, 0, 0], [0.07, 0.07, p.distanceTo(q)], [0, 0, 0], 1.8); o.position.copy(p).add(q).multiplyScalar(0.5); o.lookAt(q); }
-      part(root, box(), armor(DARK), [s * 0.72, 0.3, -0.25], [0.5, 0.2, 0.8], [0.18, -s * 0.2, 0]);
+      part(root, box(), metal(DARK), [s * 0.72, 0.3, -0.25], [0.5, 0.2, 0.8], [0.18, -s * 0.2, 0]);
       bar(root, c.accent, [s * 0.72, 0.32, -0.64], [0.4, 0.07, 0.05], [0, -s * 0.2, 0], 1.6);
       engine(root, flame, s * 0.72, 0.12, 1.65, 0.25, '#b46bff', 0.55);
       bar(root, c.accent, [s * 1.35, 0.13, 0.75], [0.62, 0.04, 0.06], [0, -s * 0.5, 0]);
@@ -118,7 +118,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'hac-long': (root, c, flame) => {
-    const main = armor(c.main), dark = armor(c.trim), bone = armor('#cfd6c4');
+    const main = metal(c.main), dark = metal(c.trim), bone = metal('#cfd6c4');
     hull(root, 'long', [[-1.7, 0.34, 0.32, 0.05], [-0.6, 0.62, 0.52], [0.5, 0.7, 0.52], [1.6, 0.44, 0.36], [2.3, 0.2, 0.2]], main);
     // the head: long snout, open jaw, horns swept back
     hull(root, 'long-head', [[-3.05, 0.14, 0.12, 0.06], [-2.5, 0.32, 0.24, 0.1], [-1.9, 0.44, 0.36, 0.14], [-1.4, 0.36, 0.32, 0.08]], main);
@@ -143,7 +143,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'bo-cap': (root, c, flame) => {
-    const main = armor(c.main), dark = armor(c.trim), acc = mat(c.accent, 1.2);
+    const main = metal(c.main), dark = metal(c.trim), acc = mat(c.accent, 1.2);
     hull(root, 'cap', [[-2.3, 0.2, 0.18, -0.12], [-1.6, 0.42, 0.42, -0.02], [-0.3, 0.6, 0.62], [0.9, 0.56, 0.52, 0.04], [1.6, 0.26, 0.28, 0.12]], main);
     // the tail arches up over the body like a sting
     const tail: [number, number][] = [[0.15, 1.5], [0.35, 2.1], [0.75, 2.6], [1.3, 2.85]];
@@ -168,13 +168,13 @@ const BUILD: Record<string, Build> = {
   },
 
   'phao-dai': (root, c, flame) => {
-    const main = armor(c.main), dark = armor(c.trim), acc = armor(c.accent);
+    const main = metal(c.main), dark = metal(c.trim), acc = metal(c.accent);
     hull(root, 'dai', [[-2.5, 0.36, 0.3, -0.05], [-1.9, 0.68, 0.56], [0, 0.92, 0.68], [1.5, 0.84, 0.6], [2.2, 0.5, 0.42]], main);
     hull(root, 'dai-plate', [[-1.7, 0.5, 0.14, 0.52], [0.2, 0.62, 0.18, 0.62], [1.6, 0.5, 0.14, 0.54]], dark);
     pair(root, 'dai-wing', [[0.6, 0.05, -0.8, 1.35, 0.26], [2.1, 0.05, -0.35, 1.2, 0.18], [3.5, 0.08, 0.35, 1.05, 0.06]], main);
     pair(root, 'dai-mark', [[2.75, 0.06, 0, 1.12, 0.15], [3.05, 0.07, 0.14, 1.1, 0.12]], acc);
     both((s) => {
-      for (const x of [1.35, 2.4]) { part(root, geo('pod', () => new THREE.CylinderGeometry(1, 1, 1, 8)), dark, [s * x, -0.08, 0.05], [0.36, 1.9, 0.36], [HALF, 0, 0]); part(root, ring(0.12), acc, [s * x, -0.08, -0.9], 0.33); part(root, ball(), armor('#0b0d14'), [s * x, -0.08, -0.85], [0.28, 0.28, 0.1]); engine(root, flame, s * x, -0.08, 1.15, 0.33, '#ffb03d', 0.42); }
+      for (const x of [1.35, 2.4]) { part(root, geo('pod', () => new THREE.CylinderGeometry(1, 1, 1, 8)), dark, [s * x, -0.08, 0.05], [0.36, 1.9, 0.36], [HALF, 0, 0]); part(root, ring(0.12), acc, [s * x, -0.08, -0.9], 0.33); part(root, ball(), metal('#0b0d14'), [s * x, -0.08, -0.85], [0.28, 0.28, 0.1]); engine(root, flame, s * x, -0.08, 1.15, 0.33, '#ffb03d', 0.42); }
       for (const x of [0.95, 1.85, 2.9]) missile(root, s * x, -0.52, 0.1, '#ff3b2e', 1.35);
       gun(root, s * 0.42, 0.1, -2.7, 1.1, c.accent, 0.09);
     });
@@ -186,7 +186,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'tia-chop': (root, c, flame) => {
-    const main = armor(c.main), blue = armor(c.accent), dark = armor(c.trim);
+    const main = metal(c.main), blue = metal(c.accent), dark = metal(c.trim);
     hull(root, 'chop', [[-4, 0.02, 0.02, -0.06], [-2.6, 0.17, 0.15, -0.02], [-1.2, 0.34, 0.32], [0.6, 0.44, 0.38], [1.9, 0.5, 0.4]], main);
     hull(root, 'chop-nose', [[-4.02, 0.025, 0.025, -0.06], [-3.1, 0.12, 0.11, -0.03]], blue);
     pair(root, 'chop-wing', [[0.2, -0.05, -1.9, 1.8, 0.09], [0.75, -0.05, -0.2, 1.85, 0.09], [2.3, -0.08, 1.45, 2.15, 0.02]], main);
@@ -201,7 +201,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'phuong-hoang': (root, c, flame) => {
-    const main = armor(c.main), gold = armor(c.accent), dark = armor(c.trim);
+    const main = metal(c.main), gold = metal(c.accent), dark = metal(c.trim);
     hull(root, 'hoang', [[-1.9, 0.22, 0.2, 0.05], [-0.9, 0.5, 0.42], [0.5, 0.62, 0.44], [1.7, 0.42, 0.34]], main);
     hull(root, 'hoang-beak', [[-3.2, 0.02, 0.03, -0.14], [-2.5, 0.16, 0.16, 0.02], [-1.7, 0.32, 0.27, 0.08]], gold);
     // swept forward, finished with separate steel feathers
@@ -218,7 +218,7 @@ const BUILD: Record<string, Build> = {
   },
 
   'than-sam': (root, c, flame) => {
-    const main = armor(c.main), dark = armor(c.trim), volt = mat(c.accent, 1.8);
+    const main = metal(c.main), dark = metal(c.trim), volt = mat(c.accent, 1.8);
     hull(root, 'sam', [[-1.9, 0.2, 0.18], [-1, 0.5, 0.42], [0.5, 0.62, 0.5], [1.8, 0.42, 0.36]], dark);
     hull(root, 'sam-plate', [[-1.8, 0.26, 0.12, 0.12], [-0.4, 0.5, 0.18, 0.32], [1.3, 0.42, 0.16, 0.36]], main);
     both((s) => {
@@ -239,61 +239,124 @@ const BUILD: Record<string, Build> = {
   },
 };
 
-export function buildPlane(form: 0 | 1 | 2, c: PlaneDef = PLANES[0]): Plane {
+/** Where the upgrades bolt on, and the shape of the energy wings that only the last one grows. */
+interface Kit {
+  /** Wing hardpoint near the tip. */ wing: V3;
+  /** Muzzle beside the nose. */ nose: V3;
+  /** Height of the spine and z of the tail. */ top: number; back: number;
+  energy: { secs: Sec[]; tilts: number[] };
+}
+const KIT: Record<string, Kit> = {
+  'chim-ung': { wing: [2.6, -0.1, 0.9], nose: [0.46, -0.06, -1.5], top: 0.42, back: 2.05, energy: { secs: [[0, 0, -0.3, 0.6, 0.05], [2.6, 0.2, 0.9, 1.5, 0.03], [4.4, 0.5, 2.3, 2.4, 0.01]], tilts: [0.35, 0.7, 1.05] } },
+  'ong-bap-cay': { wing: [2.4, 0.82, 0.55], nose: [0.56, -0.12, -1.3], top: 0.5, back: 1.75, energy: { secs: [[0, 0, -0.2, 0.3, 0.05], [1.6, 0.1, -0.6, 1, 0.04], [3.6, 0.2, -0.2, 1.4, 0.03], [4.5, 0.25, 0.6, 0.9, 0.01]], tilts: [0.62, 0.2, -0.3] } },
+  'ca-map-thep': { wing: [2.7, -0.16, 0.7], nose: [0.86, 0.12, -1.1], top: 0.55, back: 1.9, energy: { secs: [[0, 0, -0.7, 0.9, 0.06], [1.8, 0.2, 0.5, 1.5, 0.04], [3.2, 0.4, 2.2, 2.4, 0.01]], tilts: [0.75, 0.2, -0.65] } },
+  'bong-ma': { wing: [2.3, 0.02, 0.8], nose: [0.55, 0.02, -1.5], top: 0.36, back: 1.65, energy: { secs: [[0.6, 0, -0.9, 0.3, 0.05], [3.4, 0, 1.1, 1.6, 0.03], [4.8, 0, 2.8, 2.9, 0.01]], tilts: [0.55, 0.22, -0.25] } },
+  'hac-long': { wing: [2.1, 0.5, 0.3], nose: [0.62, -0.2, -1.4], top: 0.5, back: 1.95, energy: { secs: [[0, 0, -0.2, 1.3, 0.05], [1.8, 0.9, -0.6, 0.5, 0.04], [3, 0.8, 0.5, 1.6, 0.03], [4.8, 0.5, 2.1, 2.3, 0.01]], tilts: [0.75, 0.25, -0.45] } },
+  'bo-cap': { wing: [1.6, -0.02, 0.1], nose: [0.66, -0.36, -1.1], top: 0.4, back: 1.2, energy: { secs: [[0, 0, -0.3, 0.5, 0.05], [1.7, 0.1, -1.3, -0.3, 0.05], [2.1, 0.1, -3, -2.2, 0.04], [1.2, 0.1, -4, -3.8, 0.01]], tilts: [-0.12, 0.4, -0.6] } },
+  'phao-dai': { wing: [3, 0.14, 0.4], nose: [0.8, -0.1, -1.8], top: 0.75, back: 2.1, energy: { secs: [[0.2, 0, -1.3, 1.3, 0.06], [2.6, 0.1, -1.1, 1.1, 0.05], [3.8, 0.1, -0.4, 0.4, 0.01]], tilts: [0.95, 0.4, -0.55] } },
+  'tia-chop': { wing: [1.7, -0.02, 1.3], nose: [0.4, -0.06, -1.6], top: 0.35, back: 2.15, energy: { secs: [[0, 0, -0.1, 0.6, 0.05], [1.1, 0, 1.2, 1.8, 0.04], [1.3, 0, 0.3, 1, 0.04], [2.8, 0, 2, 2.5, 0.03], [3, 0, 1.2, 1.7, 0.03], [4.6, 0, 3.2, 3.3, 0.01]], tilts: [0.25, 0.7, -0.35] } },
+  'phuong-hoang': { wing: [2.2, 0.3, -0.5], nose: [0.6, 0.02, -0.9], top: 0.42, back: 1.85, energy: { secs: [[0, 0, -0.3, 0.6, 0.05], [2.2, 0.5, -1.3, -0.1, 0.04], [4.8, 1.2, -3, -2.8, 0.01]], tilts: [0.15, 0.5, 0.85] } },
+  'than-sam': { wing: [2.5, 0.4, 0.7], nose: [0.62, -0.16, -1.2], top: 0.42, back: 1.9, energy: { secs: [[0.4, 0, -0.5, 0.4, 0.06], [3.6, 0.2, -1.3, -0.9, 0.04], [5, 0.3, -1.9, -1.8, 0.01]], tilts: [0.6, 1, -0.4] } },
+};
+const GOLD = '#f0b63a';
+
+/** Bolts tier 1–3 onto a finished plane. Returns what moves. */
+function upgrade(root: THREE.Group, c: PlaneDef, tier: number, flame: Flame): (t: number) => void {
+  const k = KIT[c.id], [wx, wy, wz] = k.wing, main = metal(c.main), dark = metal('#2a3044'), gold = metal(GOLD), spin: THREE.Object3D[] = [], waves: THREE.Object3D[] = [];
+  // 1 · firepower: rotary cannons beside the nose, missile racks, lit wing tips
+  both((s) => {
+    const gat = new THREE.Group(); gat.position.set(s * k.nose[0], k.nose[1], k.nose[2]); root.add(gat); spin.push(gat);
+    for (let i = 0; i < 6; i++) part(gat, tube(), dark, [Math.cos(i * 1.047) * 0.11, Math.sin(i * 1.047) * 0.11, -0.7], [0.042, 1.7, 0.042], [HALF, 0, 0]);
+    for (const z of [-1.4, -0.75]) part(gat, tube(), gold, [0, 0, z], [0.18, 0.09, 0.18], [HALF, 0, 0]);
+    part(gat, tube(), mat(c.accent, 1.8), [0, 0, -1.56], [0.07, 0.05, 0.07], [HALF, 0, 0]);
+    hull(root, 'kit-drum', [[-0.35, 0.16, 0.16], [0.1, 0.27, 0.25], [0.8, 0.22, 0.22], [1.15, 0.06, 0.08]], main, [s * k.nose[0], k.nose[1], k.nose[2]]);
+    for (const f of [0.5, 0.78]) {
+      part(root, box(), dark, [s * wx * f, wy - 0.2, wz], [0.12, 0.34, 0.9]);
+      for (const o of [-0.17, 0.17]) missile(root, s * wx * f + o, wy - 0.42, wz - 0.1, '#ff3b2e', 1.35);
+    }
+    part(root, blade('kit-winglet', [[-0.45, 0, 0.1, 0.5, 0.02], [0, 0, -0.45, 0.6, 0.07], [0.95, 0, 0.45, 0.85, 0.02]]), metal(c.accent), [s * (wx + 0.45), wy, wz + 0.25], 1, [0, 0, HALF - s * 0.22]);
+    bar(root, c.accent, [s * (wx + 0.5), wy + 0.1, wz + 0.2], [0.06, 0.1, 0.8], [0, 0, 0], 2);
+  });
+  if (tier >= 2) { // 2 · heavy armour: long shoulder cannons, plated flanks, a second pair of wings, two more engines
+    both((s) => {
+      const x = s * 1.62, y = wy + 0.42;
+      hull(root, 'kit-breech', [[-0.6, 0.2, 0.17], [0, 0.32, 0.27], [0.9, 0.3, 0.26], [1.3, 0.15, 0.14]], main, [x, y, 0.35]);
+      for (const o of [-0.13, 0.13]) { part(root, tube(), dark, [x + o, y, -1.1], [0.085, 2.3, 0.085], [HALF, 0, 0]); part(root, tube(), gold, [x + o, y, -2.2], [0.13, 0.26, 0.13], [HALF, 0, 0]); part(root, tube(), mat(c.accent, 2), [x + o, y, -2.35], [0.09, 0.05, 0.09], [HALF, 0, 0]); }
+      part(root, box(), gold, [x, y + 0.02, -0.15], [0.62, 0.1, 0.16]);
+      hull(root, 'kit-plate', [[-1.2, 0.05, 0.16], [-0.4, 0.13, 0.36], [0.7, 0.14, 0.38], [1.4, 0.05, 0.2]], main, [s * 0.92, 0.02, 0.35]);
+      bar(root, c.accent, [s * 1.05, 0.06, 0.4], [0.05, 0.09, 1.3], [0, 0, 0], 1.7);
+      engine(root, flame, s * 1.05, 0.2, k.back + 0.1, 0.27, '#5fe0ff', 0.75);
+    });
+    pair(root, 'kit-upper', [[0.35, 0, -0.3, 0.9, 0.11], [1.5, 0.1, 0.5, 1.2, 0.06], [2.5, 0.2, 1.35, 1.6, 0.02]], main, [0.1, k.top * 0.75, 0.45], 0.5);
+    pair(root, 'kit-upper-edge', [[1.5, 0.13, 0.46, 0.72, 0.06], [2.54, 0.23, 1.32, 1.46, 0.03]], gold, [0.1, k.top * 0.75, 0.45], 0.5);
+  }
+  if (tier >= 3) { // 3 · ultimate: wings of light, a railgun under the keel, a spinning reactor halo
+    const dim = new THREE.Color(c.accent).getHSL({ h: 0, s: 0, l: 0 }).l < 0.25; // a dark accent cannot glow
+    const light = new THREE.MeshBasicMaterial({ color: new THREE.Color(dim ? c.main : c.accent).multiplyScalar(1.7), transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
+    const g = blade(`energy-${c.id}`, k.energy.secs);
+    k.energy.tilts.forEach((tilt, i) => both((s) => {
+      const w = new THREE.Group(); w.position.set(s * 0.75, k.top * 0.4, 0.95 + i * 0.22); w.userData = { s, tilt, i }; root.add(w); waves.push(w);
+      part(w, g, light, [0, 0, 0], 0.98 - i * 0.12).scale.x *= s;
+    }));
+    both((s) => { part(root, box(), dark, [s * 0.17, -0.78, -0.9], [0.13, 0.22, 4.2]); part(root, box(), gold, [s * 0.17, -0.78, -2.95], [0.18, 0.28, 0.22]); });
+    bar(root, c.accent, [0, -0.78, -0.95], [0.12, 0.1, 4], [0, 0, 0], 2.2);
+    hull(root, 'kit-rail', [[-0.7, 0.24, 0.2], [0.5, 0.36, 0.26], [1.3, 0.16, 0.14]], main, [0, -0.72, 0.6]);
+    const halo = new THREE.Group(); halo.position.set(0, k.top * 0.5, k.back - 0.35); halo.name = 'halo'; root.add(halo);
+    part(halo, ring(0.05), metal(GOLD), [0, 0, 0], 1.75); part(halo, ring(0.028), mat(c.accent, 2.2), [0, 0, 0.05], 1.58);
+    for (let i = 0; i < 8; i++) { const a = i * 0.785; part(halo, cone(), i % 2 ? gold : mat(c.accent, 1.8), [Math.cos(a) * 1.95, Math.sin(a) * 1.95, 0], [0.1, i % 2 ? 0.7 : 0.4, 0.1], [0, 0, a - HALF]); }
+    return (t) => { spin.forEach((o) => { o.rotation.z = t * 22; }); halo.rotation.z = -t * 1.6; light.opacity = 0.52 + Math.sin(t * 7) * 0.1; for (const w of waves) w.rotation.z = w.userData.s * (w.userData.tilt + Math.sin(t * 3 - w.userData.i * 0.7) * 0.07); };
+  }
+  return (t) => spin.forEach((o) => { o.rotation.z = t * 22; });
+}
+
+/** tier 0 is the plane as it leaves the hangar; 1–3 are its transformations. */
+export function buildPlane(tier: number, c: PlaneDef = PLANES[0]): Plane {
   const root = new THREE.Group(), flames: THREE.Mesh[] = [];
   const flame: Flame = (x, y, z, r, k, color) => {
     const f = part(root, geo('flame', () => { const g = new THREE.ConeGeometry(1, 1, 14, 1, true); g.translate(0, 0.5, 0); return g; }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), [x, y, z], [r, 2 * k, r], [HALF, 0, 0]);
     f.userData.k = k; flames.push(f);
     part(root, ball(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), [x, y, z], r * 0.62);
   };
-  if (form === 0) return { root, flames, move: BUILD[c.id](root, c, flame) ?? undefined };
-
-  const main = armor(c.main), acc = armor(c.accent), trim = armor(c.trim), dark = armor(DARK);
-  if (form === 1) { // supersonic: long body, huge delta, two roaring engines
-    hull(root, 'jet', [[-3.8, 0.02, 0.02, -0.05], [-2.6, 0.24, 0.22], [-1.2, 0.48, 0.42], [0.4, 0.95, 0.46], [2, 0.98, 0.42]], main);
-    pair(root, 'jet-wing', [[0.45, 0, -1.7, 2, 0.17], [1.5, 0, 0, 2.1, 0.12], [3.5, -0.05, 1.8, 2.35, 0.03]], main);
-    pair(root, 'jet-edge', [[2.4, 0.03, 0.75, 2.24, 0.09], [3.55, -0.02, 1.76, 2.4, 0.04]], acc);
-    pair(root, 'jet-fin', [[0, 0, -0.8, 0.75, 0.1], [1.65, 0, 0.45, 1, 0.03]], acc, [0.85, 0.25, 1.4], 1.2);
-    both((s) => { part(root, box(), dark, [s * 0.72, -0.12, -0.45], [0.46, 0.42, 0.7], [0, s * 0.15, 0]); part(root, box(), trim, [s * 0.75, 0.18, 0.7], [0.3, 0.32, 2.2]); missile(root, s * 1.7, -0.26, 1, '#ff3b2e', 1.6); missile(root, s * 2.4, -0.24, 1.5, '#ff3b2e'); engine(root, flame, s * 0.52, 0.02, 2.3, 0.45, '#ff9a3d', 1); });
-    cockpit(root, 0.4, -1, '#ffc56b');
-    return { root, flames };
-  }
-  hull(root, 'ship', [[-3.2, 0.1, 0.06, -0.05], [-2, 0.55, 0.3], [-0.4, 0.95, 0.5], [1.2, 1, 0.52], [2, 0.7, 0.4]], armor('#dfe5f2')); // starship
-  hull(root, 'ship-spine', [[-2.2, 0.2, 0.1, 0.22], [0.4, 0.42, 0.2, 0.42], [1.9, 0.34, 0.2, 0.38]], main);
-  pair(root, 'ship-wing', [[0.8, 0, -1, 1.5, 0.2], [2.1, 0.12, -0.9, 1.1, 0.13], [3.5, 0.45, -1.9, 0.4, 0.03]], main);
-  pair(root, 'ship-low', [[0.7, -0.1, 0, 1.6, 0.12], [2.3, -0.75, 1.2, 1.9, 0.03]], trim);
-  pair(root, 'ship-fin', [[0, 0, -0.5, 0.7, 0.09], [1.15, 0, 0.55, 0.95, 0.02]], acc, [0.8, 0.3, 1.3], 1.1);
-  both((s) => {
-    bar(root, '#5ff2ff', [s * 2.8, 0.36, -0.75], [1.5, 0.07, 0.1], [0, s * 0.6, s * 0.24], 1.8);
-    gun(root, s * 3.45, 0.44, -1.6, 2, '#5ff2ff', 0.08); gun(root, s * 0.55, -0.1, -2.6, 1.2, '#5ff2ff', 0.08);
-    engine(root, flame, s * 1.1, 0, 2, 0.42, '#4fd8ff', 1.1);
-  });
-  engine(root, flame, 0, 0.05, 2.3, 0.5, '#a98bff', 1.3);
-  cockpit(root, 0.5, -0.75, '#8fe9ff');
-  return { root, flames };
+  const base = BUILD[c.id](root, c, flame), extra = tier ? upgrade(root, c, tier, flame) : null;
+  const [wx, wy, wz] = KIT[c.id].wing, lamps = [['#ff2a2a', -1], ['#2aff6a', 1]].map(([col, s]) => part(root, ball(), mat(col as string, 2.4), [(s as number) * wx, wy + 0.06, wz], 0.07));
+  return { root, flames, move: (t) => { base?.(t); extra?.(t); for (const l of lamps) l.visible = t % 1.1 < 0.6; } };
 }
 
 /** Seats Mom (left) and Dad (right) in armoured pods next to the pilot, whatever the plane. */
 export function seatParent(plane: Plane, who: 'mom' | 'dad') {
   const seat = plane.root.getObjectByName('pilot')!.position, pod = new THREE.Group(), s = who === 'mom' ? -1 : 1;
   pod.position.set(seat.x + s * 0.98, seat.y + 0.1, seat.z + 0.55); pod.name = who; plane.root.add(pod);
-  hull(pod, 'pod-hull', [[-1.2, 0.05, 0.05, -0.28], [-0.4, 0.38, 0.3, -0.26], [0.3, 0.42, 0.34, -0.26], [0.9, 0.2, 0.2, -0.24]], armor(who === 'mom' ? '#a82a5c' : '#1e4a9a'));
-  part(pod, box(), armor(DARK), [-s * 0.5, -0.32, 0.1], [0.5, 0.12, 0.5]);
+  hull(pod, 'pod-hull', [[-1.2, 0.05, 0.05, -0.28], [-0.4, 0.38, 0.3, -0.26], [0.3, 0.42, 0.34, -0.26], [0.9, 0.2, 0.2, -0.24]], metal(who === 'mom' ? '#a82a5c' : '#1e4a9a'));
+  part(pod, box(), metal(DARK), [-s * 0.5, -0.32, 0.1], [0.5, 0.12, 0.5]);
   const man = buildAviator(who); man.scale.setScalar(0.75); pod.add(man);
 }
 
-/** One picture per plane for the hangar, shot with a throwaway renderer; null without WebGL. */
-export function planePhotos(w = 600, h = 400): Record<string, string> | null {
+/** A soft studio (or sky) for metal to mirror. */
+export function reflections(r: THREE.WebGLRenderer, top: string, low: string, ground: string): THREE.Texture {
+  const room = new THREE.Scene(), c = document.createElement('canvas'); c.width = 4; c.height = 64;
+  const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0, top); g.addColorStop(0.46, low); g.addColorStop(0.52, '#ffffff'); g.addColorStop(0.56, ground); g.addColorStop(1, ground);
+  x.fillStyle = g; x.fillRect(0, 0, 4, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide })));
+  for (const [px, py, pz, s] of [[-5, 6, -4, 2.2], [6, 5, 3, 1.6]]) { const l = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.8, 3.5) })); l.position.set(px, py, pz); room.add(l); }
+  const p = new THREE.PMREMGenerator(r), out = p.fromScene(room, 0.03).texture; p.dispose();
+  return out;
+}
+
+/** Hangar pictures, shot with a throwaway renderer and keyed "id" or "id-tier"; null without WebGL. */
+export function planePhotos(jobs: { plane: PlaneDef; tier: number }[], w = 600, h = 400): Record<string, string> | null {
   let r: THREE.WebGLRenderer;
   try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return null; }
-  r.setSize(w, h, false);
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(23.5, w / h, 0.1, 100), sun = new THREE.DirectionalLight('#fff2dc', 3.2), rim = new THREE.DirectionalLight('#7fb0ff', 2.6);
-  sun.position.set(-5, 7, -5); rim.position.set(6, 3, 5); scene.add(new THREE.HemisphereLight('#dfe8ff', '#6a5a80', 1.5), sun, rim);
+  r.setSize(w, h, false); setReflections(reflections(r, '#5f7fc8', '#ffd9b8', '#3a3550'));
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(23.5, w / h, 0.1, 100), sun = new THREE.DirectionalLight('#fff2dc', 3), rim = new THREE.DirectionalLight('#7fb0ff', 2.6);
+  sun.position.set(-5, 7, -5); rim.position.set(6, 3, 5); scene.add(new THREE.HemisphereLight('#dfe8ff', '#6a5a80', 1.2), sun, rim);
   cam.position.set(-7.55, 4.4, -10.65); cam.lookAt(-0.55, 0.15, 0.15);
   const out: Record<string, string> = {};
-  for (const c of PLANES) {
-    const p = buildPlane(0, c); p.move?.(0.12); for (const f of p.flames) f.scale.y = 2.4 * f.userData.k; scene.add(p.root);
-    r.render(scene, cam); out[c.id] = r.domElement.toDataURL(); scene.remove(p.root);
+  for (const { plane, tier } of jobs) {
+    cam.fov = tier === 3 ? 33 : tier ? 27 : 23.5; cam.updateProjectionMatrix();
+    const p = buildPlane(tier, plane); p.move?.(0.12); for (const f of p.flames) f.scale.y = 2.4 * f.userData.k; scene.add(p.root);
+    r.render(scene, cam); out[tier ? `${plane.id}-${tier}` : plane.id] = r.domElement.toDataURL(); scene.remove(p.root);
   }
   r.dispose(); r.forceContextLoss();
   return out;

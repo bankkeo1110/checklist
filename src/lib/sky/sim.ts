@@ -20,10 +20,12 @@ const WIN_SEC = 3.6;
 export const FAR = 170;
 const BASE_SPEED = 34, STEER = 19;
 
+/** The chosen plane as it is, then its three upgrades. From the first one on, cannons fire by themselves. */
 export const FORMS = [
-  { name: 'Chiến cơ', emoji: '🛩️', speed: 1, missiles: 1 },
-  { name: 'Phản lực siêu thanh', emoji: '✈️', speed: 1.3, missiles: 2 },
-  { name: 'Tàu vũ trụ', emoji: '🚀', speed: 1.55, missiles: 3 },
+  { name: 'Nguyên bản', emoji: '🛩️', speed: 1, missiles: 1 },
+  { name: 'Hỏa Lực', emoji: '🔫', speed: 1.12, missiles: 2 },
+  { name: 'Thiết Giáp', emoji: '🛡️', speed: 1.24, missiles: 3 },
+  { name: 'Tối Thượng', emoji: '👑', speed: 1.36, missiles: 4 },
 ] as const;
 
 export interface Planet { name: string; emoji: string; fact: string }
@@ -70,7 +72,7 @@ const MOVES: Partial<Record<FoeKind, [calm: Move[], rage: Move[]]>> = {
   mother: [['ring', 'burst', 'beam'], ['cross', 'ring', 'fan', 'burst']],
 };
 /** A special item comes round in this order; one that was missed is offered again. */
-export const SPECIALS: ItemKind[] = ['boost', 'core', 'mom', 'core', 'dad', 'portal', 'heart'];
+export const SPECIALS: ItemKind[] = ['core', 'boost', 'core', 'mom', 'core', 'dad', 'portal', 'heart'];
 /** Mom and Dad ride along this long, then parachute off until they are picked up again. */
 export const RIDE_SEC = 30;
 /** Mom heals a heart this often, Dad fires a free missile this often while a foe is around. */
@@ -92,7 +94,7 @@ export interface Beam { id: number; up: boolean; at: number; t: number; from: Fo
 export interface Input { dx: number; dy: number; fire: boolean; roll?: boolean; blast?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -100,7 +102,8 @@ export interface Sky {
   k: { speed: number; turn: number; crate: number };
   t: number; x: number; y: number; vx: number; vy: number; speed: number;
   hp: number; safe: number; ammo: number; cool: number;
-  form: 0 | 1 | 2; formT: number; boost: number;
+  /** Index into FORMS. */
+  form: number; formT: number; gunT: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
   items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; shots: Shot[]; beams: Beam[];
   calm: number; fight: { kind: FoeKind; name: string; boss: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
@@ -124,7 +127,7 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
   return {
     k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, crate: crateSize(p.load) },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: MAX_AMMO, cool: 0,
-    form: 0, formT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    form: 0, formT: 0, gunT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], shots: [], beams: [],
     level, wave, hits: 0, combo: 0, power: 0, roll: 0, rollCd: 0, strikeT: 7, win: 0, done: false, toured: false,
     calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 9, waveIn: 30, specialT: 6, special: 0,
@@ -195,7 +198,7 @@ function take(g: Sky, it: Item) {
   if (it.kind === 'boost') { g.boost = BOOST_SEC; emit(g, 'boost', it); }
   else if (it.kind === 'heart') { g.hp = Math.min(MAX_HP, g.hp + 2); emit(g, 'heart', it); }
   else if (it.kind === 'mom' || it.kind === 'dad') { g[it.kind] = RIDE_SEC; if (it.kind === 'mom') g.momT = MOM_EVERY; else g.dadT = DAD_EVERY; emit(g, it.kind, it); }
-  else if (it.kind === 'core') { g.form = Math.min(2, g.form + 1) as 0 | 1 | 2; g.formT = FORM_SEC; emit(g, 'form', it, g.form); }
+  else if (it.kind === 'core') { g.form = Math.min(FORMS.length - 1, g.form + 1); g.formT = FORM_SEC; emit(g, 'form', it, g.form); }
   else startTour(g);
 }
 
@@ -213,14 +216,14 @@ function pickTarget(g: Sky): number {
   return g.mines.filter((m) => m.z > 8 && m.z < 110).sort((a, b) => aimed(a.id) - aimed(b.id) || a.z - b.z)[0]?.id ?? 0;
 }
 
-function damage(g: Sky, id: number, m: Missile) {
+function damage(g: Sky, id: number, m: Missile, n = 1) {
   const foe = g.foes.find((f) => f.id === id);
   if (!foe) {
     g.mines = g.mines.filter((k) => k.id !== id);
     gain(g, 30); charge(g, 2); emit(g, 'boom', m); return;
   }
-  foe.hp--; gain(g, 20); charge(g, 2.5);
-  if (foe.hp > 0) { emit(g, 'foehit', foe); return; }
+  foe.hp -= n; gain(g, Math.ceil(20 * n)); charge(g, 2.5 * n);
+  if (foe.hp > 0.001) { if (n < 1) return; emit(g, 'foehit', foe); return; }
   g.foes = g.foes.filter((f) => f !== foe);
   g.downed++; g.combo += 3; gain(g, FOES[foe.kind].points);
   emit(g, 'foedown', foe);
@@ -320,6 +323,16 @@ function stepFamily(g: Sky) {
   if (g.dad && g.foes.some((f) => f.z < 110) && (g.dadT -= DT) <= 0) { g.dadT = DAD_EVERY; launch(g, 1); emit(g, 'fire'); }
 }
 
+/** Upgraded planes carry cannons that cost no missiles, but the child has to line the foe up. */
+const GUN_EVERY = 0.16, GUN_HIT = 0.045;
+function stepGuns(g: Sky) {
+  if (!g.form || (g.gunT -= DT) > 0) return;
+  const f = g.foes.filter((e) => e.z < 60 && Math.abs(e.x - g.x) < 3.2 && Math.abs(e.y - g.y) < 3.2).sort((a, b) => a.z - b.z)[0];
+  if (!f) return;
+  g.gunT = GUN_EVERY; emit(g, 'gun', f, g.form);
+  damage(g, f.id, { ...f, vx: 0, vy: 0, vz: 0, target: f.id, life: 0 }, GUN_HIT * g.form);
+}
+
 export function step(g: Sky, inp: Input) {
   g.ev = [];
   if (g.over || g.done) return;
@@ -334,7 +347,7 @@ export function step(g: Sky, inp: Input) {
   g.speed += (BASE_SPEED * FORMS[g.form].speed * g.k.speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
 
   g.safe = Math.max(0, g.safe - DT); g.boost = Math.max(0, g.boost - DT); g.cool -= DT;
-  if (g.form && (g.formT -= DT) <= 0) { g.form = 0; emit(g, 'revert'); }
+  if (g.form && (g.formT -= DT) <= 0) { g.form--; g.formT = g.form ? FORM_SEC : 0; emit(g, 'revert', undefined, g.form); }
 
   stepFight(g);
   stepTour(g);
@@ -373,6 +386,7 @@ export function step(g: Sky, inp: Input) {
 
   if (g.over) return;
   stepFamily(g);
+  stepGuns(g);
   g.lock = pickTarget(g);
   if (inp.blast && g.power >= POWER_MAX) { // the finishing move wipes the sky and sends a swarm
     g.power = 0; g.safe = Math.max(g.safe, 1.8); g.shots = []; g.beams = [];

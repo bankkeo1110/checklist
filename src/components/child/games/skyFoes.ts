@@ -1,7 +1,7 @@
 // Metal foes: the night squadron, its ace, the giant robot and the mothership. Organic ones are in skyModels.ts.
 import * as THREE from 'three';
 import type { FoeKind } from '@/lib/sky/sim';
-import { armor, ball, box, buildFoe as beasts, cone, loft, mat, part, ring, tube, type FoeModel, type V3 } from './skyModels';
+import { ball, box, buildFoe as beasts, cone, loft, mat, metal, part, ring, tube, type FoeModel, type V3 } from './skyModels';
 import { buildPlane } from './skyPlanes';
 
 const HALF = Math.PI / 2, RED = '#ff2a2a';
@@ -18,7 +18,7 @@ function fighter(id: string, main: string, accent: string): FoeModel {
 }
 
 function robot(): FoeModel {
-  const root = new THREE.Group(), steel = armor('#8290a8'), dark = armor('#39435a'), edge = armor('#c9962e'), hot = mat(RED, 1.8);
+  const root = new THREE.Group(), steel = metal('#8290a8'), dark = metal('#39435a'), edge = metal('#c9962e'), hot = mat(RED, 1.8);
   plate(root, 'chest', [[-1.1, 1.7, 1.3], [0.6, 2.1, 1.7, 0.1], [1.4, 1.2, 1.1]], steel);
   plate(root, 'waist', [[-0.7, 0.9, 0.8], [0.9, 1, 0.8]], dark, [0, -1.9, 0]);
   plate(root, 'hip', [[-0.8, 1.5, 0.5], [1, 1.5, 0.5]], steel, [0, -2.9, 0]);
@@ -44,7 +44,7 @@ function robot(): FoeModel {
 }
 
 function mother(): FoeModel {
-  const root = new THREE.Group(), hull = armor('#554a61'), dark = armor('#241c2c'), rib = armor('#7a4752'), hot = mat(RED, 1.9);
+  const root = new THREE.Group(), hull = metal('#554a61'), dark = metal('#241c2c'), rib = metal('#7a4752'), hot = mat(RED, 1.9);
   // a crescent carrier: heavy centre, two scythe wings, a glaring eye
   plate(root, 'mcore', [[-6, 2, 1.2], [-2, 4.2, 2.2], [2, 3.8, 2], [4.6, 1.6, 1]], hull);
   plate(root, 'mdeck', [[-4, 1.6, 0.6], [0, 2.4, 0.9], [2.4, 1.2, 0.5]], dark, [0, 2.4, -0.5]);
@@ -78,7 +78,7 @@ export function repaint(m: FoeModel, turn: number) {
     const old = c.material as THREE.MeshStandardMaterial;
     if (!old.color) return;
     let n = done.get(old) as THREE.MeshStandardMaterial | undefined;
-    if (!n) { n = old.clone(); n.color.offsetHSL(turn, 0, 0); n.emissive?.offsetHSL(turn, 0, 0); done.set(old, n); }
+    if (!n) { n = old.clone(); n.onBeforeCompile = old.onBeforeCompile; n.customProgramCacheKey = old.customProgramCacheKey; n.color.offsetHSL(turn, 0, 0); n.emissive?.offsetHSL(turn, 0, 0); done.set(old, n); }
     c.material = n;
   });
 }
