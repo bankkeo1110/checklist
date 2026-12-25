@@ -130,7 +130,9 @@ export function buildItem(kind: ItemKind): THREE.Group {
         void main(){ float r = length(p), a = atan(p.y, p.x);
           float s = .5 + .5 * sin(a * 3. + r * 9. - t * 5.);
           vec3 c = mix(vec3(.12,.05,.4), vec3(.55,.35,1.), s) + vec3(.7,1.,1.) * pow(max(0., 1. - r), 3.) * 1.6;
-          gl_FragColor = vec4(c, .92); }`,
+          gl_FragColor = vec4(pow(c, vec3(2.2)), .92);
+          #include <colorspace_fragment>
+        }`,
     }), [0, 0, 0]);
     swirl.name = 'swirl';
     return g;
@@ -343,7 +345,7 @@ function alien(): FoeModel {
   return { root, animate: (t) => { spin.rotation.y = t * 2.6; root.rotation.z = Math.sin(t * 2.1) * 0.2; root.rotation.x = 0.22; } };
 }
 
-export const buildFoe: Record<FoeKind, () => FoeModel> = { ptero, octopus, dragon, alien, monster };
+export const buildFoe = { ptero, octopus, dragon, alien, monster };
 
 /** A cauliflower puff: the shape every cloud is made of. */
 export function blobGeo(seed: number): THREE.BufferGeometry {
@@ -447,7 +449,7 @@ export function buildPlanet(i: number): THREE.Group {
   part(g, ball(), new THREE.ShaderMaterial({ // soft atmosphere rim
     transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, uniforms: { c: { value: new THREE.Color(l.cols[2]) } },
     vertexShader: 'varying float f; void main(){ vec3 n = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position,1.); f = max(0., dot(n, normalize(m.xyz))); gl_Position = projectionMatrix * m; }',
-    fragmentShader: 'varying float f; uniform vec3 c; void main(){ gl_FragColor = vec4(c, pow(f, 1.6) * 1.1); }',
+    fragmentShader: 'varying float f; uniform vec3 c; void main(){ gl_FragColor = vec4(c, pow(max(f, 0.), 1.6) * .8);\n#include <colorspace_fragment>\n}',
   }), [0, 0, 0], l.size * 1.12);
   if (l.ring) for (const [a, b, o] of [[1.35, 1.7, 0.75], [1.78, 2.15, 0.5]]) {
     part(g, geo(`pring${a}`, () => new THREE.RingGeometry(a, b, 72)), new THREE.MeshBasicMaterial({ color: l.ring, side: THREE.DoubleSide, transparent: true, opacity: i === 6 ? o * 0.5 : o }), [0, 0, 0], l.size, [Math.PI / 2 - 0.35, 0, 0]);

@@ -66,6 +66,8 @@ export const sfx = {
   save: () => tone(120, 0, 0.35, "sawtooth", 0.15),
   whistle: () => tone(1200, 0, 0.4, "square", 0.1),
   missile: () => sweep(900, 220, 0.3, "sawtooth", 0.06),
+  laser: () => sweep(1500, 160, 0.4, "sawtooth", 0.06),
+  whoosh: () => sweep(300, 1100, 0.25, "triangle", 0.09),
   boom: () => { tone(70, 0, 0.35, "square", 0.16); noise(0.35, 0.3); },
   alarm: () => [0, 0.28, 0.56].forEach((t) => tone(t === 0.28 ? 520 : 700, t, 0.22, "square", 0.07)),
   magic: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, i * 0.09, 0.5, "sine", 0.13)),

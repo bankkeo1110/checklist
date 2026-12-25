@@ -1,0 +1,103 @@
+// The ten skies of the campaign (same order as LEVELS): colours, scenery and weather.
+import * as THREE from 'three';
+import { armor, ball, blobGeo, box, buildIsland, cone, geo, mat, part, tube } from './skyModels';
+
+export type Scenery = 'isle' | 'spire' | 'ice' | 'volcano' | 'city' | 'glow' | 'fort' | 'rocks';
+export type Weather = 'rain' | 'snow' | 'embers' | 'spores';
+export interface World {
+  top: string; mid: string; low: string; sun: string; light: string; tone: string; shade: string;
+  dir: [number, number, number]; night: number; scenery: Scenery; weather?: Weather;
+  /** Northern lights / nebula tint. */
+  aurora?: string; neb?: string;
+  /** Hue shift for a boss seen before in another sky. */
+  bossTurn?: number;
+  /** How strongly bright things glow. */
+  bloom: number;
+}
+
+export const WORLDS: World[] = [
+  { top: '#2350a8', mid: '#7d9fd8', low: '#ffc98a', sun: '#fff2c4', light: '#ffc9a0', tone: '#b594cb', shade: '#6f62a8', dir: [-0.62, 0.17, -0.77], night: 0, scenery: 'isle', bloom: 0.32 },
+  { top: '#1c74d4', mid: '#69bdf0', low: '#c4e9fb', sun: '#fffdf0', light: '#eef6ff', tone: '#a9caee', shade: '#6d9ad8', dir: [0.5, 0.42, -0.75], night: 0, scenery: 'isle', bloom: 0.22 },
+  { top: '#0c1620', mid: '#22384a', low: '#4d7480', sun: '#bfe0e6', light: '#7a98a6', tone: '#3f5868', shade: '#1b2935', dir: [0.35, 0.3, -0.89], night: 0.35, scenery: 'spire', weather: 'rain', bloom: 0.6 },
+  { top: '#0d2f66', mid: '#2f74b5', low: '#a9dcf0', sun: '#ffffff', light: '#dcf3fb', tone: '#8fc3de', shade: '#467aad', dir: [-0.45, 0.22, -0.86], night: 0.45, scenery: 'ice', weather: 'snow', aurora: '#3dffc0', bossTurn: 0.52, bloom: 0.3 },
+  { top: '#1c070c', mid: '#5a1418', low: '#ff6a24', sun: '#ffd27a', light: '#b5452c', tone: '#5e1f24', shade: '#260b12', dir: [0.2, 0.08, -0.98], night: 0.25, scenery: 'volcano', weather: 'embers', bossTurn: 0.04, bloom: 0.65 },
+  { top: '#080524', mid: '#2a1258', low: '#d0389a', sun: '#ffe9f7', light: '#9a63d8', tone: '#4a2f8c', shade: '#1c1347', dir: [0.55, 0.36, -0.75], night: 1, scenery: 'city', bloom: 0.7 },
+  { top: '#021420', mid: '#063a48', low: '#1fa88f', sun: '#d6fff0', light: '#3f9f94', tone: '#175663', shade: '#08262f', dir: [-0.5, 0.4, -0.77], night: 1, scenery: 'glow', weather: 'spores', aurora: '#3d8bff', bossTurn: 0.55, bloom: 0.75 },
+  { top: '#060414', mid: '#0a0722', low: '#141034', sun: '#fff0d0', light: '#c9b79a', tone: '#5f5668', shade: '#1d1a30', dir: [-0.6, 0.3, -0.74], night: 1, scenery: 'rocks', neb: '#2c1a10', bloom: 0.6 },
+  { top: '#0a0322', mid: '#1a0638', low: '#3a1050', sun: '#ffd9f6', light: '#d9a0e0', tone: '#6a3a86', shade: '#241036', dir: [0.6, 0.35, -0.72], night: 1, scenery: 'rocks', neb: '#8a1d92', bossTurn: 0.12, bloom: 0.8 },
+  { top: '#050204', mid: '#2a060b', low: '#b3121a', sun: '#ff5a3c', light: '#7a2028', tone: '#36101a', shade: '#12060c', dir: [0.05, 0.24, -0.97], night: 0.7, scenery: 'fort', weather: 'embers', bloom: 0.8 },
+];
+
+type V3 = [number, number, number];
+/** Everything stands on a floating rock so nothing hangs out of the clouds. */
+function base(g: THREE.Group, rock: string, top: string, r = 6) {
+  part(g, geo('rockf', () => new THREE.ConeGeometry(1, 1.3, 8, 2)), armor(rock), [0, -r * 0.7, 0], [r, r * 1.08, r], [Math.PI, 0.3, 0]);
+  part(g, geo('turff', () => new THREE.CylinderGeometry(1, 0.93, 1, 8)), armor(top), [0, 0.1, 0], [r * 1.02, 0.8, r * 1.02], [0, -0.3, 0]);
+}
+const spike = () => geo('spike', () => new THREE.ConeGeometry(1, 1, 5));
+
+/** One landmark for the side of the lane; `seed` varies it. */
+export function buildScenery(kind: Scenery, seed: number): THREE.Group {
+  const g = new THREE.Group(), r = (n: number) => { const v = Math.sin(seed * 91.7 + n * 47.3) * 43758.5; return v - Math.floor(v); };
+  if (kind === 'isle') return buildIsland(seed);
+  if (kind === 'spire') {
+    for (let i = 0; i < 5; i++) { const h = 14 + r(i) * 20; part(g, spike(), armor(i % 2 ? '#2b3b47' : '#3a4f5c'), [(r(i + 9) - 0.5) * 11, h / 2 - 12, (r(i + 19) - 0.5) * 9], [3 + r(i + 5) * 2.4, h, 3 + r(i + 5) * 2.4], [(r(i) - 0.5) * 0.24, r(i) * 6, (r(i + 3) - 0.5) * 0.24]); }
+    return g;
+  }
+  if (kind === 'ice') {
+    base(g, '#6fa9d6', '#f2fcff');
+    for (let i = 0; i < 9; i++) { const h = 3 + r(i) * 9, a = i * 2.4; part(g, geo('shard', () => new THREE.CylinderGeometry(0.15, 1, 1, 6)), mat(i % 3 ? '#a9e9ff' : '#e6fbff', i % 3 ? 0.18 : 0.1), [Math.cos(a) * (1 + i * 0.45), h / 2, Math.sin(a) * (1 + i * 0.45)], [0.9, h, 0.9], [(r(i) - 0.5) * 0.7, 0, (r(i + 4) - 0.5) * 0.7]); }
+    return g;
+  }
+  if (kind === 'volcano') {
+    part(g, geo('volc', () => new THREE.CylinderGeometry(0.28, 1, 1, 10, 3)), armor('#33161b'), [0, -4, 0], [13, 20, 13], [0, seed, 0]);
+    part(g, tube(), mat('#ff7a1f', 1.8), [0, 6.05, 0], [3.3, 0.3, 3.3]);
+    for (let i = 0; i < 5; i++) { // rivers of lava down the flanks
+      const a = i * 1.26 + seed;
+      part(g, box(), mat('#ff4a12', 1.6), [Math.cos(a) * 7, -2.4, Math.sin(a) * 7], [0.55 + r(i) * 0.5, 18, 0.35], [Math.sin(a) * -0.46, 0, Math.cos(a) * 0.46]);
+    }
+    for (let i = 0; i < 4; i++) part(g, blobGeo(i), mat('#2a1418'), [(r(i) - 0.5) * 4, 10 + i * 4.2, (r(i + 7) - 0.5) * 4], 2.6 + i * 1.1);
+    return g;
+  }
+  if (kind === 'city' || kind === 'fort') {
+    const fort = kind === 'fort', wall = fort ? ['#1a0e13', '#241218'] : ['#1a1740', '#251d55'], glow = fort ? ['#ff2a1f', '#ff5a1f'] : ['#ff4fd0', '#4fe0ff', '#ffd23f'];
+    base(g, wall[0], wall[1], 7.5);
+    for (let i = 0; i < 7; i++) {
+      const h = 6 + r(i) * 17, w = 1.5 + r(i + 5) * 1.3, a = i * 0.9, d = i ? 4.4 : 0, x = Math.cos(a) * d, z = Math.sin(a) * d, c = glow[(i + seed) % glow.length];
+      part(g, box(), armor(wall[i % 2]), [x, h / 2, z], [w, h, w]);
+      for (let k = 0; k < 4; k++) part(g, box(), mat(c, 1.5), [x, h * (0.2 + k * 0.21), z], [w * 1.03, 0.16 + (k % 2) * 0.2, w * 1.03]);
+      if (fort) part(g, spike(), armor('#2c151c'), [x, h + 1.6, z], [w * 0.8, 3.4, w * 0.8]);
+      else part(g, tube(), mat(c, 1.8), [x, h + 1, z], [0.07, 2.2, 0.07]);
+    }
+    return g;
+  }
+  if (kind === 'glow') {
+    base(g, '#0d2f38', '#14606a');
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.7 + seed, d = i ? 2 + (i % 3) * 1.2 : 0, h = 4 + r(i) * 8, x = Math.cos(a) * d, z = Math.sin(a) * d, c = ['#35ffd0', '#4fa8ff', '#b46bff'][i % 3];
+      part(g, tube(), mat('#123a44'), [x, h / 2, z], [0.32, h, 0.32], [(r(i) - 0.5) * 0.2, 0, (r(i + 2) - 0.5) * 0.2]);
+      for (let k = 0; k < 3; k++) part(g, cone(), mat(c, 0.75 - k * 0.15), [x, h - k * 1.5, z], [2.3 - k * 0.45, 0.9, 2.3 - k * 0.45]);
+      for (let k = 0; k < 4; k++) part(g, ball(), mat(c, 1.8), [x + Math.cos(k * 1.57) * 1.5, h - 1.2 - r(k) * 2, z + Math.sin(k * 1.57) * 1.5], 0.16);
+    }
+    return g;
+  }
+  for (let i = 0; i < 4; i++) buildRock(g, [(r(i) - 0.5) * 22, (r(i + 3) - 0.5) * 22, (r(i + 6) - 0.5) * 26], 2 + r(i + 8) * 6, i + seed);
+  return g;
+}
+
+function buildRock(to: THREE.Object3D, p: V3, s: number, seed: number) {
+  const g = geo(`rock${seed % 3}`, () => {
+    const k = new THREE.IcosahedronGeometry(1, 2), a = k.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); v.multiplyScalar(0.8 + 0.22 * Math.sin(v.x * 5 + seed) * Math.cos(v.y * 4.3) + 0.14 * Math.sin(v.z * 7 + seed)); a.setXYZ(i, v.x, v.y, v.z); }
+    k.computeVertexNormals(); return k;
+  });
+  return part(to, g, armor(seed % 2 ? '#7d6a5c' : '#5f5560'), p, [s, s * 0.85, s * 1.1], [seed, seed * 2, 0]);
+}
+
+/** A tumbling boulder in the lane, cracked so it reads as danger. */
+export function buildBoulder(id: number): THREE.Group {
+  const g = new THREE.Group();
+  buildRock(g, [0, 0, 0], 1.75, id);
+  for (let i = 0; i < 4; i++) part(g, box(), mat('#ff5a1f', 1.6), [Math.cos(i * 1.6 + id) * 1.3, Math.sin(i * 2.1 + id) * 1.2, Math.sin(i + id) * 0.9], [0.16, 0.95, 0.16], [i, i * 2, id]);
+  return g;
+}

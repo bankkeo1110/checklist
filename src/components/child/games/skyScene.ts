@@ -1,17 +1,17 @@
 // Draws the sky game with three.js. The plane stays near the origin; the world scrolls past it.
 import * as THREE from 'three';
-import { FOES, PLANETS, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
-import { blobGeo, buildAirship, buildFoe, buildGalaxy, buildIsland, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, type FoeModel } from './skyModels';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { LEVELS } from '@/lib/sky/levels';
+import { BEAM_BURN, BEAM_WARN, FOES, PLANETS, ROLL_SEC, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
+import { blobGeo, buildAirship, buildGalaxy, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, type FoeModel } from './skyModels';
+import { FOE_SCALE, buildFoe, repaint } from './skyFoes';
+import { WORLDS, buildBoulder, buildScenery } from './skyWorlds';
 import { buildPlane, seatParent, type Plane } from './skyPlanes';
 import { PLANES, type PlaneDef } from '@/lib/sky/planes';
 
-interface Theme { top: string; mid: string; low: string; sun: string; light: string; tone: string; shade: string; dir: [number, number, number]; night: number }
-/** Sunset first, then a new sky after every galaxy trip. */
-const THEMES: Theme[] = [
-  { top: '#2350a8', mid: '#7d9fd8', low: '#ffc98a', sun: '#fff2c4', light: '#ffc9a0', tone: '#b594cb', shade: '#6f62a8', dir: [-0.62, 0.17, -0.77], night: 0 },
-  { top: '#1c74d4', mid: '#69bdf0', low: '#d8f3ff', sun: '#fffdf0', light: '#f4f9ff', tone: '#b4d2f2', shade: '#6d9ad8', dir: [0.5, 0.42, -0.75], night: 0 },
-  { top: '#0b1238', mid: '#2b2f7a', low: '#a45c9e', sun: '#f3f0ff', light: '#b7b6f0', tone: '#6460ae', shade: '#2d2b66', dir: [0.42, 0.32, -0.85], night: 1 },
-];
 const SPACE = new THREE.Color('#0a0722');
 
 const NOISE = `
@@ -26,7 +26,8 @@ const CHUNK = 260, CHUNKS = 3, SPARKS = 700, LINES = 70, STARS = 900;
 export interface SkyScene { render: (g: Sky, dt: number) => void; dispose: () => void }
 
 /** Throws when the device has no WebGL; the caller shows a message instead. */
-export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotName = ''): SkyScene {
+export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotName = '', level = 0): SkyScene {
+  const W = WORLDS[level], lv = LEVELS[level];
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(ratio);
@@ -34,26 +35,30 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   el.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
   host.appendChild(el);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1400);
+  // glow: everything is drawn to a float buffer, then bright spots bleed. Dropped first when the device struggles.
+  let composer: EffectComposer | null = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+  composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), W.bloom, 0.5, 0.98)); composer.addPass(new OutputPass());
   const resize = () => {
     const w = host.clientWidth || 1, h = host.clientHeight || 1;
-    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    renderer.setSize(w, h, false); composer?.setPixelRatio(ratio); composer?.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
 
   // ── light and sky ──
   const col = (s: string) => new THREE.Color(s);
   const u = {
-    top: { value: col(THEMES[0].top) }, mid: { value: col(THEMES[0].mid) }, low: { value: col(THEMES[0].low) }, sun: { value: col(THEMES[0].sun) },
-    light: { value: col(THEMES[0].light) }, tone: { value: col(THEMES[0].tone) }, shade: { value: col(THEMES[0].shade) },
-    dir: { value: new THREE.Vector3(...THEMES[0].dir).normalize() }, night: { value: 0 }, space: { value: 0 }, time: { value: 0 }, deep: { value: SPACE },
+    top: { value: col(W.top) }, mid: { value: col(W.mid) }, low: { value: col(W.low) }, sun: { value: col(W.sun) },
+    light: { value: col(W.light) }, tone: { value: col(W.tone) }, shade: { value: col(W.shade) },
+    dir: { value: new THREE.Vector3(...W.dir).normalize() }, night: { value: W.night }, space: { value: lv.space ? 1 : 0 }, time: { value: 0 }, deep: { value: SPACE },
+    aurora: { value: W.aurora ? col(W.aurora) : col('#000') }, neb: { value: col(W.neb ?? '#2c0f52') }, flash: { value: 0 },
   };
-  const hemi = new THREE.HemisphereLight('#ffffff', '#8d7fc0', 1.35), key = new THREE.DirectionalLight('#ffe2b8', 1.9), fill = new THREE.DirectionalLight('#dfe6ff', 1.05);
+  const hemi = new THREE.HemisphereLight('#ffffff', '#8d7fc0', 1.35), key = new THREE.DirectionalLight('#ffe2b8', 1.9), fill = new THREE.DirectionalLight('#dfe6ff', 1.7);
   fill.position.set(3, 6, 10); scene.add(hemi, key, fill);
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: u,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sun, dir, shade, tone, deep, light; uniform float night, space, time; ${NOISE}
+    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sun, dir, shade, tone, deep, light, aurora, neb; uniform float night, space, time, flash; ${NOISE}
       float starField(vec3 v){ vec3 c = floor(v * 90.); float h = h3(c + 3.); vec3 f = fract(v * 90.) - .5;
         return step(.985, h) * smoothstep(.34, .0, length(f)) * (.6 + .4 * sin(time * 2. + h * 900.)); }
       void main(){
@@ -62,12 +67,16 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
         c += low * pow(s, 5.) * .35;
         float streak = smoothstep(.52, .74, fbm(vec3(v.x * 3. + v.y * 2., v.y * 13., v.z * 3.) + vec3(time * .008, 0., 4.)));
         c = mix(c, light, streak * smoothstep(.05, .2, y) * smoothstep(.85, .4, y) * .75 * (1. - night * .6));
-        c = mix(c, sun, smoothstep(.9875, .9895, s)); c += sun * pow(s, 40.) * .4;
+        float rim = mix(.9875, .9945, night); // a moon is smaller than the sun
+        c += sun * pow(s, 40.) * mix(.35, .16, night); c = mix(min(c, vec3(1.)), sun * 1.12, smoothstep(rim, rim + .0015, s));
         c += vec3(starField(v)) * night * smoothstep(.08, .4, y);
+        float veil = fbm(vec3(v.x * 5. + time * .05, v.z * 5., time * .06)); // northern lights hang in folds
+        c += aurora * pow(veil, 2.5) * 3. * smoothstep(.1, .24, y) * smoothstep(.62, .26, y) * (.65 + .35 * sin(v.x * 42. + veil * 22.));
+        c += flash * vec3(.55, .65, .85) * (.4 + fbm(v * 6.));
         c = mix(c, shade, smoothstep(-.03, -.12, y));
         if (space > .001) {
           float band = exp(-pow(dot(v, normalize(vec3(.5, .8, .25))) * 2.6, 2.)), n = fbm(v * 4.), n2 = fbm(v * 9. + 7.);
-          vec3 k = deep + vec3(.16,.07,.34) * smoothstep(.35, .8, n) + vec3(.02,.16,.24) * smoothstep(.45,.8,n2) * .7;
+          vec3 k = deep + neb * 3. * smoothstep(.35, .8, n) + vec3(.02,.16,.24) * smoothstep(.45,.8,n2) * .7;
           k += band * (vec3(.42,.30,.55) * smoothstep(.25,.75,n) + vec3(.5,.35,.22) * smoothstep(.5,.8,n2) * .7);
           k *= 1. - band * smoothstep(.52,.7, fbm(v * 7. + 30.)) * .55;
           k = deep * .6 + (k - deep) * .34; // dark enough for planets and stars to glow
@@ -86,13 +95,14 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     vertexShader: `varying vec3 n, p, view; varying float dist, up;
       void main(){ vec4 l = instanceMatrix * vec4(position, 1.); p = l.xyz; up = position.y;
         n = normalize(mat3(instanceMatrix) * normal); vec4 m = modelViewMatrix * l; dist = -m.z; view = cameraPosition - (modelMatrix * l).xyz; gl_Position = projectionMatrix * m; }`,
-    fragmentShader: `varying vec3 n, p, view; varying float dist, up; uniform vec3 light, tone, shade, low, dir, sun; ${NOISE}
+    fragmentShader: `varying vec3 n, p, view; varying float dist, up; uniform float flash; uniform vec3 light, tone, shade, low, dir, sun; ${NOISE}
       void main(){
         float brush = n3(p * .3) * .65 + n3(p * 1.1) * .35 - .5;
         float l = dot(normalize(n), normalize(dir + vec3(0., .55, .35))) * .5 + .5 + brush * .16 + up * .1;
         vec3 c = mix(shade, tone, smoothstep(.26, .56, l)); c = mix(c, light, smoothstep(.56, .84, l)); c = mix(c, sun, smoothstep(.9, 1.08, l) * .55);
         float rim = 1. - abs(dot(normalize(n), normalize(view))); c = mix(c, light, smoothstep(.55, 1., rim) * .45);
-        c = mix(c, mix(low, tone, .25), smoothstep(120., 620., dist) * .85);
+        c = mix(c, mix(low, tone, .25), smoothstep(120., 620., dist) * .85) + flash * .25;
+        c = min(c, vec3(1.)); // clouds are lit, they do not glow
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`,
@@ -119,8 +129,11 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       const im = new THREE.InstancedMesh(blobGeo(i), cloudMat, l.length);
       l.forEach((mm, k) => im.setMatrixAt(k, mm)); im.frustumCulled = false; chunk.add(im);
     });
-    const isle = buildIsland(ci); isle.position.set((ci % 2 ? 1 : -1) * rnd(27, 38), rnd(-9, -3), -CHUNK * 0.35); chunk.add(isle);
-    if (ci !== 1) { const ship = buildAirship(); ship.position.set((ci ? 1 : -1) * rnd(34, 48), rnd(9, 17), -CHUNK * 0.8); ship.rotation.y = rnd(-0.6, 0.6); ship.name = 'ship'; chunk.add(ship); }
+    for (let i = 0; i < 3; i++) {
+      const o = buildScenery(W.scenery, ci * 3 + i); o.position.set(((ci + i) % 2 ? 1 : -1) * rnd(24, 40), rnd(-10, -3), -CHUNK * (0.15 + i * 0.33)); chunk.add(o);
+    }
+    if (W.scenery === 'isle' && ci !== 1) { const ship = buildAirship(); ship.position.set((ci ? 1 : -1) * rnd(34, 48), rnd(9, 17), -CHUNK * 0.8); ship.rotation.y = rnd(-0.6, 0.6); ship.name = 'ship'; chunk.add(ship); }
+    if (lv.space) for (const o of chunk.children) if (o instanceof THREE.InstancedMesh) o.visible = false; // only the rocks are left out there
     world.add(chunk);
     return chunk;
   });
@@ -133,7 +146,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   const sparks = new THREE.Points(sparkGeo, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { h: { value: 500 } },
     vertexShader: 'attribute float size, life; attribute vec3 color; varying vec3 c; varying float a; uniform float h; void main(){ c = color; a = life; vec4 m = modelViewMatrix * vec4(position, 1.); gl_PointSize = life > 0. ? size * (1.6 - life * .6) * h / max(1., -m.z) : 0.; gl_Position = projectionMatrix * m; }',
-    fragmentShader: 'varying vec3 c; varying float a; void main(){ float r = length(gl_PointCoord - .5); if (r > .5) discard; gl_FragColor = vec4(c, min(1., a * 1.6) * smoothstep(.5, .3, r)); }',
+    fragmentShader: 'varying vec3 c; varying float a; void main(){ float r = length(gl_PointCoord - .5); if (r > .5) discard; gl_FragColor = vec4(c, min(1., a * 1.6) * smoothstep(.5, .12, r));\n#include <colorspace_fragment>\n}',
   }));
   sparks.frustumCulled = false; scene.add(sparks);
   const tint = new THREE.Color();
@@ -141,7 +154,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     for (let i = 0; i < n; i++) {
       const k = sp.next = (sp.next + 1) % SPARKS, a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1), v = power * (0.4 + Math.random() * 0.6);
       sp.pos.set([x, y, z], k * 3); sp.vel.set([Math.cos(a) * Math.sin(b) * v, Math.sin(a) * Math.sin(b) * v, Math.cos(b) * v], k * 3);
-      tint.set(color).convertLinearToSRGB(); sp.col.set([tint.r, tint.g, tint.b], k * 3); // the point shader writes colours straight out
+      tint.set(color); sp.col.set([tint.r, tint.g, tint.b], k * 3);
       sp.size[k] = size * (0.6 + Math.random() * 0.8); sp.life[k] = 1; sp.fade[k] = 1 / sec;
     }
   };
@@ -154,8 +167,36 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   const dust = new Float32Array(STARS * 3);
   for (let i = 0; i < STARS; i++) { const a = Math.random() * 6.28, r = rnd(16, 190); dust.set([Math.cos(a) * r, Math.sin(a) * r, -rnd(0, 420)], i * 3); }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dust, 3));
-  const dustMat = new THREE.PointsMaterial({ color: '#dfe6ff', size: 0.7, transparent: true, opacity: 0, depthWrite: false });
+  const dot = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d')!, r = x.createRadialGradient(16, 16, 2, 16, 16, 16);
+    r.addColorStop(0, '#fff'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 32, 32);
+    return new THREE.CanvasTexture(c);
+  })();
+  const dustMat = new THREE.PointsMaterial({ color: '#dfe6ff', map: dot, size: 1.1, transparent: true, opacity: 0, depthWrite: false });
   const dustPts = new THREE.Points(dustGeo, dustMat); dustPts.frustumCulled = false; scene.add(dustPts);
+
+  // ── weather: a box of drops around the camera, each wrapped back in when it leaves ──
+  const kind = W.weather, DROPS = kind === 'rain' ? 420 : kind ? 260 : 0, drop = new Float32Array(DROPS * 3), rainP = new Float32Array(DROPS * 6);
+  for (let i = 0; i < DROPS; i++) drop.set([rnd(-32, 32), rnd(-20, 24), rnd(-75, 8)], i * 3);
+  const fall = { rain: [-3, -46, 1.5], snow: [1.5, -5, 0.6], embers: [2, 6, 0.55], spores: [0.8, 1.2, 0.35] }[kind ?? 'snow'];
+  const dropGeo = new THREE.BufferGeometry(); dropGeo.setAttribute('position', new THREE.BufferAttribute(kind === 'rain' ? rainP : drop, 3));
+  const wet = kind === 'rain'
+    ? new THREE.LineSegments(dropGeo, new THREE.LineBasicMaterial({ color: '#b9dcea', transparent: true, opacity: 0.38, depthWrite: false }))
+    : new THREE.Points(dropGeo, new THREE.PointsMaterial({ color: { snow: '#ffffff', embers: '#ff8a2a', spores: '#7dffdc' }[kind as string] ?? '#fff', map: dot, size: kind === 'snow' ? 0.5 : 0.42, transparent: true, opacity: 0.9, depthWrite: false }));
+  wet.frustumCulled = false; if (DROPS) scene.add(wet);
+
+  // out in space a giant planet hangs beside the lane
+  if (lv.space) { const o = buildPlanet(level === 7 ? 4 : 7); o.position.set(-120, 24, -330); o.scale.setScalar(4.2); scene.add(o); }
+
+  // ── walls of light and shock waves ──
+  const beamCol: Record<string, string> = { bolt: '#9fd8ff', lava: '#ff6a1f', octopus: '#c77dff', monster: '#c77dff', ace: '#c04dff' };
+  const beams = new Map<number, { o: THREE.Group; wall: THREE.MeshBasicMaterial; core: THREE.MeshBasicMaterial }>();
+  const slab = new THREE.BoxGeometry(1, 1, 1), hoop = new THREE.RingGeometry(0.82, 1, 48);
+  const waves: { o: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; t: number; big: number }[] = [];
+  const shock = (x: number, y: number, z: number, big: number, color: string) => {
+    const o = new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+    o.position.set(x, y, z); scene.add(o); waves.push({ o, t: 0, big });
+  };
 
   // ── moving things ──
   const galaxy = buildGalaxy(); galaxy.visible = false; scene.add(galaxy);
@@ -186,12 +227,8 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
   }
 
-  let time = 0, scroll = 0, shake = 0, space = 0, theme = 0, slow = 0, frames = 0;
+  let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0;
   const camPos = new THREE.Vector3(0, 3, 11), look = new THREE.Vector3();
-  const mixTo = (t: Theme, k: number) => {
-    (['top', 'mid', 'low', 'sun', 'light', 'tone', 'shade'] as const).forEach((n) => u[n].value.lerp(tint.set(t[n]), k));
-    u.dir.value.lerp(v3.set(...t.dir).normalize(), k).normalize(); u.night.value += (t.night - u.night.value) * k;
-  };
 
   function onEvents(g: Sky) {
     for (const ev of g.ev) {
@@ -202,25 +239,28 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
       else if (ev.t === 'form') { spark(ev.x, ev.y, z, 60, ev.n === 2 ? '#a98bff' : '#7ff0ff', 18, 1.1, 0.9); shake = 0.35; }
-      else if (ev.t === 'boom') { spark(ev.x, ev.y, z, 26, '#ff8a3d', 14, 1.7, 0.7); spark(ev.x, ev.y, z, 14, '#fff1c9', 9, 1.2, 0.5); }
-      else if (ev.t === 'foehit') { spark(ev.x, ev.y, z + 2, 22, '#ffd36b', 16, 1.6, 0.55); for (const f of foes.values()) f.flash = 1; }
-      else if (ev.t === 'foedown') { spark(ev.x, ev.y, z, 60, '#ff9a3d', 24, 3, 1); spark(ev.x, ev.y, z, 40, '#ffffff', 16, 2, 0.8); shake = 0.5; }
+      else if (ev.t === 'boom') { spark(ev.x, ev.y, z, 26, '#ff8a3d', 14, 1.7, 0.7); spark(ev.x, ev.y, z, 14, '#fff1c9', 9, 1.2, 0.5); shock(ev.x, ev.y, z, 5, '#ffb066'); }
+      else if (ev.t === 'foehit') { spark(ev.x, ev.y, z + 2, 16, '#ffb52e', 18, 0.8, 0.45); for (const f of foes.values()) f.flash = 1; }
+      else if (ev.t === 'foedown') { spark(ev.x, ev.y, z, 60, '#ff9a3d', 24, 3, 1); spark(ev.x, ev.y, z, 40, '#ffffff', 16, 2, 0.8); shock(ev.x, ev.y, z, 14, '#ffd9a0'); shake = 0.5; }
+      else if (ev.t === 'win') { for (let i = 0; i < 5; i++) { spark(rnd(-9, 9), rnd(-3, 8), -rnd(20, 34), 50, ['#ffd23f', '#ff6a2a', '#ffffff', '#7fe9ff'][i % 4], 26, 3, 1.4); shock(rnd(-6, 6), rnd(-2, 6), -30, 18 + i * 6, '#ffe2b0'); } shake = 1; flash = 1; }
+      else if (ev.t === 'rage') { spark(ev.x, ev.y, z, 60, '#ff2a2a', 22, 2.4, 1); shock(ev.x, ev.y, z, 22, '#ff3a2a'); shake = 0.7; }
+      else if (ev.t === 'blast') { for (let i = 0; i < 3; i++) shock(ev.x, ev.y, -4 - i * 10, 16 + i * 9, '#8ff0ff'); spark(ev.x, ev.y, z, 60, '#8ff0ff', 26, 1.4, 0.8); shake = 0.6; flash = 0.7; }
+      else if (ev.t === 'burn') { shake = Math.max(shake, 0.25); if (lv.strike === 'bolt' && !g.fight) flash = 0.9; }
       else if (ev.t === 'hit') { spark(ev.x, ev.y, z, 24, '#6b6275', 8, 1.5, 0.9); shake = 0.8; }
     }
   }
 
   function render(g: Sky, dt: number) {
     time += dt; scroll += g.speed * dt; u.time.value = time;
-    const inSpace = !!g.tour, k = Math.min(1, dt * 1.6);
-    space += ((inSpace ? 1 : 0) - space) * Math.min(1, dt * 2.2); u.space.value = space;
-    // swap to the next sky while the stars still hide it
-    if (theme !== g.theme && space > 0.4) theme = g.theme;
-    mixTo(THEMES[theme % THEMES.length], space > 0.4 ? 1 : k);
+    const inSpace = !!g.tour;
+    space += ((inSpace || lv.space ? 1 : 0) - space) * Math.min(1, dt * 2.2); u.space.value = space;
+    flash = Math.max(0, flash - dt * 2.2); if (W.scenery === 'spire' && Math.random() < dt * 0.22) flash = 0.7; // sheet lightning
+    u.flash.value = flash;
     key.position.copy(u.dir.value).multiplyScalar(50); key.color.copy(u.sun.value);
-    hemi.intensity = 1.35 - u.night.value * 0.3;
+    hemi.intensity = 1.35 - u.night.value * 0.3 + flash;
 
     // clouds
-    world.visible = space < 0.97; world.position.y = -space * space * 90;
+    world.visible = lv.space || space < 0.97; world.position.y = lv.space ? 0 : -space * space * 90;
     chunks.forEach((c, i) => {
       c.position.z = ((scroll + i * CHUNK) % (CHUNK * CHUNKS)) - CHUNK * (CHUNKS - 1) + 30;
       for (const o of c.children) if (o.name === 'ship') o.position.y += Math.sin(time * 0.6 + i) * 0.006;
@@ -237,10 +277,11 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     pop = Math.max(0, pop - dt * 1.3);
     const p = plane.root;
     p.position.set(g.x, g.y + Math.sin(time * 2.2) * 0.08, 0);
-    p.rotation.set(g.vy * 0.022, -g.vx * 0.014, -g.vx * 0.04 + pop * pop * 12);
+    p.rotation.set(g.vy * 0.022, -g.vx * 0.014, -g.vx * 0.04 + pop * pop * 12 - (g.roll > 0 ? (1 - g.roll / ROLL_SEC) * Math.PI * 2 * (g.vx < 0 ? -1 : 1) : 0));
     p.scale.setScalar(0.92 + Math.sin(pop * 3.14) * 0.5);
     nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
-    p.visible = g.safe <= 0 || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
+    if (g.roll > 0) spark(p.position.x, p.position.y, 0.5, 2, '#bff4ff', 4, 0.6, 0.4);
+    p.visible = g.safe <= 0 || g.roll > 0 || !!g.win || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
     plane.move?.(time);
     for (const f of plane.flames) f.scale.y = f.userData.k * (g.boost > 0 ? 4.2 : 2) * (0.85 + Math.random() * 0.3);
     if (g.boost > 0) spark(g.x + rnd(-1, 1), g.y, 2.4, 1, Math.random() < 0.5 ? '#ffb03d' : '#ff5a2a', 3, 0.6, 0.35);
@@ -252,7 +293,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (t.kind === 'mom' || t.kind === 'dad' || t.kind === 'ammo') { o.rotation.z = Math.sin(time * 2) * 0.14; o.rotation.y = Math.sin(time * 1.3) * 0.3; }
       else { o.rotation.y = time * 2.4 + t.id; if (t.kind !== 'star') o.position.y += Math.sin(time * 3) * 0.3; }
     });
-    sync(g.mines, mines, buildMine, (o, t) => { o.rotation.z = Math.sin(time * 1.5 + t.id) * 0.12; });
+    sync(g.mines, mines, (t) => (lv.mine === 'rock' ? buildBoulder(t.id) : buildMine()), (o, t) => { if (lv.mine === 'rock') o.rotation.set(time * 0.9 + t.id, time * 0.7, 0); else o.rotation.z = Math.sin(time * 1.5 + t.id) * 0.12; });
     sync(g.missiles, missiles, buildMissile, (o, t) => {
       o.lookAt(t.x - t.vx, t.y - t.vy, -t.z + t.vz);
       spark(t.x, t.y, -t.z + 0.8, 1, '#fff3e0', 1, 0.75, 0.55);
@@ -263,18 +304,19 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     for (const t of g.foes) {
       let f = foes.get(t.id);
       if (!f) {
-        f = { ...buildFoe[t.kind](), flash: 0 }; foes.set(t.id, f); scene.add(f.root);
+        f = { ...buildFoe[t.kind](), flash: 0 }; if (g.fight?.boss && W.bossTurn) repaint(f, W.bossTurn); foes.set(t.id, f); scene.add(f.root);
         f.tail?.forEach((s, i) => { s.position.set(t.x, t.y, -t.z - 3 - i * 2); scene.add(s); });
       }
       f.flash = Math.max(0, f.flash - dt * 4);
-      f.animate(time + t.phase);
+      f.animate(time * (g.fight?.rage ? 1.7 : 1) + t.phase);
+      if (g.fight?.rage && Math.random() < dt * 14) spark(t.x + rnd(-3, 3), t.y + rnd(-3, 3), -t.z + 1, 1, '#ff3a1f', 4, 1.6, 0.8);
       f.root.position.set(t.x + Math.sin(time * 70) * f.flash * 0.5, t.y, -t.z);
       f.root.rotation.y = Math.atan2(g.x - t.x, t.z) * 0.7;
-      if (t.kind !== 'monster') f.root.scale.setScalar({ ptero: 1.4, dragon: 1.9, octopus: 1.9, alien: 1.3 }[t.kind]);
-      else f.root.scale.multiplyScalar(1.35);
+      const size = FOE_SCALE[t.kind] * (g.fight?.boss ? 1.2 : 1);
+      if (t.kind === 'monster') f.root.scale.multiplyScalar(size); else f.root.scale.setScalar(size); // the cloud monster breathes on its own
       let prev = f.root.position;
       f.tail?.forEach((s, i) => { // a rope of segments dragged behind the head, swaying as it goes
-        s.scale.setScalar(1.9);
+        s.scale.setScalar(size);
         s.position.z -= dt * 9; s.position.x += (Math.cos(time * 1.3 - i * 0.5) * 16 - t.x * 0.8) * dt; s.position.y += Math.sin(time * 2.1 - i * 0.6) * dt * 15;
         v3.copy(s.position).sub(prev).setLength(i ? 2.2 * (1 - i / 34) : 2.5); s.position.copy(prev).add(v3);
         s.lookAt(prev); prev = s.position;
@@ -284,7 +326,41 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     // lock-on
     const foe = g.foes.find((f) => f.id === g.lock), locked = foe ?? g.mines.find((x) => x.id === g.lock);
     aim.visible = !!locked;
-    if (locked) { aim.position.set(locked.x, locked.y + (foe ? 0 : 0.6), -locked.z); aim.scale.setScalar((foe ? (FOES[foe.kind].count > 1 ? 7 : 16) : 4.5) + Math.sin(time * 8) * 0.4); aim.material.rotation = time * 1.4; }
+    if (locked) { aim.position.set(locked.x, locked.y + (foe ? 0 : 0.6), -locked.z); aim.scale.setScalar((foe ? (FOES[foe.kind].count > 1 ? 7 : foe.kind === 'mother' ? 20 : 16) : 4.5) + Math.sin(time * 8) * 0.4); aim.material.rotation = time * 1.4; }
+
+    // walls of light: a thin flicker first, then the burn
+    for (const [id, b] of beams) if (!g.beams.some((x) => x.id === id)) { scene.remove(b.o); beams.delete(id); }
+    for (const b of g.beams) {
+      let m = beams.get(b.id);
+      if (!m) {
+        const glow = (color: string) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        m = { o: new THREE.Group(), wall: glow(beamCol[b.from] ?? '#ff3a2a'), core: glow('#ffffff') };
+        m.o.add(new THREE.Mesh(slab, m.wall), new THREE.Mesh(slab, m.core)); scene.add(m.o); beams.set(b.id, m);
+      }
+      const hot = b.t >= BEAM_WARN, k = hot ? 1 - (b.t - BEAM_WARN) / BEAM_BURN : b.t / BEAM_WARN, pillar = b.from === 'bolt' || b.from === 'lava';
+      const wide = hot ? (pillar ? 2.6 : 3) * (0.6 + k * 0.5) : 0.25 + k * 0.2, deep = pillar ? 5 : 90;
+      m.o.position.set(b.up ? b.at : 0, b.up ? 0 : b.at, pillar ? -2 : -deep / 2 + 1);
+      m.o.children.forEach((c, i) => { const w = i ? wide * 0.3 : wide; c.scale.set(b.up ? w : 90, b.up ? 90 : w * 0.8, deep); });
+      m.wall.opacity = hot ? 0.42 * k + 0.08 : 0.2 + 0.14 * Math.sin(b.t * 40); m.core.opacity = hot ? 0.5 * k : 0.08;
+    }
+    for (const w of [...waves]) {
+      w.t += dt; w.o.scale.setScalar(1 + (1 - (1 - w.t / 0.7) ** 3) * w.big); w.o.material.opacity = Math.max(0, 0.8 * (1 - w.t / 0.7));
+      if (w.t > 0.7) { scene.remove(w.o); w.o.material.dispose(); waves.splice(waves.indexOf(w), 1); }
+    }
+
+    // weather
+    wet.visible = !inSpace;
+    if (DROPS && wet.visible) {
+      for (let i = 0; i < DROPS; i++) {
+        const x = i * 3, sway = kind === 'rain' ? 0 : Math.sin(time * 1.4 + i) * 1.6;
+        drop[x] += (fall[0] + sway) * dt; drop[x + 1] += fall[1] * dt; drop[x + 2] += g.speed * fall[2] * dt;
+        if (drop[x + 2] > 9) drop[x + 2] -= 84;
+        if (drop[x + 1] < -20) drop[x + 1] += 44; else if (drop[x + 1] > 24) drop[x + 1] -= 44;
+        if (drop[x] < -32) drop[x] += 64; else if (drop[x] > 32) drop[x] -= 64;
+        if (kind === 'rain') rainP.set([drop[x], drop[x + 1], drop[x + 2], drop[x] - 0.12, drop[x + 1] - 1.9, drop[x + 2] + 0.8], i * 6);
+      }
+      dropGeo.attributes.position.needsUpdate = true;
+    }
 
     // galaxy tour
     tourGroup.visible = galaxy.visible = inSpace && space > 0.3;
@@ -330,12 +406,12 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     const fov = 58 + tall * 14 + (g.boost > 0 ? 20 : 0);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 5); cam.updateProjectionMatrix(); }
     dome.position.copy(cam.position);
-    renderer.render(scene, cam);
+    if (composer) composer.render(dt); else renderer.render(scene, cam);
 
-    // a slow tablet gets fewer pixels rather than a slideshow
+    // a slow tablet loses the glow first, then pixels, rather than turning into a slideshow
     frames++; slow += dt;
-    if (frames >= 90) { if (slow / frames > 1 / 38 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); renderer.setPixelRatio(ratio); resize(); } frames = slow = 0; }
+    if (frames >= 90) { if (slow / frames > 1 / 38 && composer) { composer.dispose(); composer = null; } else if (slow / frames > 1 / 38 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); renderer.setPixelRatio(ratio); resize(); } frames = slow = 0; }
   }
 
-  return { render, dispose: () => { ro.disconnect(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); } };
+  return { render, dispose: () => { ro.disconnect(); composer?.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove(); } };
 }
