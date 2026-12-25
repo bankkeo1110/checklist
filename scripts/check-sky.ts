@@ -33,7 +33,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0]) {
       dx = tx + (Math.random() * 2 - 1) * p.err - g.x; dy = ty + (Math.random() * 2 - 1) * p.err - g.y;
       if (Math.hypot(dx, dy) < 0.6) dx = dy = 0;
     }
-    step(g, { dx, dy, fire: !p.idle && g.foes.length > 0, missile: g.foes.length > 0 && Math.random() < p.fire, roll: scared && Math.random() < p.trick * 8, loop: scared && Math.random() < p.trick * 4, shield: g.shots.length > 3 && Math.random() < p.trick, zap: g.foes.length > 0 && Math.random() < p.trick, blast: g.foes.length > 0 && Math.random() < p.trick });
+    step(g, { dx, dy, missile: g.foes.length > 0 && Math.random() < p.fire, roll: scared && Math.random() < p.trick * 8, loop: scared && Math.random() < p.trick * 4, shield: g.shots.length > 3 && Math.random() < p.trick, zap: g.foes.length > 0 && Math.random() < p.trick, blast: g.foes.length > 0 && Math.random() < p.trick });
     if (!g.ammo) dry += DT;
     top = Math.max(top, g.form);
     for (const e of g.ev) {
@@ -78,8 +78,8 @@ for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'ping', 'half', 'fir
 tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) === topForm(l), `level ${l + 1} can be won without reaching upgrade ${topForm(l)}`));
 
 { // an upgrade freezes everything for three seconds, then the flight goes on
-  const g = newSky([], PLANES[0], 0), idle = { dx: 1, dy: 0, fire: true };
-  while (!g.morph && g.t < 60) step(g, { dx: 0, dy: 0, fire: false });
+  const g = newSky([], PLANES[0], 0), idle = { dx: 1, dy: 0, missile: true };
+  while (!g.morph && g.t < 60) step(g, { dx: 0, dy: 0 });
   const still = () => JSON.stringify([g.t, g.x, g.ammo, g.items, g.mines, g.shots]), was = still(); let n = 0;
   while (g.morph > 0) { step(g, idle); n++; check(still() === was, 'the world moved during a transformation'); }
   step(g, idle);

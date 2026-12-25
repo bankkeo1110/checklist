@@ -20,7 +20,7 @@ export const SHIELD_SEC = 3;
 const ZAP_HITS = 2, ZAP_MAX = 5;
 /** The tricks, their keys and how long each needs to recharge (the finishing move fills up instead). */
 export const SKILLS = [
-  { id: 'missile', code: 'KeyE', key: 'E', emoji: '🚀', name: 'Tầm nhiệt', every: 0.6, text: `Tự đuổi theo mục tiêu có vòng đỏ, sát thương lớn. Chỉ có ${START_AMMO} quả, mỗi thùng nhặt được thêm ${CRATE} quả.` },
+  { id: 'missile', code: 'Space', key: 'Space', emoji: '🚀', name: 'Tên lửa', every: 0.6, text: `Tên lửa tầm nhiệt tự đuổi theo mục tiêu có vòng đỏ, sát thương lớn. Chỉ có ${START_AMMO} quả, mỗi thùng nhặt được thêm ${CRATE} quả.` },
   { id: 'roll', code: 'KeyC', key: 'C', emoji: '🌀', name: 'Lộn xoắn', every: ROLL_EVERY, text: 'Xoay tròn lách sang bên, xuyên qua đạn và laser.' },
   { id: 'loop', code: 'KeyV', key: 'V', emoji: '💫', name: 'Nhào lộn', every: 7, text: 'Lộn một vòng lớn trên không, không trúng đòn, lộn xong xả 5 luồng đạn thẳng.' },
   { id: 'shield', code: 'KeyZ', key: 'Z', emoji: '🛡️', name: 'Khiên phản đạn', every: 15, text: `Khiên năng lượng ${SHIELD_SEC} giây, đạn địch chạm vào bị bắn ngược lại.` },
@@ -113,7 +113,7 @@ export interface Bolt extends Thing { vx: number; vy: number; hit: number; n: nu
 export interface Shot extends Thing { from: FoeKind; vx: number; vy: number; vz: number }
 /** A wall of light: `up` stands at x = at, otherwise it lies flat at y = at. */
 export interface Beam { id: number; up: boolean; at: number; t: number; from: FoeKind | 'bolt' | 'lava' }
-export interface Input { dx: number; dy: number; fire: boolean; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
+export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
   | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
@@ -192,7 +192,7 @@ function spawnWave(g: Sky) {
   else if (pick < 0.7) for (let i = 0; i < 8; i++) add(g, 'star', x + Math.cos((i * Math.PI) / 4) * 3.2, y + Math.sin((i * Math.PI) / 4) * 3.2, FAR + 10);
   else for (let i = 0; i < 6; i++) add(g, 'star', x, y + i * 0.8 - 2, FAR + i * 6);
   if (!g.tour && !g.fight && !g.win) {
-    const n = Math.min(6, 1 + Math.ceil(g.level * 0.6)), drift = g.level * 0.3;
+    const n = Math.min(9, 2 + Math.ceil(g.level * 0.8)), drift = g.level * 0.3;
     for (let i = 0; i < n; i++) g.mines.push({ id: g.nextId++, x: rnd(-10, 10), y: rnd(-4, 6), z: FAR + rnd(20, 60), vx: rnd(-drift, drift), vy: rnd(-drift, drift) * 0.6 });
   }
   g.waveIn = 62;
@@ -357,7 +357,7 @@ function stepFamily(g: Sky) {
   }
 }
 
-/** The cannon shoots dead ahead and never runs dry: the child has to line the foe up. */
+/** The cannon fires by itself, dead ahead, and never runs dry: the child has to line the foe up. */
 const GUN_EVERY = 0.16, BOLT_SPEED = 150, BOLT_RANGE = 120, MISSILE_HIT = 4;
 function bolt(g: Sky, x: number, y: number, hit: number, n: number, vx = 0, vy = 0) {
   g.bolts.push({ id: g.nextId++, x, y, z: 2, vx, vy, hit, n });
@@ -457,7 +457,7 @@ export function step(g: Sky, inp: Input) {
     for (let i = 0; i < 10; i++) launch(g, (i - 4.5) * 0.9, 1.5);
     emit(g, 'blast');
   }
-  if (inp.fire && g.cool <= 0) { const f = FORMS[g.form]; g.cool = GUN_EVERY; bolt(g, g.x, g.y, f.hit * g.k.gun, f.barrels); emit(g, 'gun', undefined, f.barrels); }
+  if (g.cool <= 0 && !g.win) { const f = FORMS[g.form]; g.cool = GUN_EVERY; bolt(g, g.x, g.y, f.hit * g.k.gun, f.barrels); emit(g, 'gun', undefined, f.barrels); }
   if (inp.missile && !g.cd.missile) {
     g.cd.missile = every('missile');
     if (g.ammo) { g.ammo--; launch(g, g.ammo % 2 ? 1 : -1, MISSILE_HIT); emit(g, 'fire'); } else emit(g, 'empty');
