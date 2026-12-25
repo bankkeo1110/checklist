@@ -72,9 +72,18 @@ check(wins['khá'][0] >= 0.9 && wins['khá'][9] <= 0.6, 'a handy child should fi
 check(wins['giỏi'].every((w) => w >= 0.6), 'an expert must be able to finish every level');
 check(avg(wins['khá'].slice(0, 3)) > avg(wins['khá'].slice(7)) + 0.1 && avg(wins['vụng'].slice(0, 3)) > avg(wins['vụng'].slice(7)) + 0.4, 'the campaign does not get harder');
 check(Array.from({ length: 10 }, () => fly(IDLE, 0)).every((r) => r.g.over), 'doing nothing must not win');
-for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'core', 'loop', 'shield', 'block', 'zap']) check(seen.has(k), `"${k}" never happens`);
+for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap']) check(seen.has(k), `"${k}" never happens`);
 
 tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) === topForm(l), `level ${l + 1} can be won without reaching upgrade ${topForm(l)}`));
+
+{ // an upgrade freezes everything for three seconds, then the flight goes on
+  const g = newSky([], PLANES[0], 0), idle = { dx: 1, dy: 0, fire: true };
+  while (!g.morph && g.t < 60) step(g, { dx: 0, dy: 0, fire: false });
+  const still = () => JSON.stringify([g.t, g.x, g.ammo, g.items, g.mines, g.shots]), was = still(); let n = 0;
+  while (g.morph > 0) { step(g, idle); n++; check(still() === was, 'the world moved during a transformation'); }
+  step(g, idle);
+  check(g.form === 1 && Math.abs(n / 60 - 3) < 0.05 && still() !== was, `the transformation took ${n / 60}s`);
+}
 
 // a beam always leaves time to get out from under it
 check(BEAM_WARN * 19 * 0.79 > 1.8 * 3, 'a beam burns before a slow plane can leave');

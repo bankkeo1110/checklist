@@ -5,7 +5,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { LEVELS } from '@/lib/sky/levels';
-import { BEAM_BURN, BEAM_WARN, FOES, LOOP_SEC, PLANETS, ROLL_SEC, SHIELD_SEC, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
+import { BEAM_BURN, BEAM_WARN, FOES, LOOP_SEC, MORPH_BURST, MORPH_SEC, PLANETS, ROLL_SEC, SHIELD_SEC, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
 import { blobGeo, buildAirship, buildGalaxy, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, setReflections, type FoeModel } from './skyModels';
 import { FOE_SCALE, buildFoe, repaint } from './skyFoes';
 import { WORLDS, buildBoulder, buildScenery } from './skyWorlds';
@@ -24,6 +24,8 @@ float fbm(vec3 p){ return n3(p)*.5 + n3(p*2.1)*.27 + n3(p*4.3)*.14 + n3(p*8.7)*.
 const CHUNK = 260, CHUNKS = 3, SPARKS = 700, RIBBON = 44, BOLTS = 5, JOINTS = 9, LINES = 70, STARS = 900;
 
 export interface SkyScene { render: (g: Sky, dt: number) => void; dispose: () => void }
+
+const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
 /** Throws when the device has no WebGL; the caller shows a message instead. */
 export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotName = '', level = 0): SkyScene {
@@ -237,6 +239,53 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   const rods = new THREE.InstancedMesh(slab, new THREE.MeshBasicMaterial({ color: new THREE.Color('#a8e4ff').multiplyScalar(1.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), BOLTS * JOINTS);
   rods.frustumCulled = false; rods.count = 0; scene.add(rods);
   const rod = new THREE.Object3D(), bolts: { to: THREE.Vector3; t: number }[] = [];
+  // ───── the transformation: a dimmed, frozen world, a column of light, and a ring that turns the old plane into the new one
+  const aura = rEdge.clone(), glowMat = (vertexShader: string, fragmentShader: string, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0 }, c: { value: aura }, mid: { value: new THREE.Vector2() }, aspect: { value: 1 } }, vertexShader, fragmentShader, ...more });
+  const uvVert = 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), glowMat('varying vec2 q; void main(){ q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', `varying vec2 q; uniform float t, k, aspect; uniform vec2 mid; uniform vec3 c;
+    float h(float n){ return fract(sin(n * 91.7) * 4375.5); }
+    void main(){
+      vec2 d = (q - mid) * vec2(aspect, 1.); float r = length(d), a = (atan(d.y, d.x) + 3.14159) * 12.7324 + t * 2.2, id = mod(floor(a), 80.);
+      float ray = step(.68, h(id + 1.)) * smoothstep(.5, .1, abs(fract(a) - .5)) * smoothstep(.55, 1.5, r);
+      gl_FragColor = vec4(mix(vec3(.01, .015, .05), c * .9, ray), k * mix(.62 + .26 * smoothstep(.2, 1.3, r), .8, ray));
+      #include <colorspace_fragment>
+    }`, { depthTest: false, blending: THREE.NormalBlending }));
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 26, 48, 1, true), glowMat(uvVert, `varying vec2 q; uniform float t, k; uniform vec3 c;
+    void main(){
+      float a = q.x * 6.2832, up = q.y * 9. - t * 3.4;
+      float streak = pow(.5 + .5 * sin(a * 9. + sin(up) * .6), 14.) * (.4 + .6 * step(.5, fract(up * .5 + sin(floor(q.x * 9.) * 7.))));
+      float swirl = pow(.5 + .5 * sin(a * 2. - up * 2.2), 22.);
+      gl_FragColor = vec4(c, (streak * .22 + swirl * .3) * k * smoothstep(0., .3, q.y) * smoothstep(1., .6, q.y));
+      #include <colorspace_fragment>
+    }`));
+  const ringFrag = (fill: string) => `varying vec2 q; uniform float t, k; uniform vec3 c;
+    float line(float r, float at, float w){ return smoothstep(w, 0., abs(r - at)); }
+    float hexa(vec2 p, float a){ float d = -9.; for (int i = 0; i < 6; i++) { float b = a + float(i) * 1.0472; d = max(d, dot(p, vec2(cos(b), sin(b)))); } return line(d, .68, .012); }
+    void main(){
+      vec2 p = (q - .5) * 2.; float r = length(p), a = atan(p.y, p.x);
+      float g = line(r, .93, .03) * 1.4 + line(r, .82, .01);
+      g += step(.82, r) * step(r, .93) * smoothstep(.12, .0, abs(fract((a + t) * 5.7296) - .5)) * .7;
+      g += hexa(p, t * .7) + hexa(p * 1.45, -t) * .7;
+      gl_FragColor = vec4(c * 1.05 + .06, min(1., g * .7 + ${fill}) * k * step(r, 1.));
+      #include <colorspace_fragment>
+    }`;
+  const disc = new THREE.PlaneGeometry(11, 11), gate = new THREE.Mesh(disc, glowMat(uvVert, ringFrag('.1 * (1. - r)'))), floor = new THREE.Mesh(disc, glowMat(uvVert, ringFrag('0.')));
+  const stage = [veil, column, floor, gate]; // in drawing order, all but the gate behind the plane
+  stage.forEach((o, i) => { o.frustumCulled = false; o.visible = false; o.renderOrder = 20 + i + (o === gate ? 5 : 0); scene.add(o); });
+  floor.rotation.x = -Math.PI / 2;
+  const cutOld = new THREE.Plane(), cutNew = new THREE.Plane(); renderer.localClippingEnabled = true;
+  /** Gives a plane private materials cut by `cut` and drawn over the dimmed world; returns the undo. */
+  function sliced(root: THREE.Object3D, cut: THREE.Plane) {
+    const twin = new Map<THREE.Material, THREE.Material>(), was: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    const slice = (m: THREE.Material) => {
+      let n = twin.get(m);
+      if (!n) { n = m.clone(); n.onBeforeCompile = m.onBeforeCompile; n.customProgramCacheKey = m.customProgramCacheKey; n.clippingPlanes = [cut]; n.transparent = true; twin.set(m, n); }
+      return n;
+    };
+    root.traverse((o) => { if (o instanceof THREE.Mesh) { was.push([o, o.material]); o.material = Array.isArray(o.material) ? o.material.map(slice) : slice(o.material); o.renderOrder = 23; } });
+    return () => was.forEach(([o, m]) => { o.material = m; o.renderOrder = 0; });
+  }
+  let morph: { old: THREE.Object3D; undo: () => void; from: number; to: number } | null = null;
   const items = new Map<number, THREE.Object3D>(), mines = new Map<number, THREE.Object3D>(), missiles = new Map<number, THREE.Object3D>(), shots = new Map<number, THREE.Object3D>();
   const leavers: { o: THREE.Object3D; side: number; t: number }[] = [];
   const foes = new Map<number, FoeModel & { flash: number }>();
@@ -281,7 +330,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'bye') { const o = buildItem(ev.n ? 'dad' : 'mom'), side = ev.n ? 1 : -1; o.position.set(ev.x + side * 1.6, ev.y + 1, -1); o.scale.setScalar(0.7); scene.add(o); leavers.push({ o, side, t: 0 }); }
       else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
-      else if (ev.t === 'form') { for (const c of [model.accent, '#ffffff']) { spark(g.x, g.y, 0, 50, c, 20, 1, 0.9); shock(g.x, g.y, 0, 6 + ev.n * 4, c); } shake = 0.3 + ev.n * 0.15; flash = ev.n * 0.2; }
+      else if (ev.t === 'form') { for (const c of ['#' + aura.getHexString(), '#ffffff']) { spark(g.x, g.y, 0, 70, c, 22, 1, 0.9); shock(g.x, g.y, 0, 8 + ev.n * 5, c); } shock(g.x, g.y, -2, 26, '#ffffff'); shake = 0.3 + ev.n * 0.15; flash = 0.3 + ev.n * 0.2; }
       else if (ev.t === 'gun') tracer(g, ev);
       else if (ev.t === 'loop') { loopUp = g.y < 1.5 ? 1 : -1; shock(g.x, g.y, 1, 5, model.accent); }
       else if (ev.t === 'shield') { shock(g.x, g.y, 0, 7, '#5fd0ff'); spark(g.x, g.y, 0, 30, '#8fe4ff', 12, 0.8, 0.6); }
@@ -298,11 +347,12 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
   }
 
-  function render(g: Sky, dt: number) {
+  function render(g: Sky, real: number) {
+    const still = g.morph > 0, dt = still ? 0 : real; // `real` drives the camera and the light show, `dt` the world
     time += dt; scroll += g.speed * dt; u.time.value = time;
     const inSpace = !!g.tour;
     space += ((inSpace || lv.space ? 1 : 0) - space) * Math.min(1, dt * 2.2); u.space.value = space;
-    flash = Math.max(0, flash - dt * 2.2); if (W.scenery === 'spire' && Math.random() < dt * 0.22) flash = 0.7; // sheet lightning
+    flash = Math.max(0, flash - real * 2.2); if (W.scenery === 'spire' && Math.random() < dt * 0.22) flash = 0.7; // sheet lightning
     u.flash.value = flash;
     key.position.copy(u.dir.value).multiplyScalar(50); key.color.copy(u.sun.value);
     hemi.intensity = 1.35 - u.night.value * 0.3 + flash;
@@ -315,7 +365,16 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     });
 
     // plane
-    if (form !== g.form) { scene.remove(plane.root); plane = buildPlane(g.form, model); form = g.form; pop = 1; scene.add(plane.root); }
+    if (form !== g.form) {
+      const old = plane.root; plane = buildPlane(g.form, model); form = g.form;
+      if (still) {
+        const box = new THREE.Box3().setFromObject(plane.root), from = Math.max(-6, box.min.z) - 0.4, to = Math.min(5, box.max.z) + 0.4;
+        for (const who of ['mom', 'dad'] as const) if (g[who]) seatParent(plane, who);
+        sliced(old, cutOld); morph = { old, undo: sliced(plane.root, cutNew), from, to };
+      } else { scene.remove(old); pop = 1; }
+      scene.add(plane.root);
+    }
+    if (morph && !still) { scene.remove(morph.old); morph.undo(); morph = null; for (const o of stage) o.visible = false; }
     for (const who of ['mom', 'dad'] as const) if (g[who] && !plane.root.getObjectByName(who)) { seatParent(plane, who); pop = Math.max(pop, 0.35); }
     for (const who of ['mom', 'dad'] as const) { const pod = plane.root.getObjectByName(who); if (pod && !g[who]) plane.root.remove(pod); }
     for (const l of [...leavers]) { // Mom or Dad parachuting off, up and out of the picture
@@ -329,13 +388,26 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     const turn = g.loop > 0 ? (1 - g.loop / LOOP_SEC) * Math.PI * 2 : 0, lift = (1 - Math.cos(turn)) * 2.7 * loopUp; // the somersault
     p.position.y += lift; p.position.z -= Math.sin(turn) * 4; p.rotation.x += turn * loopUp;
     p.scale.setScalar((0.92 + g.form * 0.03) + Math.sin(pop * 3.14) * 0.5);
+    const at = MORPH_SEC - g.morph, near = still ? smooth(at / 0.45) * smooth(g.morph / 0.5) : 0; // how far into the light show, how close the camera is
+    if (morph) {
+      const done = smooth((at - 0.55) / (MORPH_BURST - 0.55)), burst = Math.max(0, 1 - Math.abs(at - MORPH_BURST - 0.12) / 0.3), light = smooth(at / 0.4) * smooth((g.morph - 0.1) / 0.5);
+      p.rotation.set(p.rotation.x * (1 - near) + near * 0.22, p.rotation.y + smooth((at - 0.15) / 2.6) * Math.PI * 2, p.rotation.z * (1 - near));
+      p.scale.multiplyScalar(1 + near * 0.12 + burst * 0.2); p.updateMatrixWorld();
+      morph.old.position.copy(p.position); morph.old.rotation.copy(p.rotation); morph.old.scale.copy(p.scale);
+      gate.position.set(0, 0, morph.from + (morph.to - morph.from) * done).applyMatrix4(p.matrixWorld); gate.quaternion.copy(p.quaternion); gate.scale.setScalar(p.scale.x * (0.75 + 0.15 * Math.sin(at * 9)) + burst * 1.5);
+      v3.set(0, 0, 1).applyQuaternion(p.quaternion); cutOld.setFromNormalAndCoplanarPoint(v3, gate.position); cutNew.copy(cutOld).negate();
+      morph.old.visible = done < 1; column.position.copy(p.position); floor.position.copy(p.position); floor.position.y -= 2.4; floor.scale.setScalar(1.25 * smooth(at / 0.5));
+      v3.copy(p.position).project(cam); veil.material.uniforms.mid.value.set(v3.x, v3.y); veil.material.uniforms.aspect.value = cam.aspect;
+      for (const [o, k] of [[veil, near], [column, light], [floor, light * 0.7], [gate, smooth((at - 0.3) / 0.25) * smooth((MORPH_BURST + 0.25 - at) / 0.25)]] as const) { o.visible = k > 0.01; o.material.uniforms.k.value = k; o.material.uniforms.t.value = at; }
+      if (done > 0 && done < 1) { const a = rnd(0, 6.283); v3.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0).applyQuaternion(gate.quaternion).add(gate.position); spark(v3.x, v3.y, v3.z, 1, '#' + aura.getHexString(), 5, 0.4, 0.35); }
+    }
     nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
     if (g.roll > 0) spark(p.position.x, p.position.y, 0.5, 2, '#bff4ff', 4, 0.6, 0.4);
-    p.visible = g.safe <= 0 || g.roll > 0 || g.loop > 0 || !!g.win || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
+    p.visible = still || g.safe <= 0 || g.roll > 0 || g.loop > 0 || !!g.win || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
     plane.move?.(time);
     p.updateMatrix();
     const show = g.loop > 0 || g.roll > 0 ? 1 : Math.min(0.5, Math.max(0, Math.hypot(g.vx, g.vy) - 9) * 0.05);
-    for (const r of ribbons) {
+    if (!still) for (const r of ribbons) {
       const tip = r.pts.pop()!; tip.p.set(r.side * 3, 0.1, 0.8).applyMatrix4(p.matrix); tip.glow = show; r.pts.unshift(tip);
       r.pts.forEach((q, i) => {
         if (i) { q.p.z += dt * (show === 1 ? 5 : 16); q.glow = Math.max(0, q.glow - dt * 1.15); }
@@ -425,7 +497,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
     rods.instanceMatrix.needsUpdate = true;
     for (const w of [...waves]) {
-      w.t += dt; w.o.scale.setScalar(1 + (1 - (1 - w.t / 0.7) ** 3) * w.big); w.o.material.opacity = Math.max(0, 0.8 * (1 - w.t / 0.7));
+      w.t += real; w.o.scale.setScalar(1 + (1 - (1 - w.t / 0.7) ** 3) * w.big); w.o.material.opacity = Math.max(0, 0.8 * (1 - w.t / 0.7));
       if (w.t > 0.7) { scene.remove(w.o); w.o.material.dispose(); waves.splice(waves.indexOf(w), 1); }
     }
 
@@ -463,8 +535,8 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     // sparks drift back with the wind
     for (let i = 0; i < SPARKS; i++) {
       if (sp.life[i] <= 0) continue;
-      sp.life[i] -= dt * sp.fade[i] * (sp.pos[i * 3 + 2] > 5 ? 5 : 1); // no smoke in the camera's face
-      sp.pos[i * 3] += sp.vel[i * 3] * dt; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * dt; sp.pos[i * 3 + 2] += (sp.vel[i * 3 + 2] + g.speed * 0.25) * dt;
+      sp.life[i] -= real * sp.fade[i] * (sp.pos[i * 3 + 2] > 5 ? 5 : 1); // no smoke in the camera's face
+      sp.pos[i * 3] += sp.vel[i * 3] * real; sp.pos[i * 3 + 1] += sp.vel[i * 3 + 1] * real; sp.pos[i * 3 + 2] += sp.vel[i * 3 + 2] * real + g.speed * 0.25 * dt;
     }
     for (const n of ['position', 'color', 'size', 'life']) sparkGeo.attributes[n].needsUpdate = true;
     (sparks.material as THREE.ShaderMaterial).uniforms.h.value = el.height * 0.6;
@@ -480,17 +552,18 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
 
     // camera: trails the plane, pulls back and widens with speed; a tall phone screen sits further away
     const tall = Math.max(0, 1.25 - cam.aspect);
-    shake = Math.max(0, shake - dt * 1.4);
+    shake = Math.max(0, shake - real * 1.4);
     camPos.lerp(v3.set(g.x * 0.72, g.y * 0.68 + 2.9 + lift * 0.3, (g.loop > 0 ? 13.5 : 10.5) + g.form * 0.45 + tall * 9 + (g.boost > 0 ? 1.6 : 0)), Math.min(1, dt * 7));
-    cam.position.copy(camPos).add(s3.set(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(shake * 0.6));
-    cam.lookAt(look.set(g.x * 0.82, g.y * 0.72 + 1.2, -26)); cam.rotateZ(-g.vx * 0.004);
-    const fov = 58 + tall * 14 + (g.boost > 0 ? 20 : 0);
-    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 5); cam.updateProjectionMatrix(); }
+    cam.position.copy(camPos).lerp(v3.set(g.x, g.y + 2.2, 9.5 + tall * 9), near).add(s3.set(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(shake * 0.6));
+    look.set(g.x * 0.82, g.y * 0.72 + 1.2, -26); if (near) look.sub(cam.position).normalize().lerp(v3.set(g.x, g.y + 0.5, 0).sub(cam.position).normalize(), near).add(cam.position);
+    cam.lookAt(look); cam.rotateZ(-g.vx * 0.004);
+    const fov = 58 + tall * 14 + (g.boost > 0 && !still ? 20 : 0);
+    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, real * 5); cam.updateProjectionMatrix(); }
     dome.position.copy(cam.position);
-    if (composer) composer.render(dt); else renderer.render(scene, cam);
+    if (composer) composer.render(real); else renderer.render(scene, cam);
 
     // a slow tablet loses the glow first, then pixels, rather than turning into a slideshow
-    frames++; slow += dt;
+    if (!still) { frames++; slow += dt; } // the light show is heavier than the game
     if (frames >= 90) { if (slow / frames > 1 / 38 && composer) { composer.dispose(); composer = null; } else if (slow / frames > 1 / 38 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.75); renderer.setPixelRatio(ratio); resize(); } frames = slow = 0; }
   }
 

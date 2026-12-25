@@ -42,6 +42,8 @@ export const FORMS = [
   { name: 'Tối Thượng', emoji: '👑', speed: 1.36, missiles: 4 },
 ] as const;
 
+/** An upgrade stops the world while a ring of light rebuilds the plane; the new one bursts out at MORPH_BURST. */
+export const MORPH_SEC = 3, MORPH_BURST = 2.3;
 /** How far a plane can be upgraded on a level: twice at first, all the way from level 3. */
 export const topForm = (level: number) => (level < 2 ? 2 : 3);
 
@@ -111,7 +113,7 @@ export interface Beam { id: number; up: boolean; at: number; t: number; from: Fo
 export interface Input { dx: number; dy: number; fire: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -120,7 +122,7 @@ export interface Sky {
   t: number; x: number; y: number; vx: number; vy: number; speed: number;
   hp: number; safe: number; ammo: number; cool: number;
   /** Index into FORMS. */
-  form: number; formT: number; gunT: number; boost: number;
+  form: number; formT: number; morph: number; gunT: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
   items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; shots: Shot[]; beams: Beam[];
   calm: number; fight: { kind: FoeKind; name: string; boss: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
@@ -146,7 +148,7 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
   return {
     k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, crate: crateSize(p.load) },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: MAX_AMMO, cool: 0,
-    form: 0, formT: 0, gunT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    form: 0, formT: 0, morph: 0, gunT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], shots: [], beams: [],
     level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { roll: 0, loop: 0, shield: 0, zap: 0 }, strikeT: 7, win: 0, done: false, toured: false,
     calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 9, waveIn: 30, specialT: 2.5, special: 0, core: true,
@@ -218,7 +220,10 @@ function take(g: Sky, it: Item) {
   if (it.kind === 'boost') { g.boost = BOOST_SEC; emit(g, 'boost', it); }
   else if (it.kind === 'heart') { g.hp = Math.min(MAX_HP, g.hp + 2); emit(g, 'heart', it); }
   else if (it.kind === 'mom' || it.kind === 'dad') { g[it.kind] = RIDE_SEC; if (it.kind === 'mom') g.momT = MOM_EVERY; else g.dadT = DAD_EVERY; emit(g, it.kind, it); }
-  else if (it.kind === 'core') { g.form = Math.min(topForm(g.level), g.form + 1); g.formT = FORM_SEC; g.core = false; g.specialT = 1; emit(g, 'form', it, g.form); }
+  else if (it.kind === 'core') {
+    g.formT = FORM_SEC; g.core = false; g.specialT = 1;
+    if (g.form < topForm(g.level)) { g.form++; g.morph = MORPH_SEC; g.roll = g.loop = 0; emit(g, 'morph', it, g.form); } else emit(g, 'form', it, g.form);
+  }
   else startTour(g);
 }
 
@@ -372,6 +377,12 @@ function stepTricks(g: Sky, inp: Input) {
 export function step(g: Sky, inp: Input) {
   g.ev = [];
   if (g.over || g.done) return;
+  if (g.morph > 0) { // nothing else moves
+    const was = g.morph; g.morph = Math.max(0, was - DT);
+    if (was > MORPH_SEC - MORPH_BURST && g.morph <= MORPH_SEC - MORPH_BURST) emit(g, 'form', undefined, g.form);
+    if (!g.morph) g.shield = Math.max(g.shield, 1.2); // shots left hanging in front of the plane must not land at once
+    return;
+  }
   g.t += DT;
   if (g.win && (g.win -= DT) <= 0) { g.win = 0; g.done = true; return; }
 

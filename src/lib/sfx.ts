@@ -67,6 +67,8 @@ export const sfx = {
   whistle: () => tone(1200, 0, 0.4, "square", 0.1),
   missile: () => sweep(900, 220, 0.3, "sawtooth", 0.06),
   gun: () => noise(0.05, 0.05),
+  morph: () => { sweep(90, 1500, 2.3, "sawtooth", 0.05); sweep(180, 2400, 2.3, "sine", 0.09); [262, 330, 392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3 + i * 0.24, 0.35, "triangle", 0.1)); },
+  unleash: () => { sweep(900, 50, 0.7, "square", 0.1); noise(0.6, 0.25); [523, 659, 784, 1047].forEach((f) => tone(f, 0.05, 1, "triangle", 0.09)); },
   zap: () => { sweep(2400, 90, 0.45, "square", 0.07); noise(0.3, 0.2); },
   shield: () => { sweep(220, 900, 0.5, "sine", 0.16); tone(1320, 0.12, 0.5, "sine", 0.08); },
   loop: () => { sweep(240, 1300, 0.6, "triangle", 0.1); noise(0.9, 0.08); },

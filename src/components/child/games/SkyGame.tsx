@@ -50,6 +50,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
   switch (e.t) {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Súng xoay tự bắn khi con ngắm trúng · 2 tên lửa một lúc', 'Đại bác vai, thêm giáp và cánh · 3 tên lửa một lúc', 'Cánh năng lượng, pháo điện từ · 4 tên lửa một lúc'][e.n], sec: 2.8 };
+    case 'morph': return { big: '✨ BIẾN HÌNH! ✨', small: '', sec: 0.9 };
     case 'core': return { big: '🔷 LÕI BIẾN HÌNH TỚI RỒI!', small: g.form < topForm(g.level) ? `Bay vào cột sáng xanh để lên cấp ${g.form + 1}` : 'Nhặt để nạp đầy năng lượng', sec: 2.6 };
     case 'revert': return { big: e.n ? `Hết năng lượng: còn cấp ${e.n}` : '🛩️ Trở lại nguyên bản', small: 'Nhặt lõi năng lượng xanh để lên cấp tiếp', sec: 2 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
@@ -73,7 +74,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
   }
 }
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
-  star: sfx.coin, boost: sfx.power, form: sfx.magic, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
+  star: sfx.coin, boost: sfx.power, morph: sfx.morph, form: sfx.unleash, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
   foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile, gun: sfx.gun,
   rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, loop: sfx.loop, shield: sfx.shield, zap: sfx.zap, block: sfx.post, burn: sfx.laser, win: () => { sfx.boom(); sfx.goal(); sfx.cheer(); },
 };
