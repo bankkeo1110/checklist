@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
 import { getCredit } from '@/lib/mathfun/footballCredit';
-import { BOOST_SEC, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, POWER_MAX, RIDE_SEC, STAR2_HITS, STAR3_HITS, comboTimes, crateSize, newSky, rating, step, type Ev, type Sky } from '@/lib/sky/sim';
+import { BOOST_SEC, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, POWER_MAX, RIDE_SEC, SKILLS, STAR2_HITS, STAR3_HITS, comboTimes, crateSize, newSky, rating, step, topForm, type Ev, type SkillId, type Sky } from '@/lib/sky/sim';
 import { LEVELS } from '@/lib/sky/levels';
 import { PLANES, planeById } from '@/lib/sky/planes';
 import { planePhotos } from './skyPlanes';
@@ -12,7 +12,7 @@ import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './pl
 import { createSky } from './skyScene';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
-interface Hud { hp: number; ammo: number; score: number; form: number; formT: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; roll: number }
+interface Hud { hp: number; ammo: number; score: number; form: number; formT: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd'] }
 interface Note { id: number; big: string; small?: string; sec: number }
 interface Result { score: number; stars: number; downed: number; best: boolean; crashed: boolean; planets: number[]; level: number; rating: number; hits: number }
 /** rate[i] = stars earned on level i (0 = not beaten); at = the fight to resume a half-flown level from. */
@@ -41,7 +41,7 @@ const save = (key: string, v: string) => { try { localStorage.setItem(key, v); }
 
 const hudOf = (g: Sky): Hud => ({
   hp: g.hp, ammo: g.ammo, score: g.score, form: g.form, formT: g.formT, boost: g.boost, mom: Math.ceil(g.mom), dad: Math.ceil(g.dad),
-  wave: g.wave, combo: comboTimes(g), power: g.power, roll: g.rollCd,
+  wave: g.wave, combo: comboTimes(g), power: g.power, cd: { ...g.cd },
   foe: g.fight ? { name: g.fight.name, emoji: FOES[g.fight.kind].emoji, pct: (g.foes.reduce((a, f) => a + f.hp, 0) / g.fight.maxHp) * 100 } : null,
 });
 
@@ -50,6 +50,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
   switch (e.t) {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Súng xoay tự bắn khi con ngắm trúng · 2 tên lửa một lúc', 'Đại bác vai, thêm giáp và cánh · 3 tên lửa một lúc', 'Cánh năng lượng, pháo điện từ · 4 tên lửa một lúc'][e.n], sec: 2.8 };
+    case 'core': return { big: '🔷 LÕI BIẾN HÌNH TỚI RỒI!', small: g.form < topForm(g.level) ? `Bay vào cột sáng xanh để lên cấp ${g.form + 1}` : 'Nhặt để nạp đầy năng lượng', sec: 2.6 };
     case 'revert': return { big: e.n ? `Hết năng lượng: còn cấp ${e.n}` : '🛩️ Trở lại nguyên bản', small: 'Nhặt lõi năng lượng xanh để lên cấp tiếp', sec: 2 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
     case 'mom': return { big: '👩 Mẹ lên máy bay!', small: `“Mẹ bay cùng ${who} nhé!” — mẹ đi cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây`, sec: 3.2 };
@@ -63,7 +64,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
     case 'tourend': return { big: '🌤️ Về lại bầu trời', small: 'Trùm của chặng này đang chờ đó!', sec: 2.5 };
     case 'warn': if (g.fight?.boss) return { big: `☠️ TRÙM: ${g.fight.name.toUpperCase()}!`, small: 'Tránh vệt sáng nhấp nháy trước khi nó bùng cháy', sec: 3.5 }; else { const f = FOES[FOE_ORDER[e.n]]; return { big: `⚠️ ${f.emoji} ${f.name.toUpperCase()}!`, small: 'Bấm TÊN LỬA — tên lửa tầm nhiệt tự đuổi theo', sec: 3 }; }
     case 'rage': return { big: `🔥 ${(g.fight?.name ?? 'Trùm').toUpperCase()} NỔI GIẬN!`, small: 'Nó đánh nhanh hơn và có chiêu mới', sec: 2.4 };
-    case 'power': return { big: '💥 TUYỆT CHIÊU SẴN SÀNG!', small: 'Bấm nút Tuyệt chiêu (phím X)', sec: 2 };
+    case 'power': return { big: '💥 TUYỆT CHIÊU SẴN SÀNG!', small: 'Bấm nút 💥 hoặc phím X', sec: 2 };
     case 'blast': return { big: '💥 MƯA TÊN LỬA!', sec: 1.4 };
     case 'win': return { big: '🏆 HẠ TRÙM! QUA CHẶNG!', small: 'Bay một vòng ăn mừng nào', sec: 3.4 };
     case 'cleared': return { big: '🏅 HẠ GỤC! +200', small: `Đã đánh bại ${FOES[FOE_ORDER[e.n]].name}`, sec: 2.4 };
@@ -74,7 +75,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
   star: sfx.coin, boost: sfx.power, form: sfx.magic, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
   foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile, gun: sfx.gun,
-  rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, burn: sfx.laser, win: () => { sfx.boom(); sfx.goal(); sfx.cheer(); },
+  rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, loop: sfx.loop, shield: sfx.shield, zap: sfx.zap, block: sfx.post, burn: sfx.laser, win: () => { sfx.boom(); sfx.goal(); sfx.cheer(); },
 };
 
 function Album({ seen }: { seen: number[] }) {
@@ -101,6 +102,8 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const [progress, setProgress] = useState<Progress>({ rate: LEVELS.map(() => 0), at: null });
   const [level, setLevel] = useState(0);
   const [touch, setTouch] = useState(false);
+  const [full, setFull] = useState(false);
+  const wantFull = useRef<boolean | null>(null); // the last choice, kept for the next flight; phones start full
   const [hud, setHud] = useState<Hud>(() => hudOf(newSky()));
   const [note, setNote] = useState<Note | null>(null);
   const [planet, setPlanet] = useState<Note | null>(null); // on its own line, so a space fight cannot wipe the fact
@@ -108,7 +111,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const [stick, setStick] = useState({ x: 0, y: 0 });
   const gift = useParentGift(preview);
   const hostRef = useRef<HTMLDivElement>(null);
-  const keys = useRef({ left: false, right: false, up: false, down: false, fire: false, roll: false, blast: false, ax: 0, ay: 0 });
+  const keys = useRef({ left: false, right: false, up: false, down: false, fire: false, roll: false, loop: false, shield: false, zap: false, blast: false, tap: false, ax: 0, ay: 0 });
   const pausedRef = useRef(false);
   const timeUp = useRef(false);
   const secondsLeft = usePlayClock(stage === 'play' && !paused, preview, gift);
@@ -141,7 +144,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     try { scene = createSky(hostRef.current, planeById(planeId), pilot, level); } catch { setStage('nogl'); return; }
     const mine = loadProgress(pilot), g = newSky(loadAlbum(), planeById(planeId), level, !preview && mine.at?.level === level ? mine.at.wave : 0), k = keys.current;
     if (g.wave) g.hits = mine.at!.hits; // no washing off hits by leaving and coming back
-    Object.assign(k, { left: false, right: false, up: false, down: false, fire: false, roll: false, blast: false, ax: 0, ay: 0 });
+    Object.assign(k, { left: false, right: false, up: false, down: false, fire: false, roll: false, loop: false, shield: false, zap: false, blast: false, tap: false, ax: 0, ay: 0 });
     const keep = (p: Progress) => { if (preview) return; save(progressKey(pilot), JSON.stringify(p)); setProgress(p); };
     let last = performance.now(), acc = 0, raf = 0, hudT = 0, noteT = 0, planetT = 0, noteId = 0, crash = 0;
     const finish = () => {
@@ -160,12 +163,12 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
       acc += dt * (g.win > 2.7 ? 0.35 : 1); // the boss falls in slow motion
       const seen: Ev[] = [];
       while (acc >= DT) {
-        step(g, { dx: k.ax || +k.right - +k.left, dy: k.ay || +k.up - +k.down, fire: k.fire, roll: k.roll, blast: k.blast });
+        step(g, { dx: k.ax || +k.right - +k.left, dy: k.ay || +k.up - +k.down, fire: k.fire || k.tap, roll: k.roll, loop: k.loop, shield: k.shield, zap: k.zap, blast: k.blast });
         acc -= DT; seen.push(...g.ev);
+        k.tap = k.roll = k.loop = k.shield = k.zap = k.blast = false; // a press counts once, even one shorter than a frame
       }
       for (const e of seen) {
         SOUND[e.t]?.();
-        if (e.t === 'blast') k.blast = false; // its touch button switches off under the finger, so no pointerup comes
         const n = noteFor(e, preview ? 'con' : pilot, g);
         if (n && e.t === 'planet') { planetT = n.sec; setPlanet({ ...n, id: ++noteId }); }
         else if (n && !(e.t === 'ammo' && noteT > 0)) { noteT = n.sec; setNote({ ...n, id: ++noteId }); }
@@ -183,22 +186,51 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     return () => { cancelAnimationFrame(raf); scene.dispose(); setNote(null); setPlanet(null); };
   }, [stage, preview, planeId, pilot, level]);
 
+  /** The game covers the page by itself; the browser's own full screen comes on top where there is one (not on iPhone). */
+  const goFull = useCallback((on: boolean) => {
+    wantFull.current = on; setFull(on);
+    if (on) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (stage !== 'play') return;
+    // Esc leaves full screen on a computer. A tablet can drop out from a swipe while steering, so there the game stays large.
+    const onChange = () => { if (!document.fullscreenElement && !touch) { wantFull.current = false; setFull(false); } };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange); setFull(false);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, [stage, touch]);
+  useEffect(() => {
+    if (!full) return;
+    const was = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = was; };
+  }, [full]);
+
+  const press = useCallback((key: 'fire' | SkillId, on: boolean) => {
+    if (on) { keys.current[key] = true; if (key === 'fire') keys.current.tap = true; }
+    else if (key === 'fire') keys.current.fire = false; // the flight loop lets go of the tricks itself
+  }, []);
+
   // keyboard
   useEffect(() => {
     if (stage !== 'play') return;
-    const map: Record<string, 'left' | 'right' | 'up' | 'down' | 'fire' | 'roll' | 'blast'> = {
-      ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'fire', KeyC: 'roll', KeyX: 'blast',
+    const map: Record<string, 'left' | 'right' | 'up' | 'down' | 'fire' | SkillId> = {
+      ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'fire', ...Object.fromEntries(SKILLS.map((s) => [s.code, s.id])),
     };
     const on = (v: boolean) => (e: KeyboardEvent) => {
       if (v && !e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) { setPaused((p) => !p); return; }
+      if (v && !e.repeat && e.code === 'KeyM') { goFull(!wantFull.current); return; }
       const key = map[e.code];
       if (!key) return;
-      e.preventDefault(); keys.current[key] = v;
+      e.preventDefault(); if (e.repeat) return;
+      if (key === 'left' || key === 'right' || key === 'up' || key === 'down') keys.current[key] = v; else press(key, v);
     };
     const down = on(true), up = on(false);
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [stage]);
+  }, [stage, goFull, press]);
 
   const moveStick = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), R = r.width / 2;
@@ -209,9 +241,9 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     setStick({ x, y });
   };
   const endStick = () => { keys.current.ax = keys.current.ay = 0; setStick({ x: 0, y: 0 }); };
-  const hold = (key: 'fire' | 'roll' | 'blast') => ({
-    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); keys.current[key] = true; },
-    onPointerUp: () => { keys.current[key] = false; }, onPointerLeave: () => { keys.current[key] = false; }, onPointerCancel: () => { keys.current[key] = false; },
+  const hold = (key: 'fire' | SkillId) => ({
+    onPointerDown: (e: React.PointerEvent) => { e.preventDefault(); press(key, true); },
+    onPointerUp: () => press(key, false), onPointerLeave: () => press(key, false), onPointerCancel: () => press(key, false),
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
@@ -224,6 +256,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const start = () => {
     if (!preview && getCredit() <= 0) { setStage('over'); return; }
     setResult(null); setPaused(false); setStage('play');
+    if (wantFull.current ?? touch) goFull(true); // inside the tap, or the browser refuses
   };
 
   if (secondsLeft === null) return <p className="text-center font-semibold text-gray-500">Đang tải…</p>;
@@ -257,7 +290,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         {result.rating > 0 && <Rate n={result.rating} big />}
         <p className="text-sm font-bold text-gray-500">
           {result.rating ? `Trúng đòn ${result.hits} lần. ${result.rating < 3 ? `Muốn 3 sao: trúng không quá ${STAR3_HITS} lần (2 sao: ${STAR2_HITS} lần).` : 'Bay hoàn hảo!'}`
-            : result.crashed ? 'Mẹo: phím C / nút Né giúp lộn vòng xuyên qua đạn.' : 'Hết giờ chơi — lần sau con bay tiếp đúng đợt này, không mất gì cả.'}
+            : result.crashed ? 'Mẹo: 🌀 Lộn xoắn (phím C) và 💫 Nhào lộn (phím V) giúp con xuyên qua đạn.' : 'Hết giờ chơi — lần sau con bay tiếp đúng đợt này, không mất gì cả.'}
         </p>
         {result.best && <p className="rounded-full bg-[#ffb01f] px-4 py-1 font-black">🎉 Kỷ lục điểm mới!</p>}
         <p className="text-5xl font-black tabular-nums text-blue-700">{result.score.toLocaleString('vi-VN')}</p>
@@ -291,7 +324,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
                 <div key={n} className="rounded-xl bg-black/30 p-1">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
                   {photos[`${plane.id}-${n}`] && <img src={photos[`${plane.id}-${n}`]} alt="" className="aspect-[3/2] w-full object-contain" />}
-                  <p className="text-xs font-black">Cấp {n} · {FORMS[n].name}</p>
+                  <p className="text-xs font-black">Cấp {n} · {FORMS[n].name}</p>{n > topForm(level) && <p className="text-[11px] font-bold text-[#ffd98a]">Có từ chặng 3</p>}
                 </div>
               ))}
             </div>
@@ -337,18 +370,24 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
           <p className="mt-2 text-center text-xs font-semibold text-gray-500">Máy bay nào cũng có 9 điểm sức mạnh. Mỗi chiếc có 3 cấp biến hình riêng.</p>
         </div>
 
+        <div className="rounded-xl bg-white p-3 shadow">
+          <p className="mb-2 text-center text-lg font-black">🎮 {touch ? 'Chiêu thức' : 'Phím tắt và chiêu thức'}</p>
+          {!touch && <KeyRow />}
+          <div className="mt-2 grid grid-cols-1 gap-2 text-sm font-semibold text-gray-600 sm:grid-cols-2">
+            {SKILLS.map((s) => <div key={s.id} className="flex gap-3 rounded-xl bg-gray-50 p-2"><span className="text-2xl">{s.emoji}</span><span><b className="text-gray-900">{s.name}</b> {!touch && <Key k={s.key} />}<br />{s.text}{s.every > 0 && ` Hồi ${String(s.every).replace('.', ',')} giây.`}</span></div>)}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-2 text-sm font-semibold text-gray-600 sm:grid-cols-2">
           {[
             ['🟠', 'Tăng tốc X2', `Nhanh gấp đôi, bất tử và nhân đôi điểm trong ${BOOST_SEC} giây.`],
-            ['🔷', 'Lõi năng lượng', 'Mỗi lõi nâng máy bay lên một cấp biến hình, tối đa cấp 3. Mỗi cấp giữ được 60 giây.'],
+            ['🔷', 'Lõi biến hình', 'Có ngay khi cất cánh và sau mỗi đợt quái, trong cột sáng xanh. Chặng 1–2 lên tới cấp 2, từ chặng 3 lên tới cấp 3. Mỗi cấp giữ 60 giây.'],
             ['🔫', 'Súng máy', 'Có từ biến hình cấp 1. Bay thẳng hàng với kẻ địch là súng tự bắn, không tốn tên lửa.'],
             ['🌌', 'Cổng Ngân Hà', 'Bay ra vũ trụ, mỗi chuyến ghé 4 hành tinh.'],
             ['👩', 'Đón mẹ', `Mẹ bay cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây.`],
             ['👨', 'Đón ba', `Ba bay cùng ${RIDE_SEC} giây, tự bắn thêm tên lửa khi có kẻ địch.`],
             ['📦', 'Thùng đạn', `Con chỉ có ${MAX_AMMO} tên lửa, đừng bắn phí! Nhặt thùng được thêm ${crateSize(plane.load)} viên.`],
             ['💖', 'Trái tim', 'Hồi 2 tim. Né bom, thiên thạch và cầu lửa nhé.'],
-            ['🌀', 'Lộn vòng né đòn', 'Xuyên qua đạn và laser trong nháy mắt, 2 giây dùng được một lần.'],
-            ['💥', 'Tuyệt chiêu', 'Gom sao và bắn trúng để đầy thanh. Tung ra: xóa sạch đạn địch, phóng 10 tên lửa.'],
             ['🔥', 'Chuỗi combo', 'Ăn sao và hạ địch liên tiếp mà không trúng đòn để nhân điểm tới x5.'],
           ].map(([icon, name, text]) => (
             <div key={name} className="flex gap-3 rounded-xl bg-white p-3 shadow"><span className="text-2xl">{icon}</span><span><b className="text-gray-900">{name}</b><br />{text}</span></div>
@@ -357,7 +396,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
 
         <div className="rounded-xl bg-white p-3 text-sm font-semibold leading-relaxed text-gray-600 shadow">
           <p>🎯 Mỗi chặng có vài đợt quái, cách nhau khoảng 15 giây, rồi tới trùm. Trùm còn nửa máu sẽ nổi giận. Tên lửa tầm nhiệt tự đuổi theo mục tiêu có vòng đỏ. Vệt sáng nhấp nháy là chỗ laser sắp cháy: bay ra ngay!</p>
-          <p>🕹️ {touch ? <><b>Cần lái</b> bên trái để bay · nút <b>🚀 TÊN LỬA</b> để bắn · <b>🌀 Né</b> · <b>💥 Tuyệt chiêu</b>.</> : <><b>Mũi tên / WASD</b> để bay · <b>Space</b> bắn tên lửa · <b>C</b> lộn né · <b>X</b> tuyệt chiêu · <b>P</b> tạm dừng.</>}</p>
+          {touch && <p>🕹️ <b>Cần lái</b> bên trái để bay · nút <b>🚀 TÊN LỬA</b> để bắn · hàng nút tròn là các chiêu. Xoay ngang máy để nhìn rộng hơn.</p>}
         </div>
 
         <div className="rounded-xl bg-white p-3 shadow">
@@ -369,12 +408,15 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   }
 
   return (
-    <div className="mx-auto flex w-full flex-col gap-2">
-      <div className="flex items-center justify-between rounded-xl bg-white px-4 py-1.5 text-sm font-black shadow">
+    <div className={full ? 'fixed inset-0 z-[60] flex touch-none select-none flex-col bg-[#171c33] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]' : 'mx-auto flex w-full flex-col gap-2'}>
+      <div className={`flex items-center justify-between gap-2 text-sm font-black ${full ? 'px-3 py-1 text-white' : 'rounded-xl bg-white px-4 py-1.5 shadow'}`}>
         <span>{lv.emoji} Chặng {level + 1} · ⏱️ {clock}{preview && ' (chơi thử)'}{secondsLeft <= 0 && ' · chuẩn bị hạ cánh'}</span>
-        <button onClick={() => setPaused((p) => !p)} className="rounded-lg bg-gray-100 px-3 py-1">{paused ? '▶ Tiếp tục' : '⏸ Dừng'}</button>
+        <span className="flex shrink-0 gap-2">
+          <button onClick={() => goFull(!full)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-gray-900">{full ? '✕ Thu nhỏ' : '⛶ Toàn màn hình'}</button>
+          <button onClick={() => setPaused((p) => !p)} className="rounded-lg bg-gray-100 px-3 py-1.5 text-gray-900">{paused ? '▶ Tiếp' : '⏸ Dừng'}</button>
+        </span>
       </div>
-      <div className="relative aspect-[4/5] w-full select-none overflow-hidden rounded-xl border-4 border-white bg-[#2350a8] shadow-xl sm:aspect-video">
+      <div className={`relative w-full select-none overflow-hidden bg-[#2350a8] ${full ? 'min-h-0 flex-1' : 'aspect-[4/5] rounded-xl border-4 border-white shadow-xl sm:aspect-video'}`}>
         <div ref={hostRef} className="absolute inset-0" data-testid="sky" />
         <div className="pointer-events-none absolute inset-0 p-3 text-white [text-shadow:0_2px_4px_rgba(20,15,50,.65)]">
           <div className="flex items-start justify-between gap-2">
@@ -406,28 +448,40 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
               </div>
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-3 flex flex-col items-center gap-2">
+          <div className={`absolute inset-x-0 flex flex-col items-center gap-2 ${full && touch ? 'bottom-[220px] landscape:bottom-20' : 'bottom-20 sm:bottom-24'}`}>
             {planet && <NoteCard key={planet.id} note={planet} />}
           </div>
           {note && <div className="absolute inset-x-0 top-[38%] flex justify-center sm:top-[24%]"><NoteCard key={note.id} note={note} /></div>}
         </div>
-        {touch && !paused && (
-          <div className="absolute bottom-2 right-2 flex select-none flex-col gap-2 text-[11px] font-black text-white">
-            <button {...hold('blast')} disabled={hud.power < POWER_MAX} className={`h-16 w-16 touch-none rounded-full border-2 border-white shadow-lg ${hud.power >= POWER_MAX ? 'bg-[#ff7a1f] motion-safe:animate-pulse' : 'bg-black/35 opacity-60'}`}><span className="block text-2xl leading-none">💥</span>Chiêu</button>
-            <button {...hold('roll')} className={`h-16 w-16 touch-none rounded-full border-2 border-white shadow-lg ${hud.roll > 0 ? 'bg-black/35 opacity-60' : 'bg-[#2a8fd8]'}`}><span className="block text-2xl leading-none">🌀</span>Né</button>
+        {!paused && (
+          <div className={`absolute inset-x-0 flex select-none justify-center gap-1.5 ${full && touch ? 'bottom-[150px] landscape:bottom-2 lg:gap-3' : 'bottom-2 sm:gap-3'}`}>
+            {SKILLS.map((s) => {
+              const left = s.id === 'blast' ? 1 - hud.power / POWER_MAX : hud.cd[s.id] / s.every, ready = left <= 0;
+              return (
+                <button key={s.id} {...hold(s.id)} tabIndex={-1} aria-label={`${s.name}${touch ? '' : `, phím ${s.key}`}${ready ? '' : ', đang hồi'}`}
+                  className={`relative h-14 w-14 touch-none rounded-full border-2 text-white shadow-lg md:h-16 md:w-16 ${ready ? (s.id === 'blast' ? 'border-white bg-[#ff7a1f] motion-safe:animate-pulse' : 'border-white bg-[#4b3aa8]') : 'border-white/50 bg-[#1f2048]/80'}`}>
+                  {!ready && <span className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(#7a68e0aa ${(1 - left) * 360}deg, transparent 0)` }} />}
+                  <span className={`relative block text-xl leading-none sm:text-2xl ${ready ? '' : 'opacity-60'}`}>{s.emoji}</span>
+                  <span className="relative block text-[9.5px] font-black leading-tight [text-shadow:0_1px_2px_#0008]">{s.id === 'shield' ? 'Khiên' : s.name}</span>
+                  {!touch && <kbd className="absolute -right-1 -top-2 rounded-md border-b-2 border-gray-400 bg-white px-1.5 font-sans text-xs font-black text-[#171c33]">{s.key}</kbd>}
+                </button>
+              );
+            })}
           </div>
         )}
         {paused && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 text-white">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/60 p-2 text-white">
             <p className="text-3xl font-black">⏸ TẠM DỪNG</p>
             {!preview && <p className="font-bold text-white/80">Đồng hồ đã dừng · giờ chơi còn {clock} được giữ lại</p>}
+            {!touch && <div className="rounded-xl bg-white/90 p-2 text-gray-700"><KeyRow all /></div>}
             <button onClick={() => setPaused(false)} className="rounded-full bg-blue-600 px-6 py-2 font-bold shadow-lg">▶ Bay tiếp</button>
             <button onClick={() => { setPaused(false); setStage('menu'); }} className="rounded-full bg-white/20 px-6 py-2 font-bold">Về sân bay (giữ giờ chơi)</button>
           </div>
         )}
       </div>
+      {!touch && !full && <div className="rounded-xl bg-white px-3 py-2 shadow"><KeyRow all /></div>}
       {touch && (
-        <div className="flex select-none items-center justify-between gap-2 pl-2 pr-[72px] md:pr-2">{/* room for the chat bubble, bottom right on phones */}
+        <div className={full ? `pointer-events-none absolute inset-x-0 bottom-[calc(8px+env(safe-area-inset-bottom))] flex items-end justify-between px-3 opacity-85 *:pointer-events-auto ${paused ? 'hidden' : ''}` : 'flex select-none items-center justify-between gap-2 pl-2 pr-[72px] md:pr-2'}>{/* room for the chat bubble, bottom right on phones */}
           <div className="relative h-32 w-32 touch-none rounded-full bg-white/80 shadow-inner"
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); moveStick(e); }}
             onPointerMove={(e) => { if (e.buttons || e.pointerType === 'touch') moveStick(e); }}
@@ -435,12 +489,26 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
             <div className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 rounded-full bg-blue-500 shadow-lg"
               style={{ transform: `translate(calc(-50% + ${stick.x * 34}px), calc(-50% + ${stick.y * 34}px))` }} />
           </div>
-          <button className="h-28 w-28 touch-none rounded-full bg-[#ef4b3f] text-sm font-black text-white shadow-lg active:scale-95"
+          <button className="h-28 w-28 shrink-0 touch-none rounded-full bg-[#ef4b3f] text-sm font-black text-white shadow-lg active:scale-95"
             {...hold('fire')}>
             <span className="block text-4xl">🚀</span>TÊN LỬA
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function Key({ k }: { k: string }) {
+  return <kbd className="inline-block min-w-6 rounded-md border border-b-[3px] border-gray-400 bg-white px-1.5 text-center font-sans text-xs font-black text-[#171c33]">{k}</kbd>;
+}
+
+/** Every key on one line; `all` adds the tricks. */
+function KeyRow({ all = false }: { all?: boolean }) {
+  const rows: [string[], string][] = [[['↑', '←', '↓', '→'], 'hoặc'], [['W', 'A', 'S', 'D'], 'Lái'], [['Space'], 'Tên lửa'], ...(all ? SKILLS.map((s): [string[], string] => [[s.key], s.name]) : []), [['M'], 'Toàn màn hình'], [['P'], 'Tạm dừng']];
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-xs font-bold text-gray-600">
+      {rows.map(([ks, what]) => <span key={what} className="flex items-center gap-1">{ks.map((k) => <Key key={k} k={k} />)} {what}</span>)}
     </div>
   );
 }

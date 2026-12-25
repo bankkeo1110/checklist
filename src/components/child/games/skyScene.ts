@@ -5,7 +5,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { LEVELS } from '@/lib/sky/levels';
-import { BEAM_BURN, BEAM_WARN, FOES, PLANETS, ROLL_SEC, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
+import { BEAM_BURN, BEAM_WARN, FOES, LOOP_SEC, PLANETS, ROLL_SEC, SHIELD_SEC, TOUR_STOPS, stopTime, type Item, type Sky } from '@/lib/sky/sim';
 import { blobGeo, buildAirship, buildGalaxy, buildItem, buildMine, buildMissile, buildPlanet, buildShot, buildTag, planetSize, setReflections, type FoeModel } from './skyModels';
 import { FOE_SCALE, buildFoe, repaint } from './skyFoes';
 import { WORLDS, buildBoulder, buildScenery } from './skyWorlds';
@@ -21,7 +21,7 @@ float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
              mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ return n3(p)*.5 + n3(p*2.1)*.27 + n3(p*4.3)*.14 + n3(p*8.7)*.09; }`;
 
-const CHUNK = 260, CHUNKS = 3, SPARKS = 700, LINES = 70, STARS = 900;
+const CHUNK = 260, CHUNKS = 3, SPARKS = 700, RIBBON = 44, BOLTS = 5, JOINTS = 9, LINES = 70, STARS = 900;
 
 export interface SkyScene { render: (g: Sky, dt: number) => void; dispose: () => void }
 
@@ -207,6 +207,36 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   const nameTag = pilotName ? buildTag(pilotName, '#26324d') : null; if (nameTag) scene.add(nameTag);
   const shield = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 16), new THREE.MeshBasicMaterial({ color: '#ff9a3d', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(shield);
+  // the shield skill: a ball of glowing hexagons, brightest at its rim
+  const ward = new THREE.Mesh(new THREE.SphereGeometry(3.5, 40, 28), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: u.time, k: { value: 0 }, hit: { value: 0 } },
+    vertexShader: 'varying vec3 n, p, e; void main(){ p = position; n = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec3 n, p, e; uniform float t, k, hit;
+      float hex(vec2 q){ q = abs(q); return max(dot(q, vec2(.5, .8660254)), q.x); }
+      void main(){
+        vec2 q = p.xy * 1.15 + vec2(0., t * .25), s = vec2(1., 1.7320508);
+        vec2 a = mod(q, s) - s * .5, b = mod(q - s * .5, s) - s * .5;
+        float edge = smoothstep(.41, .49, hex(dot(a, a) < dot(b, b) ? a : b)), rim = pow(1. - abs(dot(n, e)), 2.2);
+        float wave = .55 + .45 * sin(length(p.xy) * 3. - t * 7.);
+        gl_FragColor = vec4(mix(vec3(.12, .55, 1.), vec3(.65, 1., 1.), edge) * (1. + hit), (edge * (.2 + .3 * wave) + rim * .75 + hit * .25) * k);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  scene.add(ward);
+  // ribbons of light from both wing tips: they draw every roll, loop and hard turn in the air
+  const [rMain, rEdge] = [new THREE.Color(model.main), new THREE.Color(model.accent)].map((c) => { const h = c.getHSL({ h: 0, s: 0, l: 0 }); return c.setHSL(h.h, Math.max(h.s, 0.5), Math.max(h.l, 0.58)); });
+  const ribbons = [-1, 1].map((side) => {
+    const pos = new Float32Array(RIBBON * 6), col = new Float32Array(RIBBON * 6), index: number[] = [];
+    for (let i = 0; i < RIBBON - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    const geo = new THREE.BufferGeometry(); geo.setIndex(index); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    o.frustumCulled = false; scene.add(o);
+    return { side, pos, col, geo, color: side < 0 ? rMain : rEdge, pts: Array.from({ length: RIBBON }, () => ({ p: new THREE.Vector3(), glow: 0 })) };
+  });
+  // chain lightning: jagged rods, shaken afresh every frame
+  const rods = new THREE.InstancedMesh(slab, new THREE.MeshBasicMaterial({ color: new THREE.Color('#a8e4ff').multiplyScalar(1.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), BOLTS * JOINTS);
+  rods.frustumCulled = false; rods.count = 0; scene.add(rods);
+  const rod = new THREE.Object3D(), bolts: { to: THREE.Vector3; t: number }[] = [];
   const items = new Map<number, THREE.Object3D>(), mines = new Map<number, THREE.Object3D>(), missiles = new Map<number, THREE.Object3D>(), shots = new Map<number, THREE.Object3D>();
   const leavers: { o: THREE.Object3D; side: number; t: number }[] = [];
   const foes = new Map<number, FoeModel & { flash: number }>();
@@ -229,7 +259,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
   }
 
-  let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0;
+  let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0, loopUp = 1;
   const camPos = new THREE.Vector3(0, 3, 11), look = new THREE.Vector3();
 
   // cannon tracers: a small ring of stretched boxes, reused
@@ -253,6 +283,10 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
       else if (ev.t === 'form') { for (const c of [model.accent, '#ffffff']) { spark(g.x, g.y, 0, 50, c, 20, 1, 0.9); shock(g.x, g.y, 0, 6 + ev.n * 4, c); } shake = 0.3 + ev.n * 0.15; flash = ev.n * 0.2; }
       else if (ev.t === 'gun') tracer(g, ev);
+      else if (ev.t === 'loop') { loopUp = g.y < 1.5 ? 1 : -1; shock(g.x, g.y, 1, 5, model.accent); }
+      else if (ev.t === 'shield') { shock(g.x, g.y, 0, 7, '#5fd0ff'); spark(g.x, g.y, 0, 30, '#8fe4ff', 12, 0.8, 0.6); }
+      else if (ev.t === 'block') { ward.material.uniforms.hit.value = 1; spark(ev.x, ev.y, z, 16, '#b8f2ff', 14, 0.9, 0.4); shock(ev.x, ev.y, z, 3, '#8fe4ff'); }
+      else if (ev.t === 'zap') { bolts.push({ to: new THREE.Vector3(ev.x, ev.y, z), t: 0 }); spark(ev.x, ev.y, z, 26, '#bfeaff', 18, 1.3, 0.5); shock(ev.x, ev.y, z, 7, '#7fd0ff'); shake = Math.max(shake, 0.45); flash = Math.max(flash, 0.45); }
       else if (ev.t === 'boom') { spark(ev.x, ev.y, z, 26, '#ff8a3d', 14, 1.7, 0.7); spark(ev.x, ev.y, z, 14, '#fff1c9', 9, 1.2, 0.5); shock(ev.x, ev.y, z, 5, '#ffb066'); }
       else if (ev.t === 'foehit') { spark(ev.x, ev.y, z + 2, 16, '#ffb52e', 18, 0.8, 0.45); for (const f of foes.values()) f.flash = 1; }
       else if (ev.t === 'foedown') { spark(ev.x, ev.y, z, 60, '#ff9a3d', 24, 3, 1); spark(ev.x, ev.y, z, 40, '#ffffff', 16, 2, 0.8); shock(ev.x, ev.y, z, 14, '#ffd9a0'); shake = 0.5; }
@@ -292,11 +326,28 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     const p = plane.root;
     p.position.set(g.x, g.y + Math.sin(time * 2.2) * 0.08, 0);
     p.rotation.set(g.vy * 0.022, -g.vx * 0.014, -g.vx * 0.04 + pop * pop * 12 - (g.roll > 0 ? (1 - g.roll / ROLL_SEC) * Math.PI * 2 * (g.vx < 0 ? -1 : 1) : 0));
+    const turn = g.loop > 0 ? (1 - g.loop / LOOP_SEC) * Math.PI * 2 : 0, lift = (1 - Math.cos(turn)) * 2.7 * loopUp; // the somersault
+    p.position.y += lift; p.position.z -= Math.sin(turn) * 4; p.rotation.x += turn * loopUp;
     p.scale.setScalar((0.92 + g.form * 0.03) + Math.sin(pop * 3.14) * 0.5);
     nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
     if (g.roll > 0) spark(p.position.x, p.position.y, 0.5, 2, '#bff4ff', 4, 0.6, 0.4);
-    p.visible = g.safe <= 0 || g.roll > 0 || !!g.win || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
+    p.visible = g.safe <= 0 || g.roll > 0 || g.loop > 0 || !!g.win || g.boost > 0 || g.t < 2 || Math.floor(time * 12) % 2 === 0;
     plane.move?.(time);
+    p.updateMatrix();
+    const show = g.loop > 0 || g.roll > 0 ? 1 : Math.min(0.5, Math.max(0, Math.hypot(g.vx, g.vy) - 9) * 0.05);
+    for (const r of ribbons) {
+      const tip = r.pts.pop()!; tip.p.set(r.side * 3, 0.1, 0.8).applyMatrix4(p.matrix); tip.glow = show; r.pts.unshift(tip);
+      r.pts.forEach((q, i) => {
+        if (i) { q.p.z += dt * (show === 1 ? 5 : 16); q.glow = Math.max(0, q.glow - dt * 1.15); }
+        const n = r.pts[Math.min(i + 1, RIBBON - 1)].p, w = 0.16 * (0.3 + q.glow);
+        s3.copy(n).sub(q.p); v3.copy(cam.position).sub(q.p).cross(s3); if (v3.lengthSq() > 1e-8) v3.setLength(w); else v3.set(0, w, 0);
+        r.pos.set([q.p.x + v3.x, q.p.y + v3.y, q.p.z + v3.z, q.p.x - v3.x, q.p.y - v3.y, q.p.z - v3.z], i * 6);
+        const k = q.glow * q.glow * (q.p.z > 6 ? 0 : 1.5); r.col.set([r.color.r * k, r.color.g * k, r.color.b * k, r.color.r * k, r.color.g * k, r.color.b * k], i * 6);
+      });
+      r.geo.attributes.position.needsUpdate = r.geo.attributes.color.needsUpdate = true;
+    }
+    ward.visible = g.shield > 0; ward.position.copy(p.position);
+    ward.material.uniforms.k.value = Math.min(1, g.shield * 2.5, (SHIELD_SEC - g.shield) * 5 + 0.2); ward.material.uniforms.hit.value = Math.max(0, ward.material.uniforms.hit.value - dt * 4);
     for (const f of plane.flames) f.scale.y = f.userData.k * (g.boost > 0 ? 4.2 : 2) * (0.85 + Math.random() * 0.3);
     if (g.boost > 0) spark(g.x + rnd(-1, 1), g.y, 2.4, 1, Math.random() < 0.5 ? '#ffb03d' : '#ff5a2a', 3, 0.6, 0.35);
     shield.position.copy(p.position); (shield.material as THREE.MeshBasicMaterial).opacity = g.boost > 0 ? 0.16 + Math.sin(time * 14) * 0.05 : 0;
@@ -362,6 +413,17 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       b.t += dt * 5.5; b.o.position.lerpVectors(b.from, b.to, Math.min(1, b.t)); b.o.lookAt(b.to); b.o.scale.set(0.09, 0.09, 3.2);
       if (b.t >= 1) { b.o.visible = false; spark(b.to.x, b.to.y, b.to.z + 2, 2, '#ffd36b', 9, 0.5, 0.25); }
     }
+    rods.count = 0;
+    for (const b of [...bolts]) {
+      if ((b.t += dt) > 0.4) { bolts.splice(bolts.indexOf(b), 1); continue; }
+      v3.copy(p.position); v3.z -= 2.5; const away = b.to.distanceTo(v3), start = v3.clone();
+      for (let i = 1; i <= JOINTS && rods.count < BOLTS * JOINTS; i++) {
+        s3.lerpVectors(start, b.to, i / JOINTS); if (i < JOINTS) { s3.x += rnd(-1, 1) * away * 0.035; s3.y += rnd(-1, 1) * away * 0.035; }
+        rod.position.copy(v3).add(s3).multiplyScalar(0.5); rod.lookAt(s3); const w = 0.26 * (1 - b.t / 0.45) * rnd(0.5, 1); rod.scale.set(w, w, v3.distanceTo(s3)); rod.updateMatrix();
+        rods.setMatrixAt(rods.count++, rod.matrix); v3.copy(s3);
+      }
+    }
+    rods.instanceMatrix.needsUpdate = true;
     for (const w of [...waves]) {
       w.t += dt; w.o.scale.setScalar(1 + (1 - (1 - w.t / 0.7) ** 3) * w.big); w.o.material.opacity = Math.max(0, 0.8 * (1 - w.t / 0.7));
       if (w.t > 0.7) { scene.remove(w.o); w.o.material.dispose(); waves.splice(waves.indexOf(w), 1); }
@@ -419,7 +481,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     // camera: trails the plane, pulls back and widens with speed; a tall phone screen sits further away
     const tall = Math.max(0, 1.25 - cam.aspect);
     shake = Math.max(0, shake - dt * 1.4);
-    camPos.lerp(v3.set(g.x * 0.72, g.y * 0.68 + 2.9, 10.5 + g.form * 0.45 + tall * 9 + (g.boost > 0 ? 1.6 : 0)), Math.min(1, dt * 7));
+    camPos.lerp(v3.set(g.x * 0.72, g.y * 0.68 + 2.9 + lift * 0.3, (g.loop > 0 ? 13.5 : 10.5) + g.form * 0.45 + tall * 9 + (g.boost > 0 ? 1.6 : 0)), Math.min(1, dt * 7));
     cam.position.copy(camPos).add(s3.set(rnd(-1, 1), rnd(-1, 1), 0).multiplyScalar(shake * 0.6));
     cam.lookAt(look.set(g.x * 0.82, g.y * 0.72 + 1.2, -26)); cam.rotateZ(-g.vx * 0.004);
     const fov = 58 + tall * 14 + (g.boost > 0 ? 20 : 0);

@@ -12,6 +12,20 @@ export const FOE_STAY = 20;    // an undefeated foe gives up and leaves
 export const FORM_SEC = 60, BOOST_SEC = 7;
 /** Barrel roll: untouchable while it lasts. */
 export const ROLL_SEC = 0.55, ROLL_EVERY = 2.2;
+/** Somersault: a full loop, untouchable, that comes out firing. */
+export const LOOP_SEC = 1.25;
+export const SHIELD_SEC = 3;
+const ZAP_HITS = 2, ZAP_MAX = 5;
+/** The tricks, their keys and how long each needs to recharge (the finishing move fills up instead). */
+export const SKILLS = [
+  { id: 'roll', code: 'KeyC', key: 'C', emoji: '🌀', name: 'Lộn xoắn', every: ROLL_EVERY, text: 'Xoay tròn lách sang bên, xuyên qua đạn và laser.' },
+  { id: 'loop', code: 'KeyV', key: 'V', emoji: '💫', name: 'Nhào lộn', every: 7, text: 'Lộn một vòng lớn trên không, không trúng đòn, lộn xong phóng 2 tên lửa miễn phí.' },
+  { id: 'shield', code: 'KeyZ', key: 'Z', emoji: '🛡️', name: 'Khiên phản đạn', every: 15, text: `Khiên năng lượng ${SHIELD_SEC} giây, đạn địch chạm vào bị bắn ngược lại.` },
+  { id: 'zap', code: 'KeyF', key: 'F', emoji: '⚡', name: 'Sét chuỗi', every: 13, text: 'Sét đánh cùng lúc tới 5 kẻ địch hoặc quả bom phía trước.' },
+  { id: 'blast', code: 'KeyX', key: 'X', emoji: '💥', name: 'Tuyệt chiêu', every: 0, text: 'Gom sao và bắn trúng để đầy thanh. Tung ra: xóa sạch đạn địch, phóng 10 tên lửa.' },
+] as const;
+export type SkillId = (typeof SKILLS)[number]['id'];
+const every = (id: SkillId) => SKILLS.find((s) => s.id === id)!.every;
 /** The finishing move is ready when the gauge is full. */
 export const POWER_MAX = 100;
 /** A beam or pillar glows for BEAM_WARN before it burns. */
@@ -27,6 +41,9 @@ export const FORMS = [
   { name: 'Thiết Giáp', emoji: '🛡️', speed: 1.24, missiles: 3 },
   { name: 'Tối Thượng', emoji: '👑', speed: 1.36, missiles: 4 },
 ] as const;
+
+/** How far a plane can be upgraded on a level: twice at first, all the way from level 3. */
+export const topForm = (level: number) => (level < 2 ? 2 : 3);
 
 export interface Planet { name: string; emoji: string; fact: string }
 export const PLANETS: Planet[] = [
@@ -71,8 +88,8 @@ const MOVES: Partial<Record<FoeKind, [calm: Move[], rage: Move[]]>> = {
   ace: [['burst', 'aim'], ['burst', 'fan', 'beam']],
   mother: [['ring', 'burst', 'beam'], ['cross', 'ring', 'fan', 'burst']],
 };
-/** A special item comes round in this order; one that was missed is offered again. */
-export const SPECIALS: ItemKind[] = ['core', 'boost', 'core', 'mom', 'core', 'dad', 'portal', 'heart'];
+/** Every calm stretch opens with an upgrade core; then these come round in order, a missed one again. */
+export const SPECIALS: ItemKind[] = ['boost', 'mom', 'dad', 'portal', 'heart'];
 /** Mom and Dad ride along this long, then parachute off until they are picked up again. */
 export const RIDE_SEC = 30;
 /** Mom heals a heart this often, Dad fires a free missile this often while a foe is around. */
@@ -91,10 +108,10 @@ export interface Missile extends Thing { vx: number; vy: number; vz: number; tar
 export interface Shot extends Thing { from: FoeKind; vx: number; vy: number; vz: number }
 /** A wall of light: `up` stands at x = at, otherwise it lies flat at y = at. */
 export interface Beam { id: number; up: boolean; at: number; t: number; from: FoeKind | 'bolt' | 'lava' }
-export interface Input { dx: number; dy: number; fire: boolean; roll?: boolean; blast?: boolean }
+export interface Input { dx: number; dy: number; fire: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -111,11 +128,13 @@ export interface Sky {
   level: number; wave: number;
   hits: number;
   /** Stars and kills in a row without being hit. */
-  combo: number; power: number; roll: number; rollCd: number; strikeT: number;
+  combo: number; power: number; roll: number; loop: number; shield: number; cd: Record<'roll' | 'loop' | 'shield' | 'zap', number>; strikeT: number;
   /** Counts down the lap of honour once the boss is beaten. */
   win: number; done: boolean; toured: boolean;
   spaceFights: number; crateT: number;
   waveIn: number; specialT: number; special: number;
+  /** An upgrade core is owed: at take-off, after every fight, and again if it was missed. */
+  core: boolean;
   tour: { t: number; stops: number[]; passed: number } | null; visited: number[];
   /** Seconds each parent still rides along; 0 = not aboard. */
   mom: number; dad: number; momT: number; dadT: number;
@@ -129,8 +148,8 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: MAX_AMMO, cool: 0,
     form: 0, formT: 0, gunT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], shots: [], beams: [],
-    level, wave, hits: 0, combo: 0, power: 0, roll: 0, rollCd: 0, strikeT: 7, win: 0, done: false, toured: false,
-    calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 9, waveIn: 30, specialT: 6, special: 0,
+    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { roll: 0, loop: 0, shield: 0, zap: 0 }, strikeT: 7, win: 0, done: false, toured: false,
+    calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 9, waveIn: 30, specialT: 2.5, special: 0, core: true,
     tour: null, visited: [...visited], mom: 0, dad: 0, momT: MOM_EVERY, dadT: DAD_EVERY, lock: 0, over: false, ev: [], nextId: 1,
   };
 }
@@ -194,16 +213,17 @@ function startTour(g: Sky) {
 function take(g: Sky, it: Item) {
   if (it.kind === 'star') { g.stars++; g.combo++; gain(g, 10); charge(g, 1.5); emit(g, 'star', it); return; }
   if (it.kind === 'ammo') { g.ammo = Math.min(MAX_AMMO, g.ammo + g.k.crate); gain(g, 20); emit(g, 'ammo', it, g.k.crate); return; }
-  g.special++; gain(g, 50);
+  if (it.kind !== 'core') g.special++;
+  gain(g, 50);
   if (it.kind === 'boost') { g.boost = BOOST_SEC; emit(g, 'boost', it); }
   else if (it.kind === 'heart') { g.hp = Math.min(MAX_HP, g.hp + 2); emit(g, 'heart', it); }
   else if (it.kind === 'mom' || it.kind === 'dad') { g[it.kind] = RIDE_SEC; if (it.kind === 'mom') g.momT = MOM_EVERY; else g.dadT = DAD_EVERY; emit(g, it.kind, it); }
-  else if (it.kind === 'core') { g.form = Math.min(FORMS.length - 1, g.form + 1); g.formT = FORM_SEC; emit(g, 'form', it, g.form); }
+  else if (it.kind === 'core') { g.form = Math.min(topForm(g.level), g.form + 1); g.formT = FORM_SEC; g.core = false; g.specialT = 1; emit(g, 'form', it, g.form); }
   else startTour(g);
 }
 
 function hurt(g: Sky) {
-  if (g.safe > 0 || g.boost > 0 || g.roll > 0 || g.win) return;
+  if (g.safe > 0 || g.boost > 0 || g.roll > 0 || g.loop > 0 || g.shield > 0 || g.win) return;
   g.hp--; g.safe = 1.6; g.hits++; g.combo = 0; emit(g, 'hit');
   if (g.hp <= 0) { g.over = true; emit(g, 'over'); }
 }
@@ -230,8 +250,10 @@ function damage(g: Sky, id: number, m: Missile, n = 1) {
   for (let i = 0; i < 4; i++) add(g, 'star', foe.x + rnd(-3, 3), foe.y + rnd(-2, 2), foe.z + i * 4);
 }
 
+/** A boss shoots faster bolts, and more often, than the foes on the way to it. */
+const BOSS_SHOT = 1.6, BOSS_RELOAD = 0.68;
 function shoot(g: Sky, e: Foe, ox: number, oy: number) {
-  const v = 22 + g.level * 1.5, dx = g.x + ox - e.x, dy = g.y + oy - e.y, d = Math.hypot(dx, dy, e.z);
+  const v = (22 + g.level * 1.5) * (g.fight?.boss ? BOSS_SHOT : 1), dx = g.x + ox - e.x, dy = g.y + oy - e.y, d = Math.hypot(dx, dy, e.z);
   g.shots.push({ id: g.nextId++, from: e.kind, x: e.x, y: e.y, z: e.z, vx: (dx / d) * v, vy: (dy / d) * v, vz: (-e.z / d) * v });
 }
 function beam(g: Sky, up: boolean, at: number, from: Beam['from']) { g.beams.push({ id: g.nextId++, up, at, t: 0, from }); emit(g, 'beam'); }
@@ -266,8 +288,8 @@ function stepFight(g: Sky) {
   }
   if (f.boss && !f.rage && g.foes[0] && g.foes[0].hp <= f.maxHp / 2) { f.rage = true; f.turn = 0; f.reload = 1.6; emit(g, 'rage', g.foes[0]); }
   if (!leaving && g.foes.length && (f.reload -= DT) <= 0) {
-    const e = g.foes[Math.floor(Math.random() * g.foes.length)], every = FOES[f.kind].reload * (1 - g.level * 0.05) * (f.rage ? 0.75 : 1);
-    if (f.burst > 0) { shoot(g, e, 0, 0); f.burst--; f.reload = f.burst ? 0.2 : every; }
+    const e = g.foes[Math.floor(Math.random() * g.foes.length)], every = FOES[f.kind].reload * (1 - g.level * 0.05) * (f.rage ? 0.75 : 1) * (f.boss ? BOSS_RELOAD : 1);
+    if (f.burst > 0) { shoot(g, e, 0, 0); f.burst--; f.reload = f.burst ? (f.boss ? 0.15 : 0.2) : every; }
     else {
       const list = MOVES[f.kind]?.[f.rage ? 1 : 0] ?? ['aim' as const];
       f.reload = every; attack(g, e, list[f.turn++ % list.length]);
@@ -278,7 +300,7 @@ function stepFight(g: Sky) {
   const won = !g.foes.length;
   emit(g, won ? 'cleared' : 'escaped', undefined, FOE_ORDER.indexOf(f.kind));
   if (won) gain(g, 200);
-  g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 2;
+  g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 1; g.core = true;
   if (f.boss) { g.win = WIN_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
   else if (!g.tour) g.wave++;
 }
@@ -333,14 +355,28 @@ function stepGuns(g: Sky) {
   damage(g, f.id, { ...f, vx: 0, vy: 0, vz: 0, target: f.id, life: 0 }, GUN_HIT * g.form);
 }
 
+function stepTricks(g: Sky, inp: Input) {
+  g.roll = Math.max(0, g.roll - DT); g.shield = Math.max(0, g.shield - DT);
+  for (const k of ['roll', 'loop', 'shield', 'zap'] as const) g.cd[k] = Math.max(0, g.cd[k] - DT);
+  if (g.loop > 0 && (g.loop -= DT) <= 0) { g.loop = 0; g.safe = Math.max(g.safe, 0.3); if (g.foes.length) { launch(g, -1); launch(g, 1); emit(g, 'fire'); } }
+  if (inp.loop && !g.cd.loop && !g.roll) { g.loop = LOOP_SEC; g.cd.loop = every('loop'); charge(g, 4); emit(g, 'loop'); }
+  if (inp.shield && !g.cd.shield) { g.shield = SHIELD_SEC; g.cd.shield = every('shield'); emit(g, 'shield'); }
+  if (inp.zap && !g.cd.zap) {
+    const ahead = (t: Thing) => t.z > 3 && t.z < 110, foes = g.foes.filter(ahead), hit = [...foes, ...g.mines.filter(ahead).sort((a, b) => a.z - b.z)].slice(0, ZAP_MAX);
+    if (!hit.length) return; // nothing to strike: keep it charged
+    g.cd.zap = every('zap');
+    for (const t of hit) { const at = { ...t, vx: 0, vy: 0, vz: 0, target: t.id, life: 0 }; emit(g, 'zap', at); damage(g, t.id, at, ZAP_HITS); }
+  }
+}
+
 export function step(g: Sky, inp: Input) {
   g.ev = [];
   if (g.over || g.done) return;
   g.t += DT;
   if (g.win && (g.win -= DT) <= 0) { g.win = 0; g.done = true; return; }
 
-  g.roll = Math.max(0, g.roll - DT); g.rollCd = Math.max(0, g.rollCd - DT);
-  if (inp.roll && !g.rollCd) { g.roll = ROLL_SEC; g.rollCd = ROLL_EVERY; emit(g, 'roll', undefined, inp.dx < 0 ? -1 : 1); }
+  stepTricks(g, inp);
+  if (inp.roll && !g.cd.roll && !g.loop) { g.roll = ROLL_SEC; g.cd.roll = ROLL_EVERY; emit(g, 'roll', undefined, inp.dx < 0 ? -1 : 1); }
   const dash = g.roll > 0 ? 1.9 : 1, l = Math.max(1, Math.hypot(inp.dx, inp.dy));
   g.vx += ((inp.dx / l) * STEER * g.k.turn * dash - g.vx) * 0.14; g.vy += ((inp.dy / l) * STEER * g.k.turn * 0.8 * dash - g.vy) * 0.14;
   g.x = clamp(g.x + g.vx * DT, -BOUND_X, BOUND_X); g.y = clamp(g.y + g.vy * DT, MIN_Y, MAX_Y);
@@ -358,9 +394,11 @@ export function step(g: Sky, inp: Input) {
   if ((g.waveIn -= dz) <= 0) spawnWave(g);
   // specials wait for calm sky, and only one is on its way at a time
   if (!g.fight && !g.tour && !g.win && !g.items.some((i) => i.kind !== 'star' && i.kind !== 'ammo') && (g.specialT -= DT) <= 0) {
+    if (g.core) { add(g, 'core', rnd(-6, 6), rnd(-2, 4), FAR); emit(g, 'core'); } else {
     const skip: Partial<Record<ItemKind, boolean>> = { mom: g.mom > 0, dad: g.dad > 0, portal: g.toured || LEVELS[g.level].space }; // aboard already; one trip a level
     while (skip[SPECIALS[g.special % SPECIALS.length]]) g.special++;
     add(g, SPECIALS[g.special % SPECIALS.length], rnd(-6, 6), rnd(-2, 4), FAR);
+    }
     g.specialT = SPECIAL_EVERY;
   }
 
@@ -369,7 +407,10 @@ export function step(g: Sky, inp: Input) {
   if (g.crateT <= 0 && !g.items.some((i) => i.kind === 'ammo')) { add(g, 'ammo', rnd(-7, 7), rnd(-3, 5), FAR); g.crateT = CRATE_EVERY; }
 
   const near = (p: Thing, r: number) => Math.abs(p.z) < dz + 1 && Math.hypot(p.x - g.x, p.y - g.y) < r;
-  for (const it of g.items) it.z -= dz;
+  for (const it of g.items) {
+    it.z -= dz;
+    if (it.kind === 'core' && it.z < 80) { it.x += (g.x - it.x) * 0.03; it.y += (g.y - it.y) * 0.03; } // it homes in: nobody should fly a level without an upgrade
+  }
   const got = g.items.filter((it) => near(it, it.kind === 'star' ? 2.2 : 3.6));
   g.items = g.items.filter((it) => it.z > -2 && !got.includes(it));
   for (const it of got) take(g, it); // after the filter: the portal clears the sky
@@ -380,9 +421,10 @@ export function step(g: Sky, inp: Input) {
   for (const m of bumped) { emit(g, 'boom', m); if (g.boost > 0) gain(g, 30); hurt(g); }
 
   for (const s of g.shots) { s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT; }
-  const struck = g.shots.filter((s) => Math.abs(s.z) < 1 && Math.hypot(s.x - g.x, s.y - g.y) < 1.5);
+  const struck = g.shots.filter((s) => Math.abs(s.z) < 1 && Math.hypot(s.x - g.x, s.y - g.y) < (g.shield > 0 ? 3.2 : 1.5));
   g.shots = g.shots.filter((s) => s.z > -8 && !struck.includes(s));
-  if (struck.length) hurt(g);
+  if (struck.length && g.shield > 0) for (const s of struck) { launch(g, clamp(s.x - g.x, -1, 1)); emit(g, 'block', s); }
+  else if (struck.length) hurt(g);
 
   if (g.over) return;
   stepFamily(g);

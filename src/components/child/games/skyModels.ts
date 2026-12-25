@@ -211,6 +211,9 @@ export function buildItem(kind: ItemKind): THREE.Group {
   } else {
     part(g, geo('gem', () => new THREE.OctahedronGeometry(1)), mat('#c9fbff', 0.7), [0, 0, 0], [0.75, 1.1, 0.75]);
     part(g, ring(0.09), mat('#ffc83d', 0.5), [0, 0, 0], 1.15, [1.2, 0.3, 0]);
+    // the one item nobody may miss: a pillar of light and its name
+    for (const w of [0.5, 0.16]) part(g, tube(), new THREE.MeshBasicMaterial({ color: '#4fd8ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), [0, 0, 0], [w, 60, w]);
+    const tag = buildTag('BIẾN HÌNH', '#0a6fb0'); tag.scale.multiplyScalar(2.2); tag.position.set(0, 3, 0); g.add(tag); g.scale.setScalar(1.35);
   }
   return g;
 }

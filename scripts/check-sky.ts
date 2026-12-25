@@ -1,7 +1,7 @@
 // Headless check for the sky game: `npx tsx scripts/check-sky.ts`
 // A clumsy child, a handy one, an expert and one who never touches the controls fly every level
 // for real, so the ten levels keep getting harder and none of them is a wall.
-import { BEAM_WARN, BOUND_X, DT, FOE_EVERY, FORM_SEC, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, step, tourStops, type EvType, type Sky } from '../src/lib/sky/sim';
+import { BEAM_WARN, BOUND_X, DT, FOE_EVERY, FORM_SEC, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, step, topForm, tourStops, type EvType, type Sky } from '../src/lib/sky/sim';
 import { LEVELS } from '../src/lib/sky/levels';
 import { PLANES, STAT_TOTAL } from '../src/lib/sky/planes';
 
@@ -32,7 +32,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0]) {
       dx = tx + (Math.random() * 2 - 1) * p.err - g.x; dy = ty + (Math.random() * 2 - 1) * p.err - g.y;
       if (Math.hypot(dx, dy) < 0.6) dx = dy = 0;
     }
-    step(g, { dx, dy, fire: Math.random() < p.fire && g.foes.length > 0, roll: scared && Math.random() < p.trick * 8, blast: g.foes.length > 0 && Math.random() < p.trick });
+    step(g, { dx, dy, fire: Math.random() < p.fire && g.foes.length > 0, roll: scared && Math.random() < p.trick * 8, loop: scared && Math.random() < p.trick * 4, shield: g.shots.length > 3 && Math.random() < p.trick, zap: g.foes.length > 0 && Math.random() < p.trick, blast: g.foes.length > 0 && Math.random() < p.trick });
     if (!g.ammo) dry += DT;
     top = Math.max(top, g.form);
     for (const e of g.ev) {
@@ -53,12 +53,12 @@ function sane(g: Sky) {
 }
 const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
-const wins: Record<string, number[]> = {}, seen = new Set<string>(), tiers = new Set<number>();
+const wins: Record<string, number[]> = {}, seen = new Set<string>(), tiers: number[][] = LEVELS.map(() => []);
 for (const [name, p] of [['vụng', KID], ['khá', HANDY], ['giỏi', PRO]] as const) {
   wins[name] = LEVELS.map((lv, l) => {
     const runs = Array.from({ length: RUNS }, () => fly(p, l)), won = runs.filter((r) => r.g.done);
     for (const r of runs) {
-      Object.keys(r.n).forEach((k) => seen.add(k)); tiers.add(r.top);
+      Object.keys(r.n).forEach((k) => seen.add(k)); if (r.g.done) tiers[l].push(r.top);
       check(r.g.done || r.g.over, `${lv.name}: a flight never ended`);
       for (const gap of r.gaps) check(gap > FOE_EVERY - 0.1 && gap < FOE_EVERY + 22, `a foe came after ${gap.toFixed(1)}s of calm`);
     }
@@ -72,9 +72,9 @@ check(wins['khá'][0] >= 0.9 && wins['khá'][9] <= 0.6, 'a handy child should fi
 check(wins['giỏi'].every((w) => w >= 0.6), 'an expert must be able to finish every level');
 check(avg(wins['khá'].slice(0, 3)) > avg(wins['khá'].slice(7)) + 0.1 && avg(wins['vụng'].slice(0, 3)) > avg(wins['vụng'].slice(7)) + 0.4, 'the campaign does not get harder');
 check(Array.from({ length: 10 }, () => fly(IDLE, 0)).every((r) => r.g.over), 'doing nothing must not win');
-for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win']) check(seen.has(k), `"${k}" never happens`);
+for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'core', 'loop', 'shield', 'block', 'zap']) check(seen.has(k), `"${k}" never happens`);
 
-check(tiers.has(3), 'nobody ever reaches the third upgrade');
+tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) === topForm(l), `level ${l + 1} can be won without reaching upgrade ${topForm(l)}`));
 
 // a beam always leaves time to get out from under it
 check(BEAM_WARN * 19 * 0.79 > 1.8 * 3, 'a beam burns before a slow plane can leave');
