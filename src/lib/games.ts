@@ -56,7 +56,7 @@ export const GAMES: GameDef[] = [
     parentHref: "/phu-huynh/games/sky",
     emoji: "🛩️",
     title: "Phi công bầu trời",
-    blurb: "Bay 3D trên biển mây, gom sao, máy bay biến hình 3 cấp, vượt 10 chặng hạ trùm và ghé thăm dải Ngân Hà. Dùng chung giờ chơi kiếm được trong Math Fun.",
+    blurb: "Bay 3D trên biển mây, gom sao, máy bay biến hình 3 cấp, vượt 10 chặng, mỗi chặng hai trùm, và ghé thăm dải Ngân Hà. Dùng chung giờ chơi kiếm được trong Math Fun.",
     accent: "bg-blue-tint text-blue-text",
   },
 ];

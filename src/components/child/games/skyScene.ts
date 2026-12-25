@@ -311,16 +311,22 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
   let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0, loopUp = 1;
   const camPos = new THREE.Vector3(0, 3, 11), look = new THREE.Vector3();
 
-  // cannon tracers: a small ring of stretched boxes, reused
-  const bullets = Array.from({ length: 18 }, () => { const o = new THREE.Mesh(slab, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd98a').multiplyScalar(1.8), transparent: true, depthWrite: false })); o.visible = false; scene.add(o); return { o, t: 1, from: new THREE.Vector3(), to: new THREE.Vector3() }; });
-  let shotNo = 0;
-  function tracer(g: Sky, ev: { x: number; y: number; z: number; n: number }) {
-    for (const s of ev.n > 1 ? [-1, 1] : [shotNo % 2 ? 1 : -1]) {
-      const b = bullets[shotNo++ % bullets.length]; b.t = 0; b.o.visible = true;
-      b.from.set(g.x + s * (ev.n > 1 && shotNo % 4 > 1 ? 1.6 : 0.6), g.y, -2.6); b.to.set(ev.x + rnd(-1, 1), ev.y + rnd(-1, 1), -ev.z);
-      spark(b.from.x, b.from.y, -2.8, 1, '#ffe9a8', 2, 0.7, 0.1);
-    }
-  }
+  // the straight cannon: a row of glowing rounds per volley
+  const bolts3d = new Map<number, THREE.Object3D>(), roundMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd98a').multiplyScalar(1.8), fog: false });
+  const buildVolley = (n: number) => {
+    const o = new THREE.Group();
+    for (let i = 0; i <= n; i++) { const r = new THREE.Mesh(slab, roundMat); r.userData.lane = (i / n - 0.5) * 2; r.scale.set(0.2, 0.2, 5); o.add(r); } // one barrel per wing at least
+    return o;
+  };
+  // the gun sight, straight ahead of the nose: gold when the shot would land
+  const sightTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
+    x.strokeStyle = '#ffffff'; x.lineWidth = 11; x.lineCap = 'round';
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { x.beginPath(); x.moveTo(64 + sx * 46, 64 + sy * 22); x.lineTo(64 + sx * 46, 64 + sy * 46); x.lineTo(64 + sx * 22, 64 + sy * 46); x.stroke(); }
+    x.beginPath(); x.arc(64, 64, 5, 0, 7); x.fillStyle = '#ffffff'; x.fill();
+    return new THREE.CanvasTexture(c);
+  })();
+  const sights = [1.7, 5.4].map((size) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: sightTex, depthTest: false, transparent: true, fog: false })); o.scale.setScalar(size); o.renderOrder = 11; scene.add(o); return o; });
 
   function onEvents(g: Sky) {
     for (const ev of g.ev) {
@@ -331,7 +337,9 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
       else if (ev.t === 'form') { for (const c of ['#' + aura.getHexString(), '#ffffff']) { spark(g.x, g.y, 0, 70, c, 22, 1, 0.9); shock(g.x, g.y, 0, 8 + ev.n * 5, c); } shock(g.x, g.y, -2, 26, '#ffffff'); shake = 0.3 + ev.n * 0.15; flash = 0.3 + ev.n * 0.2; }
-      else if (ev.t === 'gun') tracer(g, ev);
+      else if (ev.t === 'gun') for (const s of [-1, 1]) spark(g.x + s * 2.4, g.y, -2, 1, '#ffe9a8', 2, 0.8, 0.1);
+      else if (ev.t === 'ping') { spark(ev.x, ev.y, z, 3, '#ffd36b', 11, 0.6, 0.25); for (const [id, f] of foes) if (g.foes.some((x) => x.id === id && Math.hypot(x.x - ev.x, x.y - ev.y) < 8)) f.flash = Math.max(f.flash, 0.25); }
+      else if (ev.t === 'half') { shock(0, 2, -34, 26, '#ffe2b0'); flash = 0.6; }
       else if (ev.t === 'loop') { loopUp = g.y < 1.5 ? 1 : -1; shock(g.x, g.y, 1, 5, model.accent); }
       else if (ev.t === 'shield') { shock(g.x, g.y, 0, 7, '#5fd0ff'); spark(g.x, g.y, 0, 30, '#8fe4ff', 12, 0.8, 0.6); }
       else if (ev.t === 'block') { ward.material.uniforms.hit.value = 1; spark(ev.x, ev.y, z, 16, '#b8f2ff', 14, 0.9, 0.4); shock(ev.x, ev.y, z, 3, '#8fe4ff'); }
@@ -462,7 +470,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
 
     // lock-on
     const foe = g.foes.find((f) => f.id === g.lock), locked = foe ?? g.mines.find((x) => x.id === g.lock);
-    aim.visible = !!locked;
+    aim.visible = !!locked && g.ammo > 0;
     if (locked) { aim.position.set(locked.x, locked.y + (foe ? 0 : 0.6), -locked.z); aim.scale.setScalar((foe ? (FOES[foe.kind].count > 1 ? 7 : foe.kind === 'mother' ? 20 : 16) : 4.5) + Math.sin(time * 8) * 0.4); aim.material.rotation = time * 1.4; }
 
     // walls of light: a thin flicker first, then the burn
@@ -480,11 +488,9 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       m.o.children.forEach((c, i) => { const w = i ? wide * 0.3 : wide; c.scale.set(b.up ? w : 90, b.up ? 90 : w * 0.8, deep); });
       m.wall.opacity = hot ? 0.42 * k + 0.08 : 0.2 + 0.14 * Math.sin(b.t * 40); m.core.opacity = hot ? 0.5 * k : 0.08;
     }
-    for (const b of bullets) {
-      if (!b.o.visible) continue;
-      b.t += dt * 5.5; b.o.position.lerpVectors(b.from, b.to, Math.min(1, b.t)); b.o.lookAt(b.to); b.o.scale.set(0.09, 0.09, 3.2);
-      if (b.t >= 1) { b.o.visible = false; spark(b.to.x, b.to.y, b.to.z + 2, 2, '#ffd36b', 9, 0.5, 0.25); }
-    }
+    sync(g.bolts, bolts3d, (t) => buildVolley(t.n), (o, t) => { const wide = 2.4 - Math.min(1, t.z / 38) * 2; for (const c of o.children) c.position.x = c.userData.lane * wide; }); // from the wings, closing in on the sight
+    const prey = g.foes.filter((f) => f.z < 120).sort((q, r) => Math.hypot(q.x - g.x, q.y - g.y) - Math.hypot(r.x - g.x, r.y - g.y))[0], onIt = !!prey && Math.hypot(prey.x - g.x, prey.y - g.y) < FOES[prey.kind].r;
+    sights.forEach((o, i) => { o.visible = !still && !g.win; o.position.set(g.x, g.y, i ? -(prey?.z ?? 36) : -14); o.material.color.set(onIt ? '#ffc21a' : '#dff6ff'); o.material.opacity = onIt ? 1 : 0.75; });
     rods.count = 0;
     for (const b of [...bolts]) {
       if ((b.t += dt) > 0.4) { bolts.splice(bolts.indexOf(b), 1); continue; }

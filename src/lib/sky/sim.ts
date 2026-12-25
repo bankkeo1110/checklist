@@ -1,4 +1,4 @@
-// "Phi đội mây vàng": the plane flies forward by itself, the child steers and fires homing missiles.
+// "Phi đội mây vàng": the plane flies forward by itself, the child steers, aims a straight cannon and has a few homing missiles.
 // Pure logic — skyScene.ts draws it in 3D and scripts/check-sky.ts plays it headless.
 // Everything lives in the plane's frame: x right, y up, z = distance ahead of the plane.
 
@@ -6,7 +6,9 @@ import { LEVELS } from './levels';
 
 export const DT = 1 / 60;
 export const BOUND_X = 12, MIN_Y = -5, MAX_Y = 7;
-export const MAX_HP = 5, MAX_AMMO = 30;
+export const MAX_HP = 5;
+/** Homing missiles: at take-off, in one crate, and the most a plane can carry. */
+export const START_AMMO = 7, CRATE = 3, MAX_AMMO = START_AMMO + CRATE;
 export const FOE_EVERY = 15;   // seconds of calm flying between two encounters
 export const FOE_STAY = 20;    // an undefeated foe gives up and leaves
 export const FORM_SEC = 60, BOOST_SEC = 7;
@@ -18,8 +20,9 @@ export const SHIELD_SEC = 3;
 const ZAP_HITS = 2, ZAP_MAX = 5;
 /** The tricks, their keys and how long each needs to recharge (the finishing move fills up instead). */
 export const SKILLS = [
+  { id: 'missile', code: 'KeyE', key: 'E', emoji: '🚀', name: 'Tầm nhiệt', every: 0.6, text: `Tự đuổi theo mục tiêu có vòng đỏ, sát thương lớn. Chỉ có ${START_AMMO} quả, mỗi thùng nhặt được thêm ${CRATE} quả.` },
   { id: 'roll', code: 'KeyC', key: 'C', emoji: '🌀', name: 'Lộn xoắn', every: ROLL_EVERY, text: 'Xoay tròn lách sang bên, xuyên qua đạn và laser.' },
-  { id: 'loop', code: 'KeyV', key: 'V', emoji: '💫', name: 'Nhào lộn', every: 7, text: 'Lộn một vòng lớn trên không, không trúng đòn, lộn xong phóng 2 tên lửa miễn phí.' },
+  { id: 'loop', code: 'KeyV', key: 'V', emoji: '💫', name: 'Nhào lộn', every: 7, text: 'Lộn một vòng lớn trên không, không trúng đòn, lộn xong xả 5 luồng đạn thẳng.' },
   { id: 'shield', code: 'KeyZ', key: 'Z', emoji: '🛡️', name: 'Khiên phản đạn', every: 15, text: `Khiên năng lượng ${SHIELD_SEC} giây, đạn địch chạm vào bị bắn ngược lại.` },
   { id: 'zap', code: 'KeyF', key: 'F', emoji: '⚡', name: 'Sét chuỗi', every: 13, text: 'Sét đánh cùng lúc tới 5 kẻ địch hoặc quả bom phía trước.' },
   { id: 'blast', code: 'KeyX', key: 'X', emoji: '💥', name: 'Tuyệt chiêu', every: 0, text: 'Gom sao và bắn trúng để đầy thanh. Tung ra: xóa sạch đạn địch, phóng 10 tên lửa.' },
@@ -34,12 +37,12 @@ const WIN_SEC = 3.6;
 export const FAR = 170;
 const BASE_SPEED = 34, STEER = 19;
 
-/** The chosen plane as it is, then its three upgrades. From the first one on, cannons fire by themselves. */
+/** The chosen plane as it is, then its three upgrades: `barrels` firing side by side, `hit` damage a volley. */
 export const FORMS = [
-  { name: 'Nguyên bản', emoji: '🛩️', speed: 1, missiles: 1 },
-  { name: 'Hỏa Lực', emoji: '🔫', speed: 1.12, missiles: 2 },
-  { name: 'Thiết Giáp', emoji: '🛡️', speed: 1.24, missiles: 3 },
-  { name: 'Tối Thượng', emoji: '👑', speed: 1.36, missiles: 4 },
+  { name: 'Nguyên bản', emoji: '🛩️', speed: 1, barrels: 1, hit: 0.3 },
+  { name: 'Hỏa Lực', emoji: '🔫', speed: 1.12, barrels: 2, hit: 0.42 },
+  { name: 'Thiết Giáp', emoji: '🛡️', speed: 1.24, barrels: 3, hit: 0.54 },
+  { name: 'Tối Thượng', emoji: '👑', speed: 1.36, barrels: 4, hit: 0.66 },
 ] as const;
 
 /** An upgrade stops the world while a ring of light rebuilds the plane; the new one bursts out at MORPH_BURST. */
@@ -94,43 +97,43 @@ const MOVES: Partial<Record<FoeKind, [calm: Move[], rage: Move[]]>> = {
 export const SPECIALS: ItemKind[] = ['boost', 'mom', 'dad', 'portal', 'heart'];
 /** Mom and Dad ride along this long, then parachute off until they are picked up again. */
 export const RIDE_SEC = 30;
-/** Mom heals a heart this often, Dad fires a free missile this often while a foe is around. */
-export const MOM_EVERY = 10, DAD_EVERY = 2.5;
+/** Mom heals a heart this often, Dad takes an aimed shot this often while a foe is around. */
+export const MOM_EVERY = 10, DAD_EVERY = 1.6;
 const SPECIAL_EVERY = 5;
-/** Seconds between ammo crates, and when the plane is running low. */
-const CRATE_EVERY = 11, CRATE_LOW = 4, LOW_AMMO = 8;
-/** Missiles in one crate, by the plane's resupply stars. */
-export const crateSize = (load: number) => 6 + load * 2;
+/** Seconds between missile crates. */
+const CRATE_EVERY = 24;
 
 interface Thing { id: number; x: number; y: number; z: number }
 export interface Item extends Thing { kind: ItemKind }
 export interface Mine extends Thing { vx: number; vy: number }
 export interface Foe extends Thing { kind: FoeKind; hp: number; t: number; phase: number }
-export interface Missile extends Thing { vx: number; vy: number; vz: number; target: number; life: number }
+export interface Missile extends Thing { vx: number; vy: number; vz: number; target: number; life: number; hit: number }
+/** One volley of the straight cannon: `n` barrels wide. */
+export interface Bolt extends Thing { vx: number; vy: number; hit: number; n: number }
 export interface Shot extends Thing { from: FoeKind; vx: number; vy: number; vz: number }
 /** A wall of light: `up` stands at x = at, otherwise it lies flat at y = at. */
 export interface Beam { id: number; up: boolean; at: number; t: number; from: FoeKind | 'bolt' | 'lava' }
-export interface Input { dx: number; dy: number; fire: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
+export interface Input { dx: number; dy: number; fire: boolean; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
-  /** From the chosen plane: two multipliers and the missiles per crate. */
-  k: { speed: number; turn: number; crate: number };
+  /** From the chosen plane: three multipliers. */
+  k: { speed: number; turn: number; gun: number };
   t: number; x: number; y: number; vx: number; vy: number; speed: number;
   hp: number; safe: number; ammo: number; cool: number;
   /** Index into FORMS. */
-  form: number; formT: number; morph: number; gunT: number; boost: number;
+  form: number; formT: number; morph: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
-  items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; shots: Shot[]; beams: Beam[];
-  calm: number; fight: { kind: FoeKind; name: string; boss: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
-  /** Index into LEVELS, and how many of its fights are behind us (the boss comes after the last). */
+  items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; bolts: Bolt[]; shots: Shot[]; beams: Beam[];
+  calm: number; fight: { kind: FoeKind; name: string; boss: boolean; last: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
+  /** Index into LEVELS, and how many of its fights are behind us (two of them are bosses). */
   level: number; wave: number;
   hits: number;
   /** Stars and kills in a row without being hit. */
-  combo: number; power: number; roll: number; loop: number; shield: number; cd: Record<'roll' | 'loop' | 'shield' | 'zap', number>; strikeT: number;
+  combo: number; power: number; roll: number; loop: number; shield: number; cd: Record<Exclude<SkillId, 'blast'>, number>; strikeT: number;
   /** Counts down the lap of honour once the boss is beaten. */
   win: number; done: boolean; toured: boolean;
   spaceFights: number; crateT: number;
@@ -146,12 +149,12 @@ export interface Sky {
 /** Three stars is neutral; one star more or less is felt but never decides a flight. */
 export function newSky(visited: number[] = [], p: { spd: number; turn: number; load: number } = { spd: 3, turn: 3, load: 3 }, level = 0, wave = 0): Sky {
   return {
-    k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, crate: crateSize(p.load) },
-    t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: MAX_AMMO, cool: 0,
-    form: 0, formT: 0, morph: 0, gunT: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
-    items: [], mines: [], foes: [], missiles: [], shots: [], beams: [],
-    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { roll: 0, loop: 0, shield: 0, zap: 0 }, strikeT: 7, win: 0, done: false, toured: false,
-    calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 9, waveIn: 30, specialT: 2.5, special: 0, core: true,
+    k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, gun: 0.79 + p.load * 0.07 },
+    t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: START_AMMO, cool: 0,
+    form: 0, formT: 0, morph: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    items: [], mines: [], foes: [], missiles: [], bolts: [], shots: [], beams: [],
+    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0 }, strikeT: 7, win: 0, done: false, toured: false,
+    calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, core: true,
     tour: null, visited: [...visited], mom: 0, dad: 0, momT: MOM_EVERY, dadT: DAD_EVERY, lock: 0, over: false, ev: [], nextId: 1,
   };
 }
@@ -169,7 +172,7 @@ function charge(g: Sky, n: number) {
   if (g.power >= POWER_MAX) emit(g, 'power');
 }
 /** Beating the boss is worth a star; the other two are for flying clean. */
-export const STAR3_HITS = 1, STAR2_HITS = 4;
+export const STAR3_HITS = 2, STAR2_HITS = 6;
 export const rating = (g: Sky) => (g.hits <= STAR3_HITS ? 3 : g.hits <= STAR2_HITS ? 2 : 1);
 
 /** The next planets the child has not seen yet, then round again. */
@@ -196,10 +199,10 @@ function spawnWave(g: Sky) {
 }
 
 function startFight(g: Sky) {
-  const lv = LEVELS[g.level], boss = !g.tour && g.wave >= lv.waves.length;
-  const kind = g.tour ? SPACE_FOES[g.spaceFights++ % SPACE_FOES.length] : boss ? lv.boss.kind : lv.waves[g.wave], f = FOES[kind];
-  const hp = boss ? lv.boss.hp : f.count > 1 ? f.hp + Math.floor(g.level / 3) : Math.round(f.hp * (1 + g.level * 0.06));
-  g.fight = { kind, name: boss ? lv.boss.name : f.name, boss, rage: false, t: 0, reload: boss ? 3.4 : 3, maxHp: hp * f.count, turn: 0, burst: 0 };
+  const next = LEVELS[g.level].fights[g.wave], boss = g.tour ? undefined : next.boss;
+  const kind = g.tour ? SPACE_FOES[g.spaceFights++ % SPACE_FOES.length] : next.kind, f = FOES[kind];
+  const hp = boss ? boss.hp : f.count > 1 ? f.hp + Math.floor(g.level / 3) : Math.round(f.hp * (1 + g.level * 0.06));
+  g.fight = { kind, name: boss ? boss.name : f.name, boss: !!boss, last: !!boss && g.wave === LEVELS[g.level].fights.length - 1, rage: false, t: 0, reload: boss ? 3.4 : 3, maxHp: hp * f.count, turn: 0, burst: 0 };
   for (let i = 0; i < f.count; i++) g.foes.push({ id: g.nextId++, kind, x: 0, y: 4, z: FAR + i * 6, hp, t: 0, phase: i * 1.35 });
   g.mines = g.mines.filter((m) => m.z < 60); // give the child a clear sky to fight in
   g.items = g.items.filter((i) => i.kind !== 'portal'); // no leaving mid-fight; it is offered again afterwards
@@ -214,7 +217,7 @@ function startTour(g: Sky) {
 
 function take(g: Sky, it: Item) {
   if (it.kind === 'star') { g.stars++; g.combo++; gain(g, 10); charge(g, 1.5); emit(g, 'star', it); return; }
-  if (it.kind === 'ammo') { g.ammo = Math.min(MAX_AMMO, g.ammo + g.k.crate); gain(g, 20); emit(g, 'ammo', it, g.k.crate); return; }
+  if (it.kind === 'ammo') { g.ammo = Math.min(MAX_AMMO, g.ammo + CRATE); gain(g, 20); emit(g, 'ammo', it, CRATE); return; }
   if (it.kind !== 'core') g.special++;
   gain(g, 50);
   if (it.kind === 'boost') { g.boost = BOOST_SEC; emit(g, 'boost', it); }
@@ -241,14 +244,14 @@ function pickTarget(g: Sky): number {
   return g.mines.filter((m) => m.z > 8 && m.z < 110).sort((a, b) => aimed(a.id) - aimed(b.id) || a.z - b.z)[0]?.id ?? 0;
 }
 
-function damage(g: Sky, id: number, m: Missile, n = 1) {
+function damage(g: Sky, id: number, m: { x: number; y: number; z: number }, n: number) {
   const foe = g.foes.find((f) => f.id === id);
   if (!foe) {
     g.mines = g.mines.filter((k) => k.id !== id);
     gain(g, 30); charge(g, 2); emit(g, 'boom', m); return;
   }
   foe.hp -= n; gain(g, Math.ceil(20 * n)); charge(g, 2.5 * n);
-  if (foe.hp > 0.001) { if (n < 1) return; emit(g, 'foehit', foe); return; }
+  if (foe.hp > 0.001) { emit(g, n < 1 ? 'ping' : 'foehit', n < 1 ? m : foe); return; }
   g.foes = g.foes.filter((f) => f !== foe);
   g.downed++; g.combo += 3; gain(g, FOES[foe.kind].points);
   emit(g, 'foedown', foe);
@@ -306,8 +309,9 @@ function stepFight(g: Sky) {
   emit(g, won ? 'cleared' : 'escaped', undefined, FOE_ORDER.indexOf(f.kind));
   if (won) gain(g, 200);
   g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 1; g.core = true;
-  if (f.boss) { g.win = WIN_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
+  if (f.last) { g.win = WIN_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
   else if (!g.tour) g.wave++;
+  if (f.boss && !f.last) { g.hp = Math.min(MAX_HP, g.hp + 2); gain(g, 500); emit(g, 'half'); }
 }
 
 function stepBeams(g: Sky) {
@@ -340,37 +344,45 @@ function stepTour(g: Sky) {
   emit(g, 'tourend');
 }
 
-function launch(g: Sky, side: number) {
-  g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y - 0.3, z: 1, vx: side * 14, vy: 4, vz: 45, target: pickTarget(g), life: 3 });
+function launch(g: Sky, side: number, hit: number) {
+  g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y - 0.3, z: 1, vx: side * 14, vy: 4, vz: 45, target: pickTarget(g), life: 3, hit });
 }
 
 function stepFamily(g: Sky) {
   for (const who of ['mom', 'dad'] as const) if (g[who] > 0 && (g[who] -= DT) <= 0) { g[who] = 0; emit(g, 'bye', undefined, who === 'mom' ? 0 : 1); }
   if (g.mom && g.hp < MAX_HP && (g.momT -= DT) <= 0) { g.momT = MOM_EVERY; g.hp++; emit(g, 'care'); }
-  if (g.dad && g.foes.some((f) => f.z < 110) && (g.dadT -= DT) <= 0) { g.dadT = DAD_EVERY; launch(g, 1); emit(g, 'fire'); }
+  if (g.dad && g.foes.some((f) => f.z < 110) && (g.dadT -= DT) <= 0) {
+    const f = g.foes.find((e) => e.z < 110)!, sec = f.z / BOLT_SPEED;
+    g.dadT = DAD_EVERY; bolt(g, g.x + 1, g.y, 1, 1, (f.x - g.x - 1) / sec, (f.y - g.y) / sec); emit(g, 'gun', undefined, 1);
+  }
 }
 
-/** Upgraded planes carry cannons that cost no missiles, but the child has to line the foe up. */
-const GUN_EVERY = 0.16, GUN_HIT = 0.045;
-function stepGuns(g: Sky) {
-  if (!g.form || (g.gunT -= DT) > 0) return;
-  const f = g.foes.filter((e) => e.z < 60 && Math.abs(e.x - g.x) < 3.2 && Math.abs(e.y - g.y) < 3.2).sort((a, b) => a.z - b.z)[0];
-  if (!f) return;
-  g.gunT = GUN_EVERY; emit(g, 'gun', f, g.form);
-  damage(g, f.id, { ...f, vx: 0, vy: 0, vz: 0, target: f.id, life: 0 }, GUN_HIT * g.form);
+/** The cannon shoots dead ahead and never runs dry: the child has to line the foe up. */
+const GUN_EVERY = 0.16, BOLT_SPEED = 150, BOLT_RANGE = 120, MISSILE_HIT = 4;
+function bolt(g: Sky, x: number, y: number, hit: number, n: number, vx = 0, vy = 0) {
+  g.bolts.push({ id: g.nextId++, x, y, z: 2, vx, vy, hit, n });
+}
+function stepBolts(g: Sky) {
+  for (const b of g.bolts) {
+    b.x += b.vx * DT; b.y += b.vy * DT; b.z += BOLT_SPEED * DT;
+    const on = (t: Thing, r: number) => Math.abs(t.z - b.z) < 2.6 && Math.hypot(t.x - b.x, t.y - b.y) < r;
+    const t = g.foes.find((f) => on(f, FOES[f.kind].r)) ?? g.mines.find((m) => on(m, 2));
+    if (t) { damage(g, t.id, b, b.hit); b.z = Infinity; }
+  }
+  g.bolts = g.bolts.filter((b) => b.z < BOLT_RANGE);
 }
 
 function stepTricks(g: Sky, inp: Input) {
   g.roll = Math.max(0, g.roll - DT); g.shield = Math.max(0, g.shield - DT);
-  for (const k of ['roll', 'loop', 'shield', 'zap'] as const) g.cd[k] = Math.max(0, g.cd[k] - DT);
-  if (g.loop > 0 && (g.loop -= DT) <= 0) { g.loop = 0; g.safe = Math.max(g.safe, 0.3); if (g.foes.length) { launch(g, -1); launch(g, 1); emit(g, 'fire'); } }
+  for (const k of ['missile', 'roll', 'loop', 'shield', 'zap'] as const) g.cd[k] = Math.max(0, g.cd[k] - DT);
+  if (g.loop > 0 && (g.loop -= DT) <= 0) { g.loop = 0; g.safe = Math.max(g.safe, 0.3); for (const o of [-5, -2.5, 0, 2.5, 5]) bolt(g, g.x + o, g.y, 1, 2); emit(g, 'gun', undefined, 5); }
   if (inp.loop && !g.cd.loop && !g.roll) { g.loop = LOOP_SEC; g.cd.loop = every('loop'); charge(g, 4); emit(g, 'loop'); }
   if (inp.shield && !g.cd.shield) { g.shield = SHIELD_SEC; g.cd.shield = every('shield'); emit(g, 'shield'); }
   if (inp.zap && !g.cd.zap) {
     const ahead = (t: Thing) => t.z > 3 && t.z < 110, foes = g.foes.filter(ahead), hit = [...foes, ...g.mines.filter(ahead).sort((a, b) => a.z - b.z)].slice(0, ZAP_MAX);
     if (!hit.length) return; // nothing to strike: keep it charged
     g.cd.zap = every('zap');
-    for (const t of hit) { const at = { ...t, vx: 0, vy: 0, vz: 0, target: t.id, life: 0 }; emit(g, 'zap', at); damage(g, t.id, at, ZAP_HITS); }
+    for (const t of hit) { const at = { ...t }; emit(g, 'zap', at); damage(g, t.id, at, ZAP_HITS); }
   }
 }
 
@@ -413,9 +425,7 @@ export function step(g: Sky, inp: Input) {
     g.specialT = SPECIAL_EVERY;
   }
 
-  // crates keep coming everywhere, sooner when the child is nearly out
-  g.crateT = Math.min(g.crateT - DT, g.ammo <= LOW_AMMO ? CRATE_LOW : Infinity);
-  if (g.crateT <= 0 && !g.items.some((i) => i.kind === 'ammo')) { add(g, 'ammo', rnd(-7, 7), rnd(-3, 5), FAR); g.crateT = CRATE_EVERY; }
+  if ((g.crateT -= DT) <= 0 && !g.items.some((i) => i.kind === 'ammo')) { add(g, 'ammo', rnd(-7, 7), rnd(-3, 5), FAR); g.crateT = CRATE_EVERY; }
 
   const near = (p: Thing, r: number) => Math.abs(p.z) < dz + 1 && Math.hypot(p.x - g.x, p.y - g.y) < r;
   for (const it of g.items) {
@@ -434,29 +444,25 @@ export function step(g: Sky, inp: Input) {
   for (const s of g.shots) { s.x += s.vx * DT; s.y += s.vy * DT; s.z += s.vz * DT; }
   const struck = g.shots.filter((s) => Math.abs(s.z) < 1 && Math.hypot(s.x - g.x, s.y - g.y) < (g.shield > 0 ? 3.2 : 1.5));
   g.shots = g.shots.filter((s) => s.z > -8 && !struck.includes(s));
-  if (struck.length && g.shield > 0) for (const s of struck) { launch(g, clamp(s.x - g.x, -1, 1)); emit(g, 'block', s); }
+  if (struck.length && g.shield > 0) for (const s of struck) { bolt(g, s.x, s.y, 1, 1, -s.vx, -s.vy); emit(g, 'block', s); } // back where it came from
   else if (struck.length) hurt(g);
 
   if (g.over) return;
   stepFamily(g);
-  stepGuns(g);
   g.lock = pickTarget(g);
   if (inp.blast && g.power >= POWER_MAX) { // the finishing move wipes the sky and sends a swarm
     g.power = 0; g.safe = Math.max(g.safe, 1.8); g.shots = []; g.beams = [];
     for (const m of g.mines) { emit(g, 'boom', m); gain(g, 30); }
     g.mines = [];
-    for (let i = 0; i < 10; i++) launch(g, (i - 4.5) * 0.9);
+    for (let i = 0; i < 10; i++) launch(g, (i - 4.5) * 0.9, 1.5);
     emit(g, 'blast');
   }
-  if (inp.fire && g.cool <= 0 && !g.ammo) { g.cool = 1.5; emit(g, 'empty'); }
-  if (inp.fire && g.cool <= 0 && g.ammo) {
-    g.cool = 0.32; g.ammo--;
-    const n = FORMS[g.form].missiles;
-    for (let i = 0; i < n; i++) {
-      launch(g, n === 1 ? (Math.floor(g.t * 3) % 2 ? 1 : -1) : i - (n - 1) / 2);
-    }
-    emit(g, 'fire');
+  if (inp.fire && g.cool <= 0) { const f = FORMS[g.form]; g.cool = GUN_EVERY; bolt(g, g.x, g.y, f.hit * g.k.gun, f.barrels); emit(g, 'gun', undefined, f.barrels); }
+  if (inp.missile && !g.cd.missile) {
+    g.cd.missile = every('missile');
+    if (g.ammo) { g.ammo--; launch(g, g.ammo % 2 ? 1 : -1, MISSILE_HIT); emit(g, 'fire'); } else emit(g, 'empty');
   }
+  stepBolts(g);
   for (const m of g.missiles) {
     m.life -= DT;
     let t: Thing | undefined = g.foes.find((f) => f.id === m.target) ?? g.mines.find((k) => k.id === m.target);
@@ -465,7 +471,7 @@ export function step(g: Sky, inp: Input) {
       const dx = t.x - m.x, dy = t.y - m.y, dzz = t.z - m.z, d = Math.hypot(dx, dy, dzz) || 1, v = 85;
       m.vx += ((dx / d) * v - m.vx) * 0.11; m.vy += ((dy / d) * v - m.vy) * 0.11; m.vz += ((dzz / d) * v - m.vz) * 0.11;
       const foe = g.foes.find((f) => f.id === m.target);
-      if (d < (foe ? FOES[foe.kind].r : 2.4)) { m.life = 0; damage(g, m.target, m); }
+      if (d < (foe ? FOES[foe.kind].r : 2.4)) { m.life = 0; damage(g, m.target, m, m.hit); }
     }
     m.x += m.vx * DT; m.y += m.vy * DT; m.z += m.vz * DT;
   }

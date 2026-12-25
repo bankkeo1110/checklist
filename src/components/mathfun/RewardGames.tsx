@@ -12,7 +12,7 @@ export default function RewardGames() {
       <Link href="/child/games/sky" className="card-comic-sm rounded-2xl bg-gradient-to-br from-[#3d5fc4] via-[#8b6cc4] to-[#f08a5d] p-4 text-white transition-all hover:-translate-y-0.5">
         <span className="block text-4xl">🛩️</span>
         <span className="block text-lg font-black">Phi công bầu trời <span className="rounded-full bg-[#FFD015] px-2 py-0.5 text-xs text-[#1a1a1a]">MỚI · 3D</span></span>
-        <span className="block text-sm font-semibold text-white/90">Máy bay biến hình 3 cấp, bắn tên lửa hạ rồng, thăm Ngân Hà.</span>
+        <span className="block text-sm font-semibold text-white/90">Máy bay biến hình 3 cấp, mỗi chặng 2 trùm, thăm Ngân Hà.</span>
       </Link>
     </div>
   );
