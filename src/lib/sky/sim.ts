@@ -11,7 +11,7 @@ export const MAX_HP = 5;
 export const START_AMMO = 7, CRATE = 3, MAX_AMMO = START_AMMO + CRATE;
 export const FOE_EVERY = 15;   // seconds of calm flying between two encounters
 export const FOE_STAY = 20;    // an undefeated foe gives up and leaves
-export const FORM_SEC = 60, BOOST_SEC = 7;
+export const BOOST_SEC = 7;
 /** Barrel roll: untouchable while it lasts. */
 export const ROLL_SEC = 0.55, ROLL_EVERY = 2.2;
 /** Somersault: a full loop, untouchable, that comes out firing. */
@@ -45,10 +45,14 @@ export const FORMS = [
   { name: 'Tối Thượng', emoji: '👑', speed: 1.36, barrels: 4, hit: 0.66 },
 ] as const;
 
-/** An upgrade stops the world while a ring of light rebuilds the plane; the new one bursts out at MORPH_BURST. */
-export const MORPH_SEC = 3, MORPH_BURST = 2.3;
-/** How far a plane can be upgraded on a level: twice at first, all the way from level 3. */
-export const topForm = (level: number) => (level < 2 ? 2 : 3);
+/** An upgrade stops the world while a ring of light rebuilds the plane; at MORPH_BURST light floods the screen and clears again. */
+export const MORPH_SEC = 3.4, MORPH_BURST = 2.2;
+/** Every level holds exactly two upgrade cores: one at take-off, one after the first boss. An upgrade lasts to the end. */
+export const CORES = 2;
+/** The upgrade each core brings: 1 then 2 on the first levels, 2 then 3 from level 3 on. */
+export const formAfter = (level: number, cores: number) => (level < 2 || !cores ? cores : cores + 1);
+export const topForm = (level: number) => formAfter(level, CORES);
+const midFight = (level: number) => LEVELS[level].fights.findIndex((f) => f.boss);
 
 export interface Planet { name: string; emoji: string; fact: string }
 export const PLANETS: Planet[] = [
@@ -93,7 +97,7 @@ const MOVES: Partial<Record<FoeKind, [calm: Move[], rage: Move[]]>> = {
   ace: [['burst', 'aim'], ['burst', 'fan', 'beam']],
   mother: [['ring', 'burst', 'beam'], ['cross', 'ring', 'fan', 'burst']],
 };
-/** Every calm stretch opens with an upgrade core; then these come round in order, a missed one again. */
+/** The gifts that come round in order between fights, a missed one again. */
 export const SPECIALS: ItemKind[] = ['boost', 'mom', 'dad', 'portal', 'heart'];
 /** Mom and Dad ride along this long, then parachute off until they are picked up again. */
 export const RIDE_SEC = 30;
@@ -115,7 +119,7 @@ export interface Shot extends Thing { from: FoeKind; vx: number; vy: number; vz:
 export interface Beam { id: number; up: boolean; at: number; t: number; from: FoeKind | 'bolt' | 'lava' }
 export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
 
-export type EvType = 'star' | 'boost' | 'form' | 'revert' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
+export type EvType = 'star' | 'boost' | 'form' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
   | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
@@ -125,7 +129,7 @@ export interface Sky {
   t: number; x: number; y: number; vx: number; vy: number; speed: number;
   hp: number; safe: number; ammo: number; cool: number;
   /** Index into FORMS. */
-  form: number; formT: number; morph: number; boost: number;
+  form: number; morph: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
   items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; bolts: Bolt[]; shots: Shot[]; beams: Beam[];
   calm: number; fight: { kind: FoeKind; name: string; boss: boolean; last: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
@@ -138,8 +142,8 @@ export interface Sky {
   win: number; done: boolean; toured: boolean;
   spaceFights: number; crateT: number;
   waveIn: number; specialT: number; special: number;
-  /** An upgrade core is owed: at take-off, after every fight, and again if it was missed. */
-  core: boolean;
+  /** Upgrade cores picked up on this level. */
+  cores: number;
   tour: { t: number; stops: number[]; passed: number } | null; visited: number[];
   /** Seconds each parent still rides along; 0 = not aboard. */
   mom: number; dad: number; momT: number; dadT: number;
@@ -148,13 +152,14 @@ export interface Sky {
 
 /** Three stars is neutral; one star more or less is felt but never decides a flight. */
 export function newSky(visited: number[] = [], p: { spd: number; turn: number; load: number } = { spd: 3, turn: 3, load: 3 }, level = 0, wave = 0): Sky {
+  const mid = midFight(level), cores = !wave ? 0 : wave <= mid + 1 ? 1 : CORES; // a saved flight has already flown through these
   return {
     k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, gun: 0.79 + p.load * 0.07 },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: START_AMMO, cool: 0,
-    form: 0, formT: 0, morph: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    form: formAfter(level, cores), morph: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], bolts: [], shots: [], beams: [],
     level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0 }, strikeT: 7, win: 0, done: false, toured: false,
-    calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, core: true,
+    calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, cores,
     tour: null, visited: [...visited], mom: 0, dad: 0, momT: MOM_EVERY, dadT: DAD_EVERY, lock: 0, over: false, ev: [], nextId: 1,
   };
 }
@@ -224,8 +229,8 @@ function take(g: Sky, it: Item) {
   else if (it.kind === 'heart') { g.hp = Math.min(MAX_HP, g.hp + 2); emit(g, 'heart', it); }
   else if (it.kind === 'mom' || it.kind === 'dad') { g[it.kind] = RIDE_SEC; if (it.kind === 'mom') g.momT = MOM_EVERY; else g.dadT = DAD_EVERY; emit(g, it.kind, it); }
   else if (it.kind === 'core') {
-    g.formT = FORM_SEC; g.core = false; g.specialT = 1;
-    if (g.form < topForm(g.level)) { g.form++; g.morph = MORPH_SEC; g.roll = g.loop = 0; emit(g, 'morph', it, g.form); } else emit(g, 'form', it, g.form);
+    g.form = formAfter(g.level, ++g.cores); g.specialT = 1;
+    g.morph = MORPH_SEC; g.roll = g.loop = 0; emit(g, 'morph', it, g.form);
   }
   else startTour(g);
 }
@@ -308,7 +313,7 @@ function stepFight(g: Sky) {
   const won = !g.foes.length;
   emit(g, won ? 'cleared' : 'escaped', undefined, FOE_ORDER.indexOf(f.kind));
   if (won) gain(g, 200);
-  g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 1; g.core = true;
+  g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 1;
   if (f.last) { g.win = WIN_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
   else if (!g.tour) g.wave++;
   if (f.boss && !f.last) { g.hp = Math.min(MAX_HP, g.hp + 2); gain(g, 500); emit(g, 'half'); }
@@ -406,7 +411,6 @@ export function step(g: Sky, inp: Input) {
   g.speed += (BASE_SPEED * FORMS[g.form].speed * g.k.speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
 
   g.safe = Math.max(0, g.safe - DT); g.boost = Math.max(0, g.boost - DT); g.cool -= DT;
-  if (g.form && (g.formT -= DT) <= 0) { g.form--; g.formT = g.form ? FORM_SEC : 0; emit(g, 'revert', undefined, g.form); }
 
   stepFight(g);
   stepTour(g);
@@ -417,7 +421,7 @@ export function step(g: Sky, inp: Input) {
   if ((g.waveIn -= dz) <= 0) spawnWave(g);
   // specials wait for calm sky, and only one is on its way at a time
   if (!g.fight && !g.tour && !g.win && !g.items.some((i) => i.kind !== 'star' && i.kind !== 'ammo') && (g.specialT -= DT) <= 0) {
-    if (g.core) { add(g, 'core', rnd(-6, 6), rnd(-2, 4), FAR); emit(g, 'core'); } else {
+    if (g.cores < (g.wave > midFight(g.level) ? CORES : 1)) { add(g, 'core', rnd(-6, 6), rnd(-2, 4), FAR); emit(g, 'core'); } else {
     const skip: Partial<Record<ItemKind, boolean>> = { mom: g.mom > 0, dad: g.dad > 0, portal: g.toured || LEVELS[g.level].space }; // aboard already; one trip a level
     while (skip[SPECIALS[g.special % SPECIALS.length]]) g.special++;
     add(g, SPECIALS[g.special % SPECIALS.length], rnd(-6, 6), rnd(-2, 4), FAR);

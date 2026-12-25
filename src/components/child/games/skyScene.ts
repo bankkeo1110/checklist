@@ -269,9 +269,24 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       gl_FragColor = vec4(c * 1.05 + .06, min(1., g * .7 + ${fill}) * k * step(r, 1.));
       #include <colorspace_fragment>
     }`;
+  // the finale: light pours out of the plane until it fills the screen, then opens from the middle on the new plane
+  const nova = new THREE.Mesh(veil.geometry, glowMat('varying vec2 q; void main(){ q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', `varying vec2 q; uniform float k, aspect; uniform vec2 mid; uniform vec3 c;
+    float ease(float x){ x = clamp(x, 0., 1.); return 1. - pow(1. - x, 3.); }
+    void main(){
+      vec2 d = (q - mid) * vec2(aspect, 1.); float r = length(d) / max(1., aspect * .75), a = atan(d.y, d.x);
+      float ray = pow(.5 + .5 * sin(a * 9. + k * .9) * sin(a * 5. - k * .6 + 1.), 2.) * .8 + .2 * pow(.5 + .5 * sin(a * 23. - k), 3.);
+      float front = ease(k / .42) * 3.6 - .25, hole = pow(clamp((k - .52) / .68, 0., 1.), 1.5) * 4.6;
+      float lit = smoothstep(front, front - .9, r - ray * 1.1 * smoothstep(0., .25, k));
+      float left = smoothstep(hole - 1.5, hole, r + ray * .55) * step(.001, hole) + step(hole, .001);
+      float rim = exp(-pow((r - hole + .55) * 2.4, 2.)) * step(.02, hole);
+      float wave = pow(.5 + .5 * sin(r * 11. - k * 26.), 5.) * smoothstep(.1, .5, r);
+      vec3 col = mix(vec3(1., .97, .88), c * .82 + .1, smoothstep(.05, 1.25, r - ray * .35)) + (ray * .1 + wave * .09) * (c + .4) + rim * .12;
+      gl_FragColor = vec4(col, clamp(lit * left, 0., 1.) * .97 * smoothstep(1.2, 1.02, k));
+      #include <colorspace_fragment>
+    }`, { depthTest: false, blending: THREE.NormalBlending }));
   const disc = new THREE.PlaneGeometry(11, 11), gate = new THREE.Mesh(disc, glowMat(uvVert, ringFrag('.1 * (1. - r)'))), floor = new THREE.Mesh(disc, glowMat(uvVert, ringFrag('0.')));
-  const stage = [veil, column, floor, gate]; // in drawing order, all but the gate behind the plane
-  stage.forEach((o, i) => { o.frustumCulled = false; o.visible = false; o.renderOrder = 20 + i + (o === gate ? 5 : 0); scene.add(o); });
+  const stage = [veil, column, floor, gate, nova]; // in drawing order: three behind the plane, the gate through it, the light around the new plane
+  stage.forEach((o, i) => { o.frustumCulled = false; o.visible = false; o.renderOrder = o === nova ? 22.5 : 20 + i + (o === gate ? 5 : 0); scene.add(o); });
   floor.rotation.x = -Math.PI / 2;
   const cutOld = new THREE.Plane(), cutNew = new THREE.Plane(); renderer.localClippingEnabled = true;
   /** Gives a plane private materials cut by `cut` and drawn over the dimmed world; returns the undo. */
@@ -336,7 +351,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'bye') { const o = buildItem(ev.n ? 'dad' : 'mom'), side = ev.n ? 1 : -1; o.position.set(ev.x + side * 1.6, ev.y + 1, -1); o.scale.setScalar(0.7); scene.add(o); leavers.push({ o, side, t: 0 }); }
       else if (ev.t === 'heart' || ev.t === 'mom' || ev.t === 'dad' || ev.t === 'care') spark(ev.x, ev.y, z, 26, '#ff7da0', 10, 0.9, 0.7);
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
-      else if (ev.t === 'form') { for (const c of ['#' + aura.getHexString(), '#ffffff']) { spark(g.x, g.y, 0, 70, c, 22, 1, 0.9); shock(g.x, g.y, 0, 8 + ev.n * 5, c); } shock(g.x, g.y, -2, 26, '#ffffff'); shake = 0.3 + ev.n * 0.15; flash = 0.3 + ev.n * 0.2; }
+      else if (ev.t === 'form') { for (const c of ['#' + aura.getHexString(), '#ffffff']) { spark(g.x, g.y, 0, 70, c, 22, 1, 0.9); shock(g.x, g.y, 0, 8 + ev.n * 5, c); } shock(g.x, g.y, -2, 26, '#ffffff'); shake = 0.2 + ev.n * 0.1; }
       else if (ev.t === 'gun') for (const s of [-1, 1]) spark(g.x + s * 2.4, g.y, -2, 1, '#ffe9a8', 2, 0.8, 0.1);
       else if (ev.t === 'ping') { spark(ev.x, ev.y, z, 3, '#ffd36b', 11, 0.6, 0.25); for (const [id, f] of foes) if (g.foes.some((x) => x.id === id && Math.hypot(x.x - ev.x, x.y - ev.y) < 8)) f.flash = Math.max(f.flash, 0.25); }
       else if (ev.t === 'half') { shock(0, 2, -34, 26, '#ffe2b0'); flash = 0.6; }
@@ -396,17 +411,17 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     const turn = g.loop > 0 ? (1 - g.loop / LOOP_SEC) * Math.PI * 2 : 0, lift = (1 - Math.cos(turn)) * 2.7 * loopUp; // the somersault
     p.position.y += lift; p.position.z -= Math.sin(turn) * 4; p.rotation.x += turn * loopUp;
     p.scale.setScalar((0.92 + g.form * 0.03) + Math.sin(pop * 3.14) * 0.5);
-    const at = MORPH_SEC - g.morph, near = still ? smooth(at / 0.45) * smooth(g.morph / 0.5) : 0; // how far into the light show, how close the camera is
+    const at = MORPH_SEC - g.morph, near = still ? smooth(at / 0.45) * smooth((MORPH_SEC - 0.1 - at) / 0.65) : 0; // how far into the light show, how close the camera is
     if (morph) {
-      const done = smooth((at - 0.55) / (MORPH_BURST - 0.55)), burst = Math.max(0, 1 - Math.abs(at - MORPH_BURST - 0.12) / 0.3), light = smooth(at / 0.4) * smooth((g.morph - 0.1) / 0.5);
-      p.rotation.set(p.rotation.x * (1 - near) + near * 0.22, p.rotation.y + smooth((at - 0.15) / 2.6) * Math.PI * 2, p.rotation.z * (1 - near));
+      const done = smooth((at - 0.55) / (MORPH_BURST - 0.55)), burst = Math.max(0, 1 - Math.abs(at - MORPH_BURST - 0.12) / 0.3), light = smooth(at / 0.4) * smooth((MORPH_BURST + 0.5 - at) / 0.12);
+      p.rotation.set(p.rotation.x * (1 - near) + near * 0.22, p.rotation.y + smooth((at - 0.15) / 2.45) * Math.PI * 2, p.rotation.z * (1 - near));
       p.scale.multiplyScalar(1 + near * 0.12 + burst * 0.2); p.updateMatrixWorld();
       morph.old.position.copy(p.position); morph.old.rotation.copy(p.rotation); morph.old.scale.copy(p.scale);
       gate.position.set(0, 0, morph.from + (morph.to - morph.from) * done).applyMatrix4(p.matrixWorld); gate.quaternion.copy(p.quaternion); gate.scale.setScalar(p.scale.x * (0.75 + 0.15 * Math.sin(at * 9)) + burst * 1.5);
       v3.set(0, 0, 1).applyQuaternion(p.quaternion); cutOld.setFromNormalAndCoplanarPoint(v3, gate.position); cutNew.copy(cutOld).negate();
       morph.old.visible = done < 1; column.position.copy(p.position); floor.position.copy(p.position); floor.position.y -= 2.4; floor.scale.setScalar(1.25 * smooth(at / 0.5));
-      v3.copy(p.position).project(cam); veil.material.uniforms.mid.value.set(v3.x, v3.y); veil.material.uniforms.aspect.value = cam.aspect;
-      for (const [o, k] of [[veil, near], [column, light], [floor, light * 0.7], [gate, smooth((at - 0.3) / 0.25) * smooth((MORPH_BURST + 0.25 - at) / 0.25)]] as const) { o.visible = k > 0.01; o.material.uniforms.k.value = k; o.material.uniforms.t.value = at; }
+      v3.copy(p.position).project(cam); for (const o of [veil, nova]) { o.material.uniforms.mid.value.set(v3.x, v3.y); o.material.uniforms.aspect.value = cam.aspect; }
+      for (const [o, k] of [[veil, light], [column, light], [floor, light * 0.7], [gate, smooth((at - 0.3) / 0.25) * smooth((MORPH_BURST + 0.25 - at) / 0.25)], [nova, at - MORPH_BURST]] as const) { o.visible = k > 0.01; o.material.uniforms.k.value = k; o.material.uniforms.t.value = at; }
       if (done > 0 && done < 1) { const a = rnd(0, 6.283); v3.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0).applyQuaternion(gate.quaternion).add(gate.position); spark(v3.x, v3.y, v3.z, 1, '#' + aura.getHexString(), 5, 0.4, 0.35); }
     }
     nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in

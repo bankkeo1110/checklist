@@ -1,7 +1,7 @@
 // Headless check for the sky game: `npx tsx scripts/check-sky.ts`
 // A clumsy child, a handy one, an expert and one who never touches the controls fly every level
 // for real, so the ten levels keep getting harder and none of them is a wall.
-import { BEAM_WARN, BOUND_X, DT, FOE_EVERY, FORM_SEC, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, step, topForm, tourStops, type EvType, type Sky } from '../src/lib/sky/sim';
+import { BEAM_WARN, BOUND_X, CORES, DT, FOE_EVERY, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, MORPH_SEC, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, step, topForm, tourStops, type EvType, type Sky } from '../src/lib/sky/sim';
 import { LEVELS } from '../src/lib/sky/levels';
 import { PLANES, STAT_TOTAL } from '../src/lib/sky/planes';
 
@@ -47,7 +47,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0]) {
 }
 function sane(g: Sky) {
   if (![g.x, g.y, g.speed, g.score].every(Number.isFinite) || Math.abs(g.x) > BOUND_X || g.y < MIN_Y || g.y > MAX_Y) throw new Error('plane left the sky');
-  if (g.hp > MAX_HP || g.ammo > MAX_AMMO || g.ammo < 0 || !Number.isInteger(g.ammo) || g.mom > RIDE_SEC || g.dad > RIDE_SEC || g.formT > FORM_SEC || g.power > POWER_MAX) throw new Error('gauge overflow');
+  if (g.hp > MAX_HP || g.ammo > MAX_AMMO || g.ammo < 0 || !Number.isInteger(g.ammo) || g.mom > RIDE_SEC || g.dad > RIDE_SEC || g.power > POWER_MAX) throw new Error('gauge overflow');
   if (g.items.length + g.mines.length + g.shots.length + g.missiles.length + g.bolts.length + g.beams.length > 220) throw new Error('objects are piling up');
   if (g.tour && g.mines.length) throw new Error('bombs on the galaxy trip');
   if (g.wave >= LEVELS[g.level].fights.length) throw new Error('flew past the boss');
@@ -60,7 +60,7 @@ for (const [name, p] of [['vụng', KID], ['khá', HANDY], ['giỏi', PRO]] as c
     const runs = Array.from({ length: RUNS }, () => fly(p, l)), won = runs.filter((r) => r.g.done);
     for (const r of runs) {
       Object.keys(r.n).forEach((k) => seen.add(k)); if (r.g.done) tiers[l].push(r.top);
-      if (r.g.done) check(r.n.rage === 2 && r.n.half === 1, `${lv.name}: a win must take two bosses`);
+      if (r.g.done) check(r.n.morph === CORES && r.n.rage === 2 && r.n.half === 1, `${lv.name}: a win must take two bosses and two cores`);
       check(r.g.done || r.g.over, `${lv.name}: a flight never ended`);
       for (const gap of r.gaps) check(gap > FOE_EVERY - 0.1 && gap < FOE_EVERY + 22, `a foe came after ${gap.toFixed(1)}s of calm`);
     }
@@ -73,23 +73,23 @@ check(wins['khá'][0] >= 0.9 && wins['khá'][9] <= 0.6, 'a handy child should fi
 check(wins['giỏi'].every((w) => w >= 0.6), 'an expert must be able to finish every level');
 check(avg(wins['khá'].slice(0, 3)) > avg(wins['khá'].slice(7)) + 0.1 && avg(wins['vụng'].slice(0, 3)) > avg(wins['vụng'].slice(7)) + 0.4, 'the campaign does not get harder');
 check(Array.from({ length: 10 }, () => fly(IDLE, 0)).every((r) => r.g.over), 'doing nothing must not win');
-for (const k of ['boost', 'heart', 'form', 'revert', 'gun', 'ping', 'half', 'fire', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap']) check(seen.has(k), `"${k}" never happens`);
+for (const k of ['boost', 'heart', 'form', 'gun', 'ping', 'half', 'fire', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap']) check(seen.has(k), `"${k}" never happens`);
 
 tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) === topForm(l), `level ${l + 1} can be won without reaching upgrade ${topForm(l)}`));
 
-{ // an upgrade freezes everything for three seconds, then the flight goes on
+{ // an upgrade freezes everything for MORPH_SEC, then the flight goes on
   const g = newSky([], PLANES[0], 0), idle = { dx: 1, dy: 0, missile: true };
   while (!g.morph && g.t < 60) step(g, { dx: 0, dy: 0 });
   const still = () => JSON.stringify([g.t, g.x, g.ammo, g.items, g.mines, g.shots]), was = still(); let n = 0;
   while (g.morph > 0) { step(g, idle); n++; check(still() === was, 'the world moved during a transformation'); }
   step(g, idle);
-  check(g.form === 1 && Math.abs(n / 60 - 3) < 0.05 && still() !== was, `the transformation took ${n / 60}s`);
+  check(g.form === 1 && Math.abs(n / 60 - MORPH_SEC) < 0.05 && still() !== was, `the transformation took ${n / 60}s`);
 }
 
 // a beam always leaves time to get out from under it
 check(BEAM_WARN * 19 * 0.79 > 1.8 * 3, 'a beam burns before a slow plane can leave');
 // landing between fights and coming back picks up at the same fight
-{ const g = newSky([], PLANES[0], 4, 2); check(g.wave === 2 && g.level === 4, 'a saved flight does not resume'); }
+{ const g = newSky([], PLANES[0], 4, 2); check(g.wave === 2 && g.level === 4 && g.form === 2 && newSky([], PLANES[0], 4, 4).form === 3, 'a saved flight does not resume'); }
 
 // Ten planes, all fair: no plane may be a trap for a clumsy child or a must-have.
 check(PLANES.length === 10 && new Set(PLANES.map((p) => p.id)).size === 10, 'the hangar needs ten different planes');

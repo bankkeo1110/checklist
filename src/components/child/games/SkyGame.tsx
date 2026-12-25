@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
 import { getCredit } from '@/lib/mathfun/footballCredit';
-import { BOOST_SEC, CRATE, DT, FOES, FOE_ORDER, FORMS, FORM_SEC, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, POWER_MAX, RIDE_SEC, SKILLS, STAR2_HITS, STAR3_HITS, START_AMMO, comboTimes, newSky, rating, step, topForm, type Ev, type SkillId, type Sky } from '@/lib/sky/sim';
+import { BOOST_SEC, CRATE, DT, FOES, FOE_ORDER, FORMS, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, POWER_MAX, RIDE_SEC, SKILLS, STAR2_HITS, STAR3_HITS, START_AMMO, comboTimes, formAfter, newSky, rating, step, topForm, type Ev, type SkillId, type Sky } from '@/lib/sky/sim';
 import { LEVELS } from '@/lib/sky/levels';
 import { PLANES, planeById } from '@/lib/sky/planes';
 import { planePhotos } from './skyPlanes';
@@ -12,7 +12,7 @@ import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './pl
 import { createSky } from './skyScene';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
-interface Hud { hp: number; ammo: number; score: number; form: number; formT: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd'] }
+interface Hud { hp: number; ammo: number; score: number; form: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd'] }
 interface Note { id: number; big: string; small?: string; sec: number }
 interface Result { score: number; stars: number; downed: number; best: boolean; crashed: boolean; planets: number[]; level: number; rating: number; hits: number }
 /** rate[i] = stars earned on level i (0 = not beaten); at = the fight to resume a half-flown level from. */
@@ -40,7 +40,7 @@ function loadProgress(pilot: string): Progress {
 const save = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* storage blocked */ } };
 
 const hudOf = (g: Sky): Hud => ({
-  hp: g.hp, ammo: g.ammo, score: g.score, form: g.form, formT: g.formT, boost: g.boost, mom: Math.ceil(g.mom), dad: Math.ceil(g.dad),
+  hp: g.hp, ammo: g.ammo, score: g.score, form: g.form, boost: g.boost, mom: Math.ceil(g.mom), dad: Math.ceil(g.dad),
   wave: g.wave, combo: comboTimes(g), power: g.power, cd: { ...g.cd },
   foe: g.fight ? { name: g.fight.name, emoji: FOES[g.fight.kind].emoji, pct: (g.foes.reduce((a, f) => a + f.hp, 0) / g.fight.maxHp) * 100 } : null,
 });
@@ -51,8 +51,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Bắn 2 nòng song song, mạnh hơn', 'Đại bác vai, thêm giáp và cánh · bắn 3 nòng', 'Cánh năng lượng, pháo điện từ · bắn 4 nòng'][e.n], sec: 2.8 };
     case 'morph': return { big: '✨ BIẾN HÌNH! ✨', small: '', sec: 0.9 };
-    case 'core': return { big: '🔷 LÕI BIẾN HÌNH TỚI RỒI!', small: g.form < topForm(g.level) ? `Bay vào cột sáng xanh để lên cấp ${g.form + 1}` : 'Nhặt để nạp đầy năng lượng', sec: 2.6 };
-    case 'revert': return { big: e.n ? `Hết năng lượng: còn cấp ${e.n}` : '🛩️ Trở lại nguyên bản', small: 'Nhặt lõi năng lượng xanh để lên cấp tiếp', sec: 2 };
+    case 'core': return { big: '🔷 LÕI BIẾN HÌNH TỚI RỒI!', small: `Bay vào cột sáng xanh để lên cấp ${formAfter(g.level, g.cores + 1)}`, sec: 2.6 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
     case 'mom': return { big: '👩 Mẹ lên máy bay!', small: `“Mẹ bay cùng ${who} nhé!” — mẹ đi cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây`, sec: 3.2 };
     case 'dad': return { big: '👨 Ba lên máy bay!', small: `“Để ba bắn phụ ${who}!” — ba đi cùng ${RIDE_SEC} giây, tự ngắm bắn thêm`, sec: 3.2 };
@@ -379,7 +378,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         <div className="grid grid-cols-1 gap-2 text-sm font-semibold text-gray-600 sm:grid-cols-2">
           {[
             ['🟠', 'Tăng tốc X2', `Nhanh gấp đôi, bất tử và nhân đôi điểm trong ${BOOST_SEC} giây.`],
-            ['🔷', 'Lõi biến hình', 'Có ngay khi cất cánh và sau mỗi đợt quái, trong cột sáng xanh. Chặng 1–2 lên tới cấp 2, từ chặng 3 lên tới cấp 3. Mỗi cấp giữ 60 giây.'],
+            ['🔷', 'Lõi biến hình', 'Mỗi chặng có đúng 2 lõi trong cột sáng xanh: một lõi lúc cất cánh, một lõi sau trùm giữa. Chặng 1–2 lên cấp 1 rồi cấp 2, từ chặng 3 lên cấp 2 rồi cấp 3, giữ tới hết chặng.'],
             ['🔫', 'Súng bắn thẳng', 'Tự bắn liên tục, đạn bay thẳng theo tâm ngắm, không bao giờ hết. Mỗi cấp biến hình thêm một nòng và mạnh hơn.'],
             ['🌌', 'Cổng Ngân Hà', 'Bay ra vũ trụ, mỗi chuyến ghé 4 hành tinh.'],
             ['👩', 'Đón mẹ', `Mẹ bay cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây.`],
@@ -423,7 +422,6 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
               <div className="mt-1.5 w-fit rounded-lg bg-[#1f2048]/60 px-2 py-1">
               <div className="text-sm font-black sm:text-base">{plane.emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
               <div className="text-sm font-black sm:text-base">🧑‍✈️ {pilot}{hud.mom > 0 && ` · 👩 ${hud.mom}s`}{hud.dad > 0 && ` · 👨 ${hud.dad}s`}</div>
-              {hud.form > 0 && <Bar pct={(hud.formT / FORM_SEC) * 100} color="#5ff2ff" />}
               </div>
               {hud.boost > 0 && <><div className="mt-1 text-sm font-black">⚡ X2</div><Bar pct={(hud.boost / BOOST_SEC) * 100} color="#ffb03d" /></>}
             </div>
