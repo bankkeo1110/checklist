@@ -14,6 +14,7 @@ const LINKS = [
   { href: "/phu-huynh/lich-su", label: "Lịch sử & Mục tiêu" },
   { href: "/phu-huynh/tong-ket", label: "Tổng kết điểm" },
   { href: "/phu-huynh/ma-pin", label: "Mã PIN" },
+  { href: "/phu-huynh/chan-trinh-duyet", label: "Chặn trình duyệt" },
 ];
 
 export default function ParentNav() {
