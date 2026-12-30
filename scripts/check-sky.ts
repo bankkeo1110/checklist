@@ -49,6 +49,7 @@ function sane(g: Sky) {
   if (![g.x, g.y, g.speed, g.score].every(Number.isFinite) || Math.abs(g.x) > BOUND_X || g.y < MIN_Y || g.y > MAX_Y) throw new Error('plane left the sky');
   if (g.hp > MAX_HP || g.ammo > MAX_AMMO || g.ammo < 0 || !Number.isInteger(g.ammo) || g.mom > RIDE_SEC || g.dad > RIDE_SEC || g.power > POWER_MAX) throw new Error('gauge overflow');
   if (g.items.length + g.mines.length + g.shots.length + g.missiles.length + g.bolts.length + g.beams.length > 220) throw new Error('objects are piling up');
+  if (!(g.way >= 0 && g.way <= 1) || (g.way === 1 && !g.win && !g.done)) throw new Error(`progress ${g.way}`);
   if (!ridesOf(g.terrain).includes(g.ride)) throw new Error(`a ${g.ride} on ${g.terrain}`);
   if (!g.shore && g.terrain !== terrainAt(g.level, g.wave)) throw new Error('the coast never came');
   if (g.tour && g.ride !== 'plane') throw new Error('driving through the galaxy');
@@ -63,6 +64,7 @@ for (const [name, p] of [['vụng', KID], ['khá', HANDY], ['giỏi', PRO]] as c
     const runs = Array.from({ length: RUNS }, () => fly(p, l)), won = runs.filter((r) => r.g.done);
     for (const r of runs) {
       Object.keys(r.n).forEach((k) => seen.add(k)); if (r.g.done) tiers[l].push(r.top);
+      if (r.g.done) check(r.n.finish === 1 && r.g.way === 1 && r.g.gate === 0, `${lv.name}: a win must fly through the gate`);
       if (r.g.done) check(r.n.morph === CORES && r.n.rage === 2 && r.n.half === 1, `${lv.name}: a win must take two bosses and two cores`);
       check(r.g.done || r.g.over, `${lv.name}: a flight never ended`);
       for (const gap of r.gaps) check(gap > FOE_EVERY - 0.1 && gap < FOE_EVERY + 22, `a foe came after ${gap.toFixed(1)}s of calm`);

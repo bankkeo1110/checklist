@@ -13,7 +13,7 @@ import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './pl
 import { createSky } from './skyScene';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
-interface Hud { hp: number; ammo: number; score: number; form: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd']; ride: Ride; next: Ride; tour: boolean }
+interface Hud { hp: number; ammo: number; score: number; form: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd']; ride: Ride; next: Ride; tour: boolean; way: number }
 interface Note { id: number; big: string; small?: string; sec: number }
 interface Result { score: number; stars: number; downed: number; best: boolean; crashed: boolean; planets: number[]; level: number; rating: number; hits: number }
 /** rate[i] = stars earned on level i (0 = not beaten); at = the fight to resume a half-flown level from. */
@@ -44,7 +44,7 @@ const save = (key: string, v: string) => { try { localStorage.setItem(key, v); }
 
 const hudOf = (g: Sky): Hud => ({
   hp: g.hp, ammo: g.ammo, score: g.score, form: g.form, boost: g.boost, mom: Math.ceil(g.mom), dad: Math.ceil(g.dad),
-  wave: g.wave, combo: comboTimes(g), power: g.power, cd: { ...g.cd }, ride: g.ride, next: nextRide(g), tour: !!g.tour,
+  wave: g.wave, combo: comboTimes(g), power: g.power, cd: { ...g.cd }, ride: g.ride, next: nextRide(g), tour: !!g.tour, way: Math.floor(g.way * 100),
   foe: g.fight ? { name: g.fight.name, emoji: FOES[g.fight.kind].emoji, pct: (g.foes.reduce((a, f) => a + f.hp, 0) / g.fight.maxHp) * 100 } : null,
 });
 
@@ -71,7 +71,8 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
     case 'rage': return { big: `🔥 ${(g.fight?.name ?? 'Trùm').toUpperCase()} NỔI GIẬN!`, small: 'Nó đánh nhanh hơn và có chiêu mới', sec: 2.4 };
     case 'power': return { big: '💥 TUYỆT CHIÊU SẴN SÀNG!', small: 'Bấm nút 💥 hoặc phím X', sec: 2 };
     case 'blast': return { big: '💥 MƯA TÊN LỬA!', sec: 1.4 };
-    case 'win': return { big: '🏆 HẠ TRÙM! QUA CHẶNG!', small: 'Bay một vòng ăn mừng nào', sec: 3.4 };
+    case 'win': return { big: '🏆 HẠ TRÙM CUỐI!', small: '🏁 Cổng đích ngay phía trước, lao qua nào!', sec: 2.9 };
+    case 'finish': return { big: '🏁 VỀ ĐÍCH! 🏁', small: `Hoàn thành chặng ${g.level + 1}: ${LEVELS[g.level].name}`, sec: 3.4 };
     case 'cleared': return { big: '🏅 HẠ GỤC! +200', small: `Đã đánh bại ${FOES[FOE_ORDER[e.n]].name}`, sec: 2.4 };
     case 'half': return { big: '🏅 HẠ TRÙM GIỮA! +2 ❤️', small: `Còn trùm cuối: ${LEVELS[g.level].boss.name}`, sec: 3 };
     case 'escaped': return { big: `${FOES[FOE_ORDER[e.n]].emoji} Kẻ địch bỏ chạy!`, small: 'Tâm ngắm chuyển vàng là bắn trúng đấy', sec: 2.4 };
@@ -81,7 +82,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
   star: sfx.coin, boost: sfx.power, morph: sfx.morph, shift: sfx.shift, ride: sfx.unleash, form: sfx.unleash, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
   foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile, gun: sfx.gun,
-  rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, loop: sfx.loop, shield: sfx.shield, zap: sfx.zap, block: sfx.post, burn: sfx.laser, win: () => { sfx.boom(); sfx.goal(); sfx.cheer(); },
+  rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, loop: sfx.loop, shield: sfx.shield, zap: sfx.zap, block: sfx.post, burn: sfx.laser, win: () => { sfx.boom(); sfx.alarm(); }, finish: () => { sfx.goal(); sfx.cheer(); sfx.unleash(); },
 };
 
 function Album({ seen }: { seen: number[] }) {
@@ -438,6 +439,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         <div className={`pointer-events-none absolute inset-0 text-white [text-shadow:0_2px_4px_rgba(20,15,50,.65)] ${touch ? 'p-2' : 'p-3'}`}>
           <div className="flex items-start justify-between gap-2">
             <div>
+              <Way pct={hud.way} fights={lv.fights} emoji={hud.ride === 'plane' ? plane.emoji : RIDES[hud.ride].emoji} small={touch} />
               <div className={`leading-none ${touch ? 'text-sm' : 'text-lg sm:text-2xl'}`} role="img" aria-label={`Còn ${hud.hp} trên ${MAX_HP} tim`}>{'❤️'.repeat(Math.max(0, hud.hp))}<span className="opacity-35 grayscale">{'❤️'.repeat(MAX_HP - Math.max(0, hud.hp))}</span></div>
               <div className="mt-1.5 w-fit rounded-lg bg-[#1f2048]/60 px-2 py-1">
               <div className={`font-black ${touch ? 'text-[11px] leading-tight' : 'text-sm sm:text-base'}`}>{hud.ride === 'plane' ? plane.emoji : RIDES[hud.ride].emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
@@ -447,9 +449,6 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
             </div>
             <div className="text-right">
               <div className={`font-black tabular-nums ${touch ? 'text-lg leading-none' : 'text-2xl sm:text-4xl'}`}>{hud.score.toLocaleString('vi-VN')}{hud.combo > 1 && <span className={`ml-2 text-[#ffd23f] ${touch ? 'text-sm' : 'text-lg sm:text-2xl'}`}>x{hud.combo}</span>}</div>
-              <div className="mb-1 mt-0.5 flex items-center justify-end gap-1" role="img" aria-label={`Đợt ${Math.min(hud.wave + 1, lv.fights.length)} trên ${lv.fights.length}`}>
-                {lv.fights.map((f, i) => f.boss ? <span key={i} className={`text-sm leading-none ${i < hud.wave ? 'opacity-40' : ''}`}>{FOES[f.kind].emoji}</span> : <i key={i} className={`h-2.5 w-2.5 rounded-full border border-white ${i < hud.wave ? 'bg-[#ffd23f]' : 'bg-black/30'}`} />)}
-              </div>
               <div className={`ml-auto w-fit rounded-lg px-2 py-0.5 font-black tabular-nums ${touch ? 'text-xs' : 'text-base sm:text-xl'} ${hud.ammo > 2 ? 'bg-[#1f2048]/60' : 'bg-[#d62418]'}`} aria-label={`Còn ${hud.ammo} tên lửa tầm nhiệt`}>
                 🚀 {hud.ammo}/{MAX_AMMO}
               </div>
@@ -549,6 +548,20 @@ function NoteCard({ note, small = false }: { note: Note; small?: boolean }) {
     <div role="status" className={`w-fit bg-[#1f2048]/75 text-center motion-safe:animate-[sky-pop_.25s_ease-out] ${small ? 'max-w-[92%] rounded-lg px-2.5 py-1 leading-tight landscape:max-w-[46%]' : 'max-w-[88%] rounded-2xl px-5 py-2.5'}`}>
       <p className={`font-black ${small ? 'text-xs' : 'text-lg sm:text-2xl'}`}>{note.big}</p>
       {note.small && <p className={`font-bold ${small ? 'text-[11px]' : 'text-sm sm:text-base'}`}>{note.small}</p>}
+    </div>
+  );
+}
+
+/** How much of the level is flown: the plane on its way past two bosses to the flag. */
+function Way({ pct, fights, emoji, small }: { pct: number; fights: { kind: keyof typeof FOES; boss?: unknown }[]; emoji: string; small: boolean }) {
+  return (
+    <div role="progressbar" aria-label="Tiến độ chặng" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className={`flex items-center gap-1 font-black tabular-nums ${small ? 'mb-1 text-[11px]' : 'mb-2 text-sm'}`}>
+      <div className={`relative rounded-full border border-white bg-black/40 ${small ? 'h-2 w-24' : 'h-3 w-44'}`}>
+        <div className="h-full rounded-full bg-[#3ddc84] transition-[width] duration-300" style={{ width: `${pct}%` }} />
+        {fights.map((f, i) => f.boss ? <span key={i} className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 leading-none ${pct >= ((i + 1) / fights.length) * 96 ? 'opacity-40 grayscale' : ''}`} style={{ left: `${((i + 0.5) / fights.length) * 96}%` }}>{FOES[f.kind].emoji}</span> : null)}
+        <span className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 leading-none transition-[left] duration-300 ${small ? 'text-sm' : 'text-lg'}`} style={{ left: `${pct}%` }}>{emoji}</span>
+      </div>
+      <span className="ml-1 leading-none">🏁 {pct}%</span>
     </div>
   );
 }

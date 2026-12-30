@@ -366,6 +366,32 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
   }
 
+  // ── the finish: a gate from the ground up, then fireworks and paper ──
+  const gateway = new THREE.Group(); gateway.visible = false; scene.add(gateway);
+  {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d')!;
+    for (let i = 0; i < 32; i++) for (let j = 0; j < 5; j++) { x.fillStyle = (i + j) % 2 ? '#10131f' : '#ffffff'; x.fillRect(i * 32, j * 32, 32, 32); }
+    x.fillStyle = '#e0321f'; x.fillRect(272, 10, 480, 140); x.fillStyle = '#ffffff'; x.font = '900 104px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VỀ ĐÍCH', 512, 86);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(36, 5.6), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false })); banner.position.y = 14; gateway.add(banner);
+    const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffc83d').multiplyScalar(1.5), fog: false }), steel = new THREE.MeshStandardMaterial({ color: '#39415a', roughness: 0.4, metalness: 0.6 });
+    for (const s of [-1, 1]) {
+      const post = new THREE.Mesh(slab, steel); post.position.set(s * 18.6, 5, 0); post.scale.set(1.8, 23, 1.8); gateway.add(post);
+      for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(slab, gold); b.position.set(s * 18.6, -4 + i * 3.6, 0); b.scale.set(2.1, 0.4, 2.1); gateway.add(b); }
+    }
+    for (const y of [10.9, 17.1]) { const b = new THREE.Mesh(slab, gold); b.position.y = y; b.scale.set(38, 0.3, 0.5); gateway.add(b); }
+  }
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(35.4, 17), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { t: u.time },
+    vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'varying vec2 q; uniform float t; void main(){ float s = pow(.5 + .5 * sin(q.x * 40. + sin(q.y * 6. - t * 3.)), 6.); gl_FragColor = vec4(1., .78, .3, (.1 + s * .35) * smoothstep(0., .25, q.y)); }',
+  }));
+  curtain.position.y = 2.4; gateway.add(curtain);
+  const PAPERS = 170, papers = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.34, 0.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }), PAPERS), sheet = new THREE.Object3D();
+  const paper = Array.from({ length: PAPERS }, (_, i) => { papers.setColorAt(i, new THREE.Color(['#ff4d5e', '#ffd23f', '#3ddc84', '#3aa8ff', '#c06bff', '#ffffff'][i % 6])); return { x: rnd(-13, 13), y: rnd(2, 26), z: rnd(-14, 4), v: rnd(3, 6.5), s: rnd(2, 7) }; });
+  papers.frustumCulled = false; papers.visible = false; scene.add(papers);
+  let finished = 0, nextRocket = 0;
+
   let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0, loopUp = 1, lookY = 1.2, coast = 1e5;
   const camPos = new THREE.Vector3(0, 3, 11), look = new THREE.Vector3();
 
@@ -396,6 +422,10 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       else if (ev.t === 'boost') { spark(ev.x, ev.y, z, 34, '#ffb03d', 16, 1, 0.7); shake = 0.25; }
       else if (ev.t === 'form') { for (const c of ['#' + aura.getHexString(), '#ffffff']) { spark(g.x, g.y, 0, 70, c, 22, 1, 0.9); shock(g.x, g.y, 0, 8 + ev.n * 5, c); } shock(g.x, g.y, -2, 26, '#ffffff'); shake = 0.2 + ev.n * 0.1; }
       else if (ev.t === 'ride') { for (const c of ['#' + aura.getHexString(), '#ffffff']) { spark(g.x, g.y + 0.5, 0, 45, c, 18, 0.9, 0.7); shock(g.x, g.y, 0, 11, c); } shake = 0.25; }
+      else if (ev.t === 'finish') {
+        finished = 0.001; flash = 1; shake = 0.7;
+        for (const [i, c] of ['#ffffff', '#ffd23f', '#ff8a3d', '#7fe9ff'].entries()) { shock(g.x, g.y, -i * 5, 16 + i * 9, c); spark(g.x, g.y, -4, 45, c, 30, 1.5, 1); }
+      }
       else if (ev.t === 'gun') for (const s of [-1, 1]) spark(g.x + s * 2.4, g.y + (g.ride === 'robot' ? 1.4 : 0), -2, 1, '#ffe9a8', 2, 0.8, 0.1);
       else if (ev.t === 'ping') { spark(ev.x, ev.y, z, 3, '#ffd36b', 11, 0.6, 0.25); for (const [id, f] of foes) if (g.foes.some((x) => x.id === id && Math.hypot(x.x - ev.x, x.y - ev.y) < 8)) f.flash = Math.max(f.flash, 0.25); }
       else if (ev.t === 'half') { shock(0, 2, -34, 26, '#ffe2b0'); flash = 0.6; }
@@ -472,6 +502,17 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       v3.copy(p.position).project(cam); for (const o of [veil, nova]) { o.material.uniforms.mid.value.set(v3.x, v3.y); o.material.uniforms.aspect.value = cam.aspect; }
       for (const [o, k] of [[veil, light], [column, light], [floor, light * 0.7], [gate, smooth((at - 0.3) / 0.25) * smooth((MORPH_BURST + 0.25 - at) / 0.25)], [nova, at - MORPH_BURST]] as const) { o.visible = k > 0.01; o.material.uniforms.k.value = k; o.material.uniforms.t.value = at; }
       if (done > 0 && done < 1) { const a = rnd(0, 6.283); v3.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0).applyQuaternion(gate.quaternion).add(gate.position); spark(v3.x, v3.y, v3.z, 1, '#' + aura.getHexString(), 5, 0.4, 0.35); }
+    }
+    if (g.gate) { gateway.visible = true; gateway.position.z = -g.gate; } else if (gateway.visible && (gateway.position.z += g.speed * dt) > 30) gateway.visible = false;
+    if (finished) { // a victory roll under fireworks and falling paper
+      finished += dt; const spin = smooth(finished / 1.3) * Math.PI * 4; if (low) p.rotation.y += spin; else p.rotation.z += spin;
+      if ((nextRocket -= dt) <= 0) {
+        nextRocket = 0.26; const x = g.x + rnd(-20, 20), y = rnd(5, 17), far = -rnd(24, 44), c = ['#ffd23f', '#ff5a6e', '#7fe9ff', '#8dff9a', '#d59bff'][Math.floor(rnd(0, 5))];
+        spark(x, y, far, 60, c, 17, 1.7, 1.2); spark(x, y, far, 14, '#ffffff', 8, 2, 0.5); shock(x, y, far, 7, c);
+      }
+      papers.visible = true;
+      paper.forEach((f, i) => { f.y -= f.v * dt; if (f.y < -7) f.y += 26; sheet.position.set(g.x + f.x + Math.sin(finished * 2 + i) * 0.7, f.y, f.z); sheet.rotation.set(finished * f.s, finished * f.s * 0.7, i); sheet.updateMatrix(); papers.setMatrixAt(i, sheet.matrix); });
+      papers.instanceMatrix.needsUpdate = true;
     }
     if (low && !landed && g.y < MIN_Y + 0.4 && !still) { landed = true; shock(g.x, GROUND_Y + 0.4, 0, 7, onLand ? '#ffe2b0' : '#e8fbff'); spark(g.x, GROUND_Y + 0.3, 0, 40, onLand ? '#d8c4a8' : '#f2fdff', 13, 1.5, 0.7); shake = 0.45; }
     if (low && landed && !still && !lift) for (const s of [-1, 1]) { // wake, or dust and sparks off the tyres

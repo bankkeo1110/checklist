@@ -34,7 +34,8 @@ const every = (id: SkillId) => SKILLS.find((s) => s.id === id)!.every;
 export const POWER_MAX = 100;
 /** A beam or pillar glows for BEAM_WARN before it burns. */
 export const BEAM_WARN = 1.1, BEAM_BURN = 0.55;
-const WIN_SEC = 3.6;
+/** The last boss gone, the finish gate comes in GATE_SEC; behind it there is WIN_SEC to celebrate. */
+const GATE_SEC = 3.2, WIN_SEC = 3.6;
 export const FAR = 170;
 const BASE_SPEED = 34, STEER = 19;
 
@@ -137,7 +138,7 @@ export interface Beam { id: number; up: boolean; at: number; t: number; from: Fo
 export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean; shift?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride' | 'shore';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'finish' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride' | 'shore';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -160,6 +161,8 @@ export interface Sky {
   combo: number; power: number; roll: number; loop: number; shield: number; cd: Record<Exclude<SkillId, 'blast'>, number>; strikeT: number;
   /** Counts down the lap of honour once the boss is beaten. */
   win: number; done: boolean; toured: boolean;
+  /** Distance to the finish gate once the last boss is down (0 = none, or behind us), and how much of the level is flown, 0 to 1. */
+  gate: number; way: number;
   spaceFights: number; crateT: number;
   waveIn: number; specialT: number; special: number;
   /** Upgrade cores picked up on this level. */
@@ -178,7 +181,7 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: START_AMMO, cool: 0,
     form: formAfter(level, cores), morph: 0, morphRate: 1, ride: 'plane', terrain: terrainAt(level, wave), shore: 0, wheels: 'car', boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], bolts: [], shots: [], beams: [],
-    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0, shift: 0 }, strikeT: 7, win: 0, done: false, toured: false,
+    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0, shift: 0 }, strikeT: 7, win: 0, done: false, toured: false, gate: 0, way: wave / LEVELS[level].fights.length * TO_GATE,
     calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, cores,
     tour: null, visited: [...visited], mom: 0, dad: 0, momT: MOM_EVERY, dadT: DAD_EVERY, lock: 0, over: false, ev: [], nextId: 1,
   };
@@ -334,7 +337,7 @@ function stepFight(g: Sky) {
   emit(g, won ? 'cleared' : 'escaped', undefined, FOE_ORDER.indexOf(f.kind));
   if (won) gain(g, 200);
   g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 1;
-  if (f.last) { g.win = WIN_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
+  if (f.last) { g.win = WIN_SEC; g.gate = g.speed * GATE_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
   else if (!g.tour) { g.wave++; if (terrainAt(g.level, g.wave) !== g.terrain) g.shore = SHORE; }
   if (f.boss && !f.last) { g.hp = Math.min(MAX_HP, g.hp + 2); gain(g, 500); emit(g, 'half'); }
 }
@@ -424,6 +427,16 @@ function stepTricks(g: Sky, inp: Input) {
   }
 }
 
+/** The share of the level that ends with the last boss; the rest is the way to the gate. */
+const TO_GATE = 0.96;
+/** Half of every leg is the calm before a fight, half the fight itself. */
+function wayFlown(g: Sky): number {
+  if (g.win) return TO_GATE;
+  if (g.tour) return 0; // a trip to the stars is not on the way
+  const leg = g.fight ? 1 - g.foes.reduce((a, f) => a + f.hp, 0) / g.fight.maxHp / 2 : (1 - Math.min(1, g.calm / FOE_EVERY)) / 2;
+  return ((g.wave + leg) / LEVELS[g.level].fights.length) * TO_GATE;
+}
+
 export function step(g: Sky, inp: Input) {
   g.ev = [];
   if (g.over || g.done) return;
@@ -434,7 +447,7 @@ export function step(g: Sky, inp: Input) {
     return;
   }
   g.t += DT;
-  if (g.win && (g.win -= DT) <= 0) { g.win = 0; g.done = true; return; }
+  if (g.win && !g.gate && (g.win -= DT) <= 0) { g.win = 0; g.done = true; return; }
 
   if (inp.shift && !g.cd.shift && !g.tour && !g.win) {
     reshape(g, nextRide(g)); g.cd.shift = every('shift');
@@ -457,6 +470,8 @@ export function step(g: Sky, inp: Input) {
   if (g.over) return;
 
   const dz = g.speed * DT;
+  if (g.gate && (g.gate -= dz) <= 0) { g.gate = 0; g.way = 1; emit(g, 'finish'); }
+  g.way = Math.max(g.way, wayFlown(g));
   if (g.shore && (g.shore -= dz) <= 0) { // a boat grows wheels on the beach, a car a keel
     g.shore = 0; g.terrain = g.terrain === 'water' ? 'land' : 'water';
     if (g.ride !== 'plane') reshape(g, g.terrain === 'water' ? 'boat' : g.wheels); else emit(g, 'shore');
