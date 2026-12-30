@@ -5,43 +5,43 @@ import { ball, box, buildAviator, cone, geo, loft, mat, metal, part, ring, setRe
 
 export interface Plane { root: THREE.Group; flames: THREE.Mesh[]; /** rotors, reactors, plumes */ move?: (t: number) => void }
 
-const HALF = Math.PI / 2, DARK = '#171b28';
-const both = (f: (s: 1 | -1) => void) => { f(1); f(-1); };
+export const HALF = Math.PI / 2, DARK = '#171b28';
+export const both = (f: (s: 1 | -1) => void) => { f(1); f(-1); };
 
 /** Fuselage from [z, half width, half height, y] sections, with a fighter's sharp side edge. */
-function hull(to: THREE.Object3D, key: string, secs: [number, number, number, number?][], m: THREE.Material, p: V3 = [0, 0, 0]) {
+export function hull(to: THREE.Object3D, key: string, secs: [number, number, number, number?][], m: THREE.Material, p: V3 = [0, 0, 0]) {
   const o = [[0, 1], [0.5, 0.74], [1, 0.02], [0.6, -0.62], [0, -0.78], [-0.6, -0.62], [-1, 0.02], [-0.5, 0.74]];
   return part(to, loft(key, () => secs.map(([z, w, h, y = 0]) => o.map(([a, b]): V3 => [a * w, y + b * h, z]))), m, p);
 }
 type Sec = [x: number, y: number, front: number, back: number, thick: number];
 /** A blade with a diamond profile, built outwards along x: wings, fins, spikes. */
-const blade = (key: string, secs: Sec[]) => loft(key, () => secs.map(([x, y, a, b, t]): V3[] => [[x, y, a], [x, y + t, a + (b - a) * 0.45], [x, y, b], [x, y - t, a + (b - a) * 0.45]]));
+export const blade = (key: string, secs: Sec[]) => loft(key, () => secs.map(([x, y, a, b, t]): V3[] => [[x, y, a], [x, y + t, a + (b - a) * 0.45], [x, y, b], [x, y - t, a + (b - a) * 0.45]]));
 /** The same blade on both sides; `tilt` lifts it, HALF stands it upright. */
-function pair(to: THREE.Object3D, key: string, secs: Sec[], m: THREE.Material, p: V3 = [0, 0, 0], tilt = 0, k = 1) {
+export function pair(to: THREE.Object3D, key: string, secs: Sec[], m: THREE.Material, p: V3 = [0, 0, 0], tilt = 0, k = 1) {
   const g = blade(key, secs);
   both((s) => { const o = part(to, g, m, [s * p[0], p[1], p[2]], k, [0, 0, s * tilt]); o.scale.x *= s; });
 }
 const upright = (to: THREE.Object3D, key: string, secs: Sec[], m: THREE.Material, p: V3) => part(to, blade(key, secs), m, p, 1, [0, 0, HALF]);
-const bar = (to: THREE.Object3D, color: string, p: V3, s: V3, r: V3 = [0, 0, 0], glow = 1.3) => part(to, box(), mat(color, glow), p, s, r);
+export const bar = (to: THREE.Object3D, color: string, p: V3, s: V3, r: V3 = [0, 0, 0], glow = 1.3) => part(to, box(), mat(color, glow), p, s, r);
 
 function missile(to: THREE.Object3D, x: number, y: number, z: number, tip: string, len = 1.3) {
   part(to, tube(), mat('#d9dee6'), [x, y, z], [0.1, len, 0.1], [HALF, 0, 0]);
   part(to, cone(), mat(tip, 0.3), [x, y, z - len / 2 - 0.14], [0.1, 0.28, 0.1], [-HALF, 0, 0]);
   for (const r of [0.78, -0.78]) part(to, box(), mat(DARK), [x, y, z + len / 2 - 0.12], [0.46, 0.03, 0.2], [0, 0, r]);
 }
-function gun(to: THREE.Object3D, x: number, y: number, z: number, len: number, glow: string, r = 0.07) {
+export function gun(to: THREE.Object3D, x: number, y: number, z: number, len: number, glow: string, r = 0.07) {
   part(to, tube(), metal(DARK), [x, y, z], [r, len, r], [HALF, 0, 0]);
   part(to, tube(), mat(glow, 1.4), [x, y, z - len / 2], [r * 1.3, 0.1, r * 1.3], [HALF, 0, 0]);
 }
 /** Tinted canopy with the pilot's helmet inside. */
-function cockpit(to: THREE.Object3D, y: number, z: number, tint = '#5fd4ff', k = 1) {
+export function cockpit(to: THREE.Object3D, y: number, z: number, tint = '#5fd4ff', k = 1) {
   const g = buildAviator('pilot'); g.name = 'pilot'; g.position.set(0, y - 0.06 * k, z); g.scale.setScalar(0.6 * k); to.add(g);
   const glass = new THREE.MeshStandardMaterial({ color: tint, metalness: 0.2, roughness: 0.08, transparent: true, opacity: 0.36, side: THREE.DoubleSide, flatShading: true, depthWrite: false });
   const c = hull(to, 'canopy', [[-1.25, 0.04, 0.03, -0.02], [-0.65, 0.33, 0.36], [0, 0.42, 0.6], [0.5, 0.36, 0.5], [1, 0.1, 0.12]], glass, [0, y - 0.08, z]); c.scale.setScalar(k);
 }
 type Flame = (x: number, y: number, z: number, r: number, k: number, color: string) => void;
 /** Heavy nozzle with a hot core; the flame grows on boost. */
-function engine(to: THREE.Object3D, flame: Flame, x: number, y: number, z: number, r: number, color: string, k = 0.5) {
+export function engine(to: THREE.Object3D, flame: Flame, x: number, y: number, z: number, r: number, color: string, k = 0.5) {
   part(to, geo('nozzle', () => new THREE.CylinderGeometry(0.82, 1, 1, 10, 1, true)), metal('#3a3f4e'), [x, y, z - r * 0.5], [r * 1.18, r * 1.5, r * 1.18], [HALF, 0, 0]);
   part(to, ring(0.12), metal(DARK), [x, y, z + r * 0.2], r);
   flame(x, y, z, r * 0.8, k, color);
@@ -240,13 +240,14 @@ const BUILD: Record<string, Build> = {
 };
 
 /** Where the upgrades bolt on, and the shape of the energy wings that only the last one grows. */
-interface Kit {
+export interface Kit {
   /** Wing hardpoint near the tip. */ wing: V3;
   /** Muzzle beside the nose. */ nose: V3;
   /** Height of the spine and z of the tail. */ top: number; back: number;
+  /** Middle of the railgun; under the keel when left out. */ rail?: V3;
   energy: { secs: Sec[]; tilts: number[] };
 }
-const KIT: Record<string, Kit> = {
+export const KIT: Record<string, Kit> = {
   'chim-ung': { wing: [2.6, -0.1, 0.9], nose: [0.46, -0.06, -1.5], top: 0.42, back: 2.05, energy: { secs: [[0, 0, -0.3, 0.6, 0.05], [2.6, 0.2, 0.9, 1.5, 0.03], [4.4, 0.5, 2.3, 2.4, 0.01]], tilts: [0.35, 0.7, 1.05] } },
   'ong-bap-cay': { wing: [2.4, 0.82, 0.55], nose: [0.56, -0.12, -1.3], top: 0.5, back: 1.75, energy: { secs: [[0, 0, -0.2, 0.3, 0.05], [1.6, 0.1, -0.6, 1, 0.04], [3.6, 0.2, -0.2, 1.4, 0.03], [4.5, 0.25, 0.6, 0.9, 0.01]], tilts: [0.62, 0.2, -0.3] } },
   'ca-map-thep': { wing: [2.7, -0.16, 0.7], nose: [0.86, 0.12, -1.1], top: 0.55, back: 1.9, energy: { secs: [[0, 0, -0.7, 0.9, 0.06], [1.8, 0.2, 0.5, 1.5, 0.04], [3.2, 0.4, 2.2, 2.4, 0.01]], tilts: [0.75, 0.2, -0.65] } },
@@ -261,8 +262,8 @@ const KIT: Record<string, Kit> = {
 const GOLD = '#f0b63a';
 
 /** Bolts tier 1–3 onto a finished plane. Returns what moves. */
-function upgrade(root: THREE.Group, c: PlaneDef, tier: number, flame: Flame): (t: number) => void {
-  const k = KIT[c.id], [wx, wy, wz] = k.wing, main = metal(c.main), dark = metal('#2a3044'), gold = metal(GOLD), spin: THREE.Object3D[] = [], waves: THREE.Object3D[] = [];
+export function upgrade(root: THREE.Group, c: PlaneDef, tier: number, flame: Flame, k: Kit = KIT[c.id]): (t: number) => void {
+  const [wx, wy, wz] = k.wing, main = metal(c.main), dark = metal('#2a3044'), gold = metal(GOLD), spin: THREE.Object3D[] = [], waves: THREE.Object3D[] = [];
   // 1 · firepower: rotary cannons beside the nose, missile racks, lit wing tips
   both((s) => {
     const gat = new THREE.Group(); gat.position.set(s * k.nose[0], k.nose[1], k.nose[2]); root.add(gat); spin.push(gat);
@@ -298,9 +299,10 @@ function upgrade(root: THREE.Group, c: PlaneDef, tier: number, flame: Flame): (t
       const w = new THREE.Group(); w.position.set(s * 0.75, k.top * 0.4, 0.95 + i * 0.22); w.userData = { s, tilt, i }; root.add(w); waves.push(w);
       part(w, g, light, [0, 0, 0], 0.98 - i * 0.12).scale.x *= s;
     }));
-    both((s) => { part(root, box(), dark, [s * 0.17, -0.78, -0.9], [0.13, 0.22, 4.2]); part(root, box(), gold, [s * 0.17, -0.78, -2.95], [0.18, 0.28, 0.22]); });
-    bar(root, c.accent, [0, -0.78, -0.95], [0.12, 0.1, 4], [0, 0, 0], 2.2);
-    hull(root, 'kit-rail', [[-0.7, 0.24, 0.2], [0.5, 0.36, 0.26], [1.3, 0.16, 0.14]], main, [0, -0.72, 0.6]);
+    const [rx, ry, rz] = k.rail ?? [0, -0.78, 0];
+    both((s) => { part(root, box(), dark, [rx + s * 0.17, ry, rz - 0.9], [0.13, 0.22, 4.2]); part(root, box(), gold, [rx + s * 0.17, ry, rz - 2.95], [0.18, 0.28, 0.22]); });
+    bar(root, c.accent, [rx, ry, rz - 0.95], [0.12, 0.1, 4], [0, 0, 0], 2.2);
+    hull(root, 'kit-rail', [[-0.7, 0.24, 0.2], [0.5, 0.36, 0.26], [1.3, 0.16, 0.14]], main, [rx, ry + 0.06, rz + 0.6]);
     const halo = new THREE.Group(); halo.position.set(0, k.top * 0.5, k.back - 0.35); halo.name = 'halo'; root.add(halo);
     part(halo, ring(0.05), metal(GOLD), [0, 0, 0], 1.75); part(halo, ring(0.028), mat(c.accent, 2.2), [0, 0, 0.05], 1.58);
     for (let i = 0; i < 8; i++) { const a = i * 0.785; part(halo, cone(), i % 2 ? gold : mat(c.accent, 1.8), [Math.cos(a) * 1.95, Math.sin(a) * 1.95, 0], [0.1, i % 2 ? 0.7 : 0.4, 0.1], [0, 0, a - HALF]); }
@@ -310,13 +312,17 @@ function upgrade(root: THREE.Group, c: PlaneDef, tier: number, flame: Flame): (t
 }
 
 /** tier 0 is the plane as it leaves the hangar; 1–3 are its transformations. */
-export function buildPlane(tier: number, c: PlaneDef = PLANES[0]): Plane {
-  const root = new THREE.Group(), flames: THREE.Mesh[] = [];
-  const flame: Flame = (x, y, z, r, k, color) => {
+/** Adds engine flames to `root` and lists them, so boost can stretch them. */
+export function flamer(root: THREE.Group, flames: THREE.Mesh[]): Flame {
+  return (x, y, z, r, k, color) => {
     const f = part(root, geo('flame', () => { const g = new THREE.ConeGeometry(1, 1, 14, 1, true); g.translate(0, 0.5, 0); return g; }), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }), [x, y, z], [r, 2 * k, r], [HALF, 0, 0]);
     f.userData.k = k; flames.push(f);
     part(root, ball(), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), [x, y, z], r * 0.62);
   };
+}
+
+export function buildPlane(tier: number, c: PlaneDef = PLANES[0]): Plane {
+  const root = new THREE.Group(), flames: THREE.Mesh[] = [], flame = flamer(root, flames);
   const base = BUILD[c.id](root, c, flame), extra = tier ? upgrade(root, c, tier, flame) : null;
   const [wx, wy, wz] = KIT[c.id].wing, lamps = [['#ff2a2a', -1], ['#2aff6a', 1]].map(([col, s]) => part(root, ball(), mat(col as string, 2.4), [(s as number) * wx, wy + 0.06, wz], 0.07));
   return { root, flames, move: (t) => { base?.(t); extra?.(t); for (const l of lamps) l.visible = t % 1.1 < 0.6; } };
@@ -345,7 +351,7 @@ export function reflections(r: THREE.WebGLRenderer, top: string, low: string, gr
 }
 
 /** Hangar pictures, shot with a throwaway renderer and keyed "id" or "id-tier"; null without WebGL. */
-export function planePhotos(jobs: { plane: PlaneDef; tier: number }[], w = 600, h = 400): Record<string, string> | null {
+export function planePhotos(jobs: { plane: PlaneDef; tier: number; key?: string; make?: () => Plane }[], w = 600, h = 400): Record<string, string> | null {
   let r: THREE.WebGLRenderer;
   try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch { return null; }
   r.setSize(w, h, false); setReflections(reflections(r, '#5f7fc8', '#ffd9b8', '#3a3550'));
@@ -353,10 +359,10 @@ export function planePhotos(jobs: { plane: PlaneDef; tier: number }[], w = 600, 
   sun.position.set(-5, 7, -5); rim.position.set(6, 3, 5); scene.add(new THREE.HemisphereLight('#dfe8ff', '#6a5a80', 1.2), sun, rim);
   cam.position.set(-7.55, 4.4, -10.65); cam.lookAt(-0.55, 0.15, 0.15);
   const out: Record<string, string> = {};
-  for (const { plane, tier } of jobs) {
+  for (const { plane, tier, key, make } of jobs) {
     cam.fov = tier === 3 ? 33 : tier ? 27 : 23.5; cam.updateProjectionMatrix();
-    const p = buildPlane(tier, plane); p.move?.(0.12); for (const f of p.flames) f.scale.y = 2.4 * f.userData.k; scene.add(p.root);
-    r.render(scene, cam); out[tier ? `${plane.id}-${tier}` : plane.id] = r.domElement.toDataURL(); scene.remove(p.root);
+    const p = make ? make() : buildPlane(tier, plane); p.move?.(0.12); for (const f of p.flames) f.scale.y = 2.4 * f.userData.k; scene.add(p.root);
+    r.render(scene, cam); out[key ?? (tier ? `${plane.id}-${tier}` : plane.id)] = r.domElement.toDataURL(); scene.remove(p.root);
   }
   r.dispose(); r.forceContextLoss();
   return out;

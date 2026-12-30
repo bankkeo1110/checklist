@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { sfx } from '@/lib/sfx';
 import { getCredit } from '@/lib/mathfun/footballCredit';
-import { BOOST_SEC, CRATE, DT, FOES, FOE_ORDER, FORMS, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, POWER_MAX, RIDE_SEC, SKILLS, STAR2_HITS, STAR3_HITS, START_AMMO, comboTimes, formAfter, newSky, rating, step, topForm, type Ev, type SkillId, type Sky } from '@/lib/sky/sim';
+import { BOOST_SEC, CRATE, DT, FOES, FOE_ORDER, FORMS, MAX_AMMO, MAX_HP, MILKY_WAY, MOM_EVERY, PLANETS, POWER_MAX, RIDES, RIDE_SEC, SKILLS, STAR2_HITS, STAR3_HITS, START_AMMO, comboTimes, formAfter, newSky, nextRide, rating, ridesOf, step, topForm, type Ev, type Ride, type SkillId, type Sky } from '@/lib/sky/sim';
 import { LEVELS } from '@/lib/sky/levels';
 import { PLANES, planeById } from '@/lib/sky/planes';
 import { planePhotos } from './skyPlanes';
+import { buildRide } from './skyRides';
 import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './playClock';
 import { createSky } from './skyScene';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
-interface Hud { hp: number; ammo: number; score: number; form: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd'] }
+interface Hud { hp: number; ammo: number; score: number; form: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd']; ride: Ride; next: Ride; tour: boolean }
 interface Note { id: number; big: string; small?: string; sec: number }
 interface Result { score: number; stars: number; downed: number; best: boolean; crashed: boolean; planets: number[]; level: number; rating: number; hits: number }
 /** rate[i] = stars earned on level i (0 = not beaten); at = the fight to resume a half-flown level from. */
@@ -41,7 +42,7 @@ const save = (key: string, v: string) => { try { localStorage.setItem(key, v); }
 
 const hudOf = (g: Sky): Hud => ({
   hp: g.hp, ammo: g.ammo, score: g.score, form: g.form, boost: g.boost, mom: Math.ceil(g.mom), dad: Math.ceil(g.dad),
-  wave: g.wave, combo: comboTimes(g), power: g.power, cd: { ...g.cd },
+  wave: g.wave, combo: comboTimes(g), power: g.power, cd: { ...g.cd }, ride: g.ride, next: nextRide(g), tour: !!g.tour,
   foe: g.fight ? { name: g.fight.name, emoji: FOES[g.fight.kind].emoji, pct: (g.foes.reduce((a, f) => a + f.hp, 0) / g.fight.maxHp) * 100 } : null,
 });
 
@@ -51,6 +52,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Bắn 2 nòng song song, mạnh hơn', 'Đại bác vai, thêm giáp và cánh · bắn 3 nòng', 'Cánh năng lượng, pháo điện từ · bắn 4 nòng'][e.n], sec: 2.8 };
     case 'morph': return { big: '✨ BIẾN HÌNH! ✨', small: '', sec: 0.9 };
+    case 'ride': { const r = RIDES[g.ride]; return { big: `${r.emoji} ${r.name.toUpperCase()}!`, small: r.text, sec: 1.8 }; }
     case 'core': return { big: '🔷 LÕI BIẾN HÌNH TỚI RỒI!', small: `Bay vào cột sáng xanh để lên cấp ${formAfter(g.level, g.cores + 1)}`, sec: 2.6 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
     case 'mom': return { big: '👩 Mẹ lên máy bay!', small: `“Mẹ bay cùng ${who} nhé!” — mẹ đi cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây`, sec: 3.2 };
@@ -74,7 +76,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
   }
 }
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
-  star: sfx.coin, boost: sfx.power, morph: sfx.morph, form: sfx.unleash, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
+  star: sfx.coin, boost: sfx.power, morph: sfx.morph, shift: sfx.shift, ride: sfx.unleash, form: sfx.unleash, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
   foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile, gun: sfx.gun,
   rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, loop: sfx.loop, shield: sfx.shield, zap: sfx.zap, block: sfx.post, burn: sfx.laser, win: () => { sfx.boom(); sfx.goal(); sfx.cheer(); },
 };
@@ -112,7 +114,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const [stick, setStick] = useState({ x: 0, y: 0 });
   const gift = useParentGift(preview);
   const hostRef = useRef<HTMLDivElement>(null);
-  const keys = useRef({ left: false, right: false, up: false, down: false, missile: false, roll: false, loop: false, shield: false, zap: false, blast: false, ax: 0, ay: 0 });
+  const keys = useRef({ left: false, right: false, up: false, down: false, missile: false, roll: false, loop: false, shield: false, zap: false, blast: false, shift: false, ax: 0, ay: 0 });
   const pausedRef = useRef(false);
   const timeUp = useRef(false);
   const secondsLeft = usePlayClock(stage === 'play' && !paused, preview, gift);
@@ -129,7 +131,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   }, [pilot, preview]);
   // the chosen plane's three upgrades, photographed when first picked
   useEffect(() => {
-    const shots = planePhotos([1, 2, 3].map((tier) => ({ plane: planeById(planeId), tier })));
+    const mine = planeById(planeId), shots = planePhotos([...[1, 2, 3].map((tier) => ({ plane: mine, tier })), ...(['boat', 'car', 'robot'] as const).map((r) => ({ plane: mine, tier: 1, key: `${mine.id}-${r}`, make: () => buildRide(r, 1, mine) }))]);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- needs a WebGL context, so only after mount
     if (shots) setPhotos((p) => ({ ...p, ...shots }));
   }, [planeId]);
@@ -145,7 +147,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     try { scene = createSky(hostRef.current, planeById(planeId), pilot, level); } catch { setStage('nogl'); return; }
     const mine = loadProgress(pilot), g = newSky(loadAlbum(), planeById(planeId), level, !preview && mine.at?.level === level ? mine.at.wave : 0), k = keys.current;
     if (g.wave) g.hits = mine.at!.hits; // no washing off hits by leaving and coming back
-    Object.assign(k, { left: false, right: false, up: false, down: false, missile: false, roll: false, loop: false, shield: false, zap: false, blast: false, ax: 0, ay: 0 });
+    Object.assign(k, { left: false, right: false, up: false, down: false, missile: false, roll: false, loop: false, shield: false, zap: false, blast: false, shift: false, ax: 0, ay: 0 });
     const keep = (p: Progress) => { if (preview) return; save(progressKey(pilot), JSON.stringify(p)); setProgress(p); };
     let last = performance.now(), acc = 0, raf = 0, hudT = 0, noteT = 0, planetT = 0, noteId = 0, crash = 0;
     const finish = () => {
@@ -157,6 +159,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
       setStage('result');
     };
     noteT = 3; setNote({ id: ++noteId, big: `${LEVELS[level].emoji} CHẶNG ${level + 1}: ${LEVELS[level].name}`, small: g.wave ? `Bay tiếp từ đợt ${g.wave + 1}` : LEVELS[level].blurb, sec: 3 });
+    let hint = ridesOf(level).length > 1; // tell the child once what the ground is good for
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -164,9 +167,9 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
       acc += dt * (g.win > 2.7 ? 0.35 : 1); // the boss falls in slow motion
       const seen: Ev[] = [];
       while (acc >= DT) {
-        step(g, { dx: k.ax || +k.right - +k.left, dy: k.ay || +k.up - +k.down, missile: k.missile, roll: k.roll, loop: k.loop, shield: k.shield, zap: k.zap, blast: k.blast });
+        step(g, { dx: k.ax || +k.right - +k.left, dy: k.ay || +k.up - +k.down, missile: k.missile, roll: k.roll, loop: k.loop, shield: k.shield, zap: k.zap, blast: k.blast, shift: k.shift });
         acc -= DT; seen.push(...g.ev);
-        k.missile = k.roll = k.loop = k.shield = k.zap = k.blast = false; // a press counts once, even one shorter than a frame
+        k.missile = k.roll = k.loop = k.shield = k.zap = k.blast = k.shift = false; // a press counts once, even one shorter than a frame
       }
       for (const e of seen) {
         if (e.t !== 'gun' || g.foes.length) SOUND[e.t]?.(); // the cannon never stops, its rattle would
@@ -176,6 +179,8 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         if ((e.t === 'cleared' || e.t === 'escaped') && !g.tour && !g.win) keep({ ...mine, at: { level, wave: g.wave, hits: g.hits } }); // leaving now loses nothing
         if (e.t === 'planet' && !preview) { save(ALBUM_KEY, JSON.stringify(g.visited)); setAlbum([...g.visited]); }
       }
+      if (g.ride !== 'plane') hint = false;
+      if (hint && g.cores && !g.morph && noteT <= 0 && !g.tour) { hint = false; noteT = 4; const r = RIDES[nextRide(g)]; setNote({ id: ++noteId, big: `${r.emoji} ${LEVELS[level].ground === 'water' ? 'BÊN DƯỚI LÀ BIỂN' : 'BÊN DƯỚI LÀ MẶT ĐẤT'}!`, small: `Bấm nút ${r.emoji} Đổi dạng hoặc phím T để hóa ${r.name.toLowerCase()}`, sec: 4 }); }
       if (noteT > 0 && (noteT -= dt) <= 0) setNote(null);
       if (planetT > 0 && (planetT -= dt) <= 0) setPlanet(null);
       if ((hudT -= dt) <= 0) { hudT = 0.1; setHud(hudOf(g)); }
@@ -328,6 +333,18 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
           )}
           <p className="text-2xl font-black">{lv.emoji} Chặng {level + 1}: {lv.name}</p>
           <p className="font-semibold">{lv.blurb} · 2 trùm: {FOES[lv.mid.kind].emoji} {lv.mid.name}, {FOES[lv.boss.kind].emoji} {lv.boss.name}</p>
+          {ridesOf(level).length > 1 && (
+            <div className="mx-auto mt-2 flex w-fit max-w-full items-center gap-3 rounded-xl bg-black/30 px-3 py-1.5">
+              <span className="text-left text-sm font-black">{lv.ground === 'water' ? '🌊 Map có biển' : '🛣️ Map có mặt đất'}<br /><span className="text-[#ffd98a]">Đổi dạng giữa trận:</span></span>
+              {ridesOf(level).slice(1).map((r) => (
+                <span key={r} className="text-center text-xs font-black">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
+                  {photos?.[`${plane.id}-${r}`] ? <img src={photos[`${plane.id}-${r}`]} alt="" className="aspect-[3/2] w-24 object-contain sm:w-32" /> : <span className="block text-4xl">{RIDES[r].emoji}</span>}
+                  {RIDES[r].emoji} {RIDES[r].name}
+                </span>
+              ))}
+            </div>
+          )}
           {progress.at?.level === level && <p className="text-sm font-black">⏯️ Bay tiếp từ đợt {progress.at.wave + 1}</p>}
           <button onClick={start} className="mt-3 rounded-full bg-[#ffb01f] px-10 py-3 text-lg font-black text-[#171c33] shadow-lg">▶ Cất cánh với {plane.name}</button>
         </div>
@@ -342,6 +359,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
                 <span className="text-xs font-black">CHẶNG {i + 1}</span>
                 <span className="text-3xl">{open(i) ? l.emoji : '🔒'}</span>
                 <span className="text-sm font-black leading-tight">{l.name}</span>
+                {l.ground && <span className="text-[11px] font-black">{ridesOf(i).slice(1).map((r) => RIDES[r].emoji).join(' ')}</span>}
                 {open(i) ? <Rate n={progress.rate[i]} /> : <span className="text-[11px] font-bold">Hạ trùm chặng {i} để mở</span>}
               </button>
             ))}
@@ -380,6 +398,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
             ['🟠', 'Tăng tốc X2', `Nhanh gấp đôi, bất tử và nhân đôi điểm trong ${BOOST_SEC} giây.`],
             ['🔷', 'Lõi biến hình', 'Mỗi chặng có đúng 2 lõi trong cột sáng xanh: một lõi lúc cất cánh, một lõi sau trùm giữa. Chặng 1–2 lên cấp 1 rồi cấp 2, từ chặng 3 lên cấp 2 rồi cấp 3, giữ tới hết chặng.'],
             ['🔫', 'Súng bắn thẳng', 'Tự bắn liên tục, đạn bay thẳng theo tâm ngắm, không bao giờ hết. Mỗi cấp biến hình thêm một nòng và mạnh hơn.'],
+            ['🚤', 'Đổi dạng theo địa hình', 'Chặng 2, 3, 7 có biển: hóa thuyền chiến. Chặng 4, 5, 6, 10 có mặt đất: hóa siêu xe hoặc robot. Các dạng này chạy sát mặt đất, pháo tự ngẩng lên bắn, con chỉ cần lái trái phải.'],
             ['🌌', 'Cổng Ngân Hà', 'Bay ra vũ trụ, mỗi chuyến ghé 4 hành tinh.'],
             ['👩', 'Đón mẹ', `Mẹ bay cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây.`],
             ['👨', 'Đón ba', `Ba bay cùng ${RIDE_SEC} giây, tự ngắm bắn thêm khi có kẻ địch.`],
@@ -420,7 +439,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
             <div>
               <div className="text-lg leading-none sm:text-2xl" role="img" aria-label={`Còn ${hud.hp} trên ${MAX_HP} tim`}>{'❤️'.repeat(Math.max(0, hud.hp))}<span className="opacity-35 grayscale">{'❤️'.repeat(MAX_HP - Math.max(0, hud.hp))}</span></div>
               <div className="mt-1.5 w-fit rounded-lg bg-[#1f2048]/60 px-2 py-1">
-              <div className="text-sm font-black sm:text-base">{plane.emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
+              <div className="text-sm font-black sm:text-base">{hud.ride === 'plane' ? plane.emoji : RIDES[hud.ride].emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
               <div className="text-sm font-black sm:text-base">🧑‍✈️ {pilot}{hud.mom > 0 && ` · 👩 ${hud.mom}s`}{hud.dad > 0 && ` · 👨 ${hud.dad}s`}</div>
               </div>
               {hud.boost > 0 && <><div className="mt-1 text-sm font-black">⚡ X2</div><Bar pct={(hud.boost / BOOST_SEC) * 100} color="#ffb03d" /></>}
@@ -451,14 +470,14 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         </div>
         {!paused && (
           <div className={`absolute inset-x-0 flex select-none justify-center gap-1 sm:gap-1.5 ${full && touch ? 'bottom-[150px] landscape:bottom-2 lg:gap-3' : 'bottom-2 sm:gap-3'}`}>
-            {SKILLS.filter((s) => !touch || s.id !== 'missile').map((s) => {
-              const left = s.id === 'missile' && !hud.ammo ? 1 : s.id === 'blast' ? 1 - hud.power / POWER_MAX : hud.cd[s.id] / s.every, ready = left <= 0;
+            {SKILLS.filter((s) => (!touch || s.id !== 'missile') && (s.id !== 'shift' || lv.ground)).map((s) => {
+              const left = (s.id === 'missile' && !hud.ammo) || (s.id === 'shift' && hud.tour) ? 1 : s.id === 'blast' ? 1 - hud.power / POWER_MAX : hud.cd[s.id] / s.every, ready = left <= 0;
               return (
                 <button key={s.id} {...hold(s.id)} tabIndex={-1} aria-label={`${s.name}${touch ? '' : `, phím ${s.key}`}${ready ? '' : ', đang hồi'}`}
-                  className={`relative h-14 w-14 touch-none rounded-full border-2 text-white shadow-lg sm:h-14 sm:w-14 md:h-16 md:w-16 ${ready ? (s.id === 'blast' ? 'border-white bg-[#ff7a1f] motion-safe:animate-pulse' : 'border-white bg-[#4b3aa8]') : 'border-white/50 bg-[#1f2048]/80'}`}>
+                  className={`relative ${lv.ground ? 'h-12 w-12' : 'h-14 w-14'} touch-none rounded-full border-2 text-white shadow-lg sm:h-14 sm:w-14 md:h-16 md:w-16 ${ready ? (s.id === 'blast' ? 'border-white bg-[#ff7a1f] motion-safe:animate-pulse' : s.id === 'shift' ? 'border-white bg-[#0f9f7a]' : 'border-white bg-[#4b3aa8]') : 'border-white/50 bg-[#1f2048]/80'}`}>
                   {!ready && <span className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(#7a68e0aa ${(1 - left) * 360}deg, transparent 0)` }} />}
-                  <span className={`relative block text-xl leading-none sm:text-2xl ${ready ? '' : 'opacity-60'}`}>{s.emoji}</span>
-                  <span className="relative block text-[8.5px] font-black leading-tight sm:text-[9.5px] [text-shadow:0_1px_2px_#0008]">{s.id === 'shield' ? 'Khiên' : s.name}</span>
+                  <span className={`relative block text-xl leading-none sm:text-2xl ${ready ? '' : 'opacity-60'}`}>{s.id === 'shift' ? RIDES[hud.next].emoji : s.emoji}</span>
+                  <span className="relative block text-[8.5px] font-black leading-tight sm:text-[9.5px] [text-shadow:0_1px_2px_#0008]">{s.id === 'shield' ? 'Khiên' : s.id === 'shift' ? RIDES[hud.next].name : s.name}</span>
                   {s.id === 'missile' && <b className="absolute -bottom-1.5 -right-1 rounded-full bg-[#d62418] px-1.5 text-xs font-black tabular-nums text-white">{hud.ammo}</b>}
                   {!touch && <kbd className="absolute -right-1 -top-2 rounded-md border-b-2 border-gray-400 bg-white px-1.5 font-sans text-xs font-black text-[#171c33]">{s.key}</kbd>}
                 </button>

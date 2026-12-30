@@ -1,7 +1,7 @@
 // Headless check for the sky game: `npx tsx scripts/check-sky.ts`
 // A clumsy child, a handy one, an expert and one who never touches the controls fly every level
 // for real, so the ten levels keep getting harder and none of them is a wall.
-import { BEAM_WARN, BOUND_X, CORES, DT, FOE_EVERY, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, MORPH_SEC, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, step, topForm, tourStops, type EvType, type Sky } from '../src/lib/sky/sim';
+import { BEAM_WARN, BOUND_X, CORES, DT, FOE_EVERY, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, MORPH_SEC, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, ridesOf, step, topForm, tourStops, type EvType, type Ride, type Sky } from '../src/lib/sky/sim';
 import { LEVELS } from '../src/lib/sky/levels';
 import { PLANES, STAT_TOTAL } from '../src/lib/sky/planes';
 
@@ -16,7 +16,7 @@ const HANDY: Pilot = { react: 11, err: 1.8, fire: 0.01, trick: 0.02 };
 const PRO: Pilot = { react: 4, err: 0.4, fire: 1, trick: 0.5 };
 const IDLE: Pilot = { react: 60, err: 0, fire: 0, trick: 0, idle: true };
 
-function fly(p: Pilot, level: number, plane = PLANES[0]) {
+function fly(p: Pilot, level: number, plane = PLANES[0], ride?: Ride) {
   const g = newSky([], plane, level), n: Partial<Record<EvType, number>> = {}, gaps: number[] = [];
   let dx = 0, dy = 0, lastEnd = 0, dry = 0, top = 0;
   for (let f = 0; f < 900 * 60 && !g.over && !g.done; f++) {
@@ -33,7 +33,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0]) {
       dx = tx + (Math.random() * 2 - 1) * p.err - g.x; dy = ty + (Math.random() * 2 - 1) * p.err - g.y;
       if (Math.hypot(dx, dy) < 0.6) dx = dy = 0;
     }
-    step(g, { dx, dy, missile: g.foes.length > 0 && Math.random() < p.fire, roll: scared && Math.random() < p.trick * 8, loop: scared && Math.random() < p.trick * 4, shield: g.shots.length > 3 && Math.random() < p.trick, zap: g.foes.length > 0 && Math.random() < p.trick, blast: g.foes.length > 0 && Math.random() < p.trick });
+    step(g, { dx, dy, missile: g.foes.length > 0 && Math.random() < p.fire, roll: scared && Math.random() < p.trick * 8, loop: scared && Math.random() < p.trick * 4, shield: g.shots.length > 3 && Math.random() < p.trick, zap: g.foes.length > 0 && Math.random() < p.trick, blast: g.foes.length > 0 && Math.random() < p.trick, shift: ride ? g.ride !== ride : Math.random() < p.trick * 0.05 });
     if (!g.ammo) dry += DT;
     top = Math.max(top, g.form);
     for (const e of g.ev) {
@@ -49,6 +49,7 @@ function sane(g: Sky) {
   if (![g.x, g.y, g.speed, g.score].every(Number.isFinite) || Math.abs(g.x) > BOUND_X || g.y < MIN_Y || g.y > MAX_Y) throw new Error('plane left the sky');
   if (g.hp > MAX_HP || g.ammo > MAX_AMMO || g.ammo < 0 || !Number.isInteger(g.ammo) || g.mom > RIDE_SEC || g.dad > RIDE_SEC || g.power > POWER_MAX) throw new Error('gauge overflow');
   if (g.items.length + g.mines.length + g.shots.length + g.missiles.length + g.bolts.length + g.beams.length > 220) throw new Error('objects are piling up');
+  if (g.tour && g.ride !== 'plane') throw new Error('driving through the galaxy');
   if (g.tour && g.mines.length) throw new Error('bombs on the galaxy trip');
   if (g.wave >= LEVELS[g.level].fights.length) throw new Error('flew past the boss');
 }
@@ -73,7 +74,7 @@ check(wins['khá'][0] >= 0.9 && wins['khá'][9] <= 0.6, 'a handy child should fi
 check(wins['giỏi'].every((w) => w >= 0.6), 'an expert must be able to finish every level');
 check(avg(wins['khá'].slice(0, 3)) > avg(wins['khá'].slice(7)) + 0.1 && avg(wins['vụng'].slice(0, 3)) > avg(wins['vụng'].slice(7)) + 0.4, 'the campaign does not get harder');
 check(Array.from({ length: 10 }, () => fly(IDLE, 0)).every((r) => r.g.over), 'doing nothing must not win');
-for (const k of ['boost', 'heart', 'form', 'gun', 'ping', 'half', 'fire', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap']) check(seen.has(k), `"${k}" never happens`);
+for (const k of ['boost', 'heart', 'form', 'gun', 'ping', 'half', 'fire', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap', 'shift', 'ride']) check(seen.has(k), `"${k}" never happens`);
 
 tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) === topForm(l), `level ${l + 1} can be won without reaching upgrade ${topForm(l)}`));
 
@@ -84,6 +85,19 @@ tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) ==
   while (g.morph > 0) { step(g, idle); n++; check(still() === was, 'the world moved during a transformation'); }
   step(g, idle);
   check(g.form === 1 && Math.abs(n / 60 - MORPH_SEC) < 0.05 && still() !== was, `the transformation took ${n / 60}s`);
+}
+
+// every shape a level offers must be a fair way to fly it, and never the only one
+LEVELS.forEach((lv, l) => {
+  const all = ridesOf(l);
+  if (all.length < 2) return;
+  const won = all.map((ride) => Array.from({ length: RUNS }, () => fly(HANDY, l, PLANES[0], ride)).filter((r) => r.g.done).length / RUNS);
+  console.log(`chặng ${l + 1} · ${all.map((r, i) => `${r} ${Math.round(won[i] * 100)}%`).join(' · ')}`);
+  check(Math.max(...won) - Math.min(...won) <= 0.45, `${lv.name}: one shape is far better than another`);
+});
+{ // no shape to take over plain clouds
+  const g = newSky([], PLANES[0], 0); for (let i = 0; i < 300; i++) step(g, { dx: 0, dy: 0, shift: true });
+  check(g.ride === 'plane', 'level 1 has no ground to drive on');
 }
 
 // a beam always leaves time to get out from under it

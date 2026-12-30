@@ -26,6 +26,7 @@ export const SKILLS = [
   { id: 'shield', code: 'KeyZ', key: 'Z', emoji: '🛡️', name: 'Khiên phản đạn', every: 15, text: `Khiên năng lượng ${SHIELD_SEC} giây, đạn địch chạm vào bị bắn ngược lại.` },
   { id: 'zap', code: 'KeyF', key: 'F', emoji: '⚡', name: 'Sét chuỗi', every: 13, text: 'Sét đánh cùng lúc tới 5 kẻ địch hoặc quả bom phía trước.' },
   { id: 'blast', code: 'KeyX', key: 'X', emoji: '💥', name: 'Tuyệt chiêu', every: 0, text: 'Gom sao và bắn trúng để đầy thanh. Tung ra: xóa sạch đạn địch, phóng 10 tên lửa.' },
+  { id: 'shift', code: 'KeyT', key: 'T', emoji: '🔁', name: 'Đổi dạng', every: 4, text: 'Chỉ ở map có biển hoặc mặt đất. Trên biển: hóa thuyền chiến. Trên đất: hóa siêu xe, bấm nữa thành robot, bấm nữa về máy bay.' },
 ] as const;
 export type SkillId = (typeof SKILLS)[number]['id'];
 const every = (id: SkillId) => SKILLS.find((s) => s.id === id)!.every;
@@ -44,6 +45,20 @@ export const FORMS = [
   { name: 'Thiết Giáp', emoji: '🛡️', speed: 1.24, barrels: 3, hit: 0.54 },
   { name: 'Tối Thượng', emoji: '👑', speed: 1.36, barrels: 4, hit: 0.66 },
 ] as const;
+
+/** The shapes a plane can take where the ground below allows it. They stay on the surface, and their turret aims up and down by itself. */
+export type Ride = 'plane' | 'boat' | 'car' | 'robot';
+export const RIDES: Record<Ride, { name: string; emoji: string; speed: number; turn: number; hit: number; text: string }> = {
+  plane: { name: 'Máy bay', emoji: '✈️', speed: 1, turn: 1, hit: 1, text: 'Bay lượn tự do lên xuống' },
+  boat: { name: 'Thuyền chiến', emoji: '🚤', speed: 1.15, turn: 1.1, hit: 0.85, text: 'Lướt sóng, tháp pháo tự ngẩng lên bắn' },
+  car: { name: 'Siêu xe', emoji: '🏎️', speed: 1.4, turn: 1.4, hit: 0.9, text: 'Nhanh nhất, lách đạn cực gắt' },
+  robot: { name: 'Robot', emoji: '🤖', speed: 0.85, turn: 0.8, hit: 1.08, text: 'Chậm mà chắc, bắn mạnh nhất' },
+};
+/** In the order the key goes through them. */
+export const ridesOf = (level: number): Ride[] => (LEVELS[level].ground === 'water' ? ['plane', 'boat'] : LEVELS[level].ground === 'land' ? ['plane', 'car', 'robot'] : ['plane']);
+export const nextRide = (g: Sky): Ride => { const all = ridesOf(g.level); return all[(all.indexOf(g.ride) + 1) % all.length]; };
+/** Changing shape plays the upgrade scene this many times faster. */
+export const SHIFT_RATE = 2.8;
 
 /** An upgrade stops the world while a ring of light rebuilds the plane; at MORPH_BURST light floods the screen and clears again. */
 export const MORPH_SEC = 3.4, MORPH_BURST = 2.2;
@@ -117,10 +132,10 @@ export interface Bolt extends Thing { vx: number; vy: number; hit: number; n: nu
 export interface Shot extends Thing { from: FoeKind; vx: number; vy: number; vz: number }
 /** A wall of light: `up` stands at x = at, otherwise it lies flat at y = at. */
 export interface Beam { id: number; up: boolean; at: number; t: number; from: FoeKind | 'bolt' | 'lava' }
-export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean }
+export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean; shift?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -129,7 +144,8 @@ export interface Sky {
   t: number; x: number; y: number; vx: number; vy: number; speed: number;
   hp: number; safe: number; ammo: number; cool: number;
   /** Index into FORMS. */
-  form: number; morph: number; boost: number;
+  ride: Ride;
+  form: number; morph: number; morphRate: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
   items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; bolts: Bolt[]; shots: Shot[]; beams: Beam[];
   calm: number; fight: { kind: FoeKind; name: string; boss: boolean; last: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
@@ -156,9 +172,9 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
   return {
     k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, gun: 0.79 + p.load * 0.07 },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: START_AMMO, cool: 0,
-    form: formAfter(level, cores), morph: 0, boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    form: formAfter(level, cores), morph: 0, morphRate: 1, ride: 'plane', boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], bolts: [], shots: [], beams: [],
-    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0 }, strikeT: 7, win: 0, done: false, toured: false,
+    level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0, shift: 0 }, strikeT: 7, win: 0, done: false, toured: false,
     calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, cores,
     tour: null, visited: [...visited], mom: 0, dad: 0, momT: MOM_EVERY, dadT: DAD_EVERY, lock: 0, over: false, ev: [], nextId: 1,
   };
@@ -215,7 +231,7 @@ function startFight(g: Sky) {
 }
 
 function startTour(g: Sky) {
-  g.tour = { t: 0, stops: tourStops(g.visited), passed: 0 }; g.toured = true;
+  g.tour = { t: 0, stops: tourStops(g.visited), passed: 0 }; g.toured = true; g.ride = 'plane'; // no road out there
   g.items = []; g.mines = []; g.shots = []; g.beams = []; g.waveIn = 60; g.calm = Math.max(g.calm, 5);
   emit(g, 'portal');
 }
@@ -230,7 +246,7 @@ function take(g: Sky, it: Item) {
   else if (it.kind === 'mom' || it.kind === 'dad') { g[it.kind] = RIDE_SEC; if (it.kind === 'mom') g.momT = MOM_EVERY; else g.dadT = DAD_EVERY; emit(g, it.kind, it); }
   else if (it.kind === 'core') {
     g.form = formAfter(g.level, ++g.cores); g.specialT = 1;
-    g.morph = MORPH_SEC; g.roll = g.loop = 0; emit(g, 'morph', it, g.form);
+    g.morph = MORPH_SEC; g.morphRate = 1; g.roll = g.loop = 0; emit(g, 'morph', it, g.form);
   }
   else startTour(g);
 }
@@ -274,12 +290,12 @@ function beam(g: Sky, up: boolean, at: number, from: Beam['from']) { g.beams.pus
 function attack(g: Sky, e: Foe, move: Move) {
   if (move === 'aim') shoot(g, e, 0, 0);
   else if (move === 'burst') g.fight!.burst = 4;                                        // keep moving
-  else if (move === 'fan') for (const o of [-8, -4, 0, 4, 8]) shoot(g, e, o, 0);         // climb or dive
+  else if (move === 'fan') for (const o of g.ride === 'plane' ? [-8, -4, 0, 4, 8] : [-12, -6, 0, 6, 12]) shoot(g, e, o, 0); // climb or dive; on the ground, slip through
   else if (move === 'ring') { shoot(g, e, 0, 0); for (let i = 0; i < 7; i++) shoot(g, e, Math.cos(i * 0.898) * 5, Math.sin(i * 0.898) * 5); } // small steps
   else { // walls of light through where the plane is now: get out before they burn
-    const up = Math.random() < 0.6;
+    const up = g.ride !== 'plane' || Math.random() < 0.6; // nobody can duck on the ground
     if (move === 'cross' || up) beam(g, true, g.x, e.kind);
-    if (move === 'cross' || !up) beam(g, false, g.y, e.kind);
+    if (!up || (move === 'cross' && g.ride === 'plane')) beam(g, false, g.y, e.kind);
   }
 }
 
@@ -367,6 +383,13 @@ const GUN_EVERY = 0.16, BOLT_SPEED = 150, BOLT_RANGE = 120, MISSILE_HIT = 4;
 function bolt(g: Sky, x: number, y: number, hit: number, n: number, vx = 0, vy = 0) {
   g.bolts.push({ id: g.nextId++, x, y, z: 2, vx, vy, hit, n });
 }
+/** How fast a shot must climb to meet what is ahead: only the turret of a ground shape does this. */
+function tilt(g: Sky): number {
+  if (g.ride === 'plane') return 0;
+  const side = (t: Thing) => Math.abs(t.x - g.x), ahead = (t: Thing) => t.z > 8 && t.z < BOLT_RANGE;
+  const t = g.foes.filter(ahead).sort((a, b) => side(a) - side(b))[0] ?? g.mines.filter((m) => ahead(m) && side(m) < 3).sort((a, b) => a.z - b.z)[0];
+  return t ? ((t.y - g.y) / t.z) * BOLT_SPEED : 0;
+}
 function stepBolts(g: Sky) {
   for (const b of g.bolts) {
     b.x += b.vx * DT; b.y += b.vy * DT; b.z += BOLT_SPEED * DT;
@@ -379,8 +402,8 @@ function stepBolts(g: Sky) {
 
 function stepTricks(g: Sky, inp: Input) {
   g.roll = Math.max(0, g.roll - DT); g.shield = Math.max(0, g.shield - DT);
-  for (const k of ['missile', 'roll', 'loop', 'shield', 'zap'] as const) g.cd[k] = Math.max(0, g.cd[k] - DT);
-  if (g.loop > 0 && (g.loop -= DT) <= 0) { g.loop = 0; g.safe = Math.max(g.safe, 0.3); for (const o of [-5, -2.5, 0, 2.5, 5]) bolt(g, g.x + o, g.y, 1, 2); emit(g, 'gun', undefined, 5); }
+  for (const k of ['missile', 'roll', 'loop', 'shield', 'zap', 'shift'] as const) g.cd[k] = Math.max(0, g.cd[k] - DT);
+  if (g.loop > 0 && (g.loop -= DT) <= 0) { g.loop = 0; g.safe = Math.max(g.safe, 0.3); for (const o of [-5, -2.5, 0, 2.5, 5]) bolt(g, g.x + o, g.y, 1, 2, 0, tilt(g)); emit(g, 'gun', undefined, 5); }
   if (inp.loop && !g.cd.loop && !g.roll) { g.loop = LOOP_SEC; g.cd.loop = every('loop'); charge(g, 4); emit(g, 'loop'); }
   if (inp.shield && !g.cd.shield) { g.shield = SHIELD_SEC; g.cd.shield = every('shield'); emit(g, 'shield'); }
   if (inp.zap && !g.cd.zap) {
@@ -395,20 +418,26 @@ export function step(g: Sky, inp: Input) {
   g.ev = [];
   if (g.over || g.done) return;
   if (g.morph > 0) { // nothing else moves
-    const was = g.morph; g.morph = Math.max(0, was - DT);
-    if (was > MORPH_SEC - MORPH_BURST && g.morph <= MORPH_SEC - MORPH_BURST) emit(g, 'form', undefined, g.form);
-    if (!g.morph) g.shield = Math.max(g.shield, 1.2); // shots left hanging in front of the plane must not land at once
+    const was = g.morph; g.morph = Math.max(0, was - DT * g.morphRate);
+    if (was > MORPH_SEC - MORPH_BURST && g.morph <= MORPH_SEC - MORPH_BURST) emit(g, g.morphRate > 1 ? 'ride' : 'form', undefined, g.morphRate > 1 ? ridesOf(g.level).indexOf(g.ride) : g.form);
+    if (!g.morph) g.shield = Math.max(g.shield, g.morphRate > 1 ? 0.6 : 1.2); // shots left hanging in front of the plane must not land at once
     return;
   }
   g.t += DT;
   if (g.win && (g.win -= DT) <= 0) { g.win = 0; g.done = true; return; }
 
+  if (inp.shift && !g.cd.shift && !g.tour && !g.win && LEVELS[g.level].ground) {
+    g.ride = nextRide(g); g.cd.shift = every('shift'); g.morph = MORPH_SEC; g.morphRate = SHIFT_RATE; g.roll = g.loop = 0;
+    if (g.ride === 'plane') g.vy = 26; // lifts off
+    emit(g, 'shift'); return;
+  }
   stepTricks(g, inp);
   if (inp.roll && !g.cd.roll && !g.loop) { g.roll = ROLL_SEC; g.cd.roll = ROLL_EVERY; emit(g, 'roll', undefined, inp.dx < 0 ? -1 : 1); }
-  const dash = g.roll > 0 ? 1.9 : 1, l = Math.max(1, Math.hypot(inp.dx, inp.dy));
+  const R = RIDES[g.ride], dash = (g.roll > 0 ? 1.9 : 1) * R.turn, l = Math.max(1, Math.hypot(inp.dx, inp.dy));
   g.vx += ((inp.dx / l) * STEER * g.k.turn * dash - g.vx) * 0.14; g.vy += ((inp.dy / l) * STEER * g.k.turn * 0.8 * dash - g.vy) * 0.14;
   g.x = clamp(g.x + g.vx * DT, -BOUND_X, BOUND_X); g.y = clamp(g.y + g.vy * DT, MIN_Y, MAX_Y);
-  g.speed += (BASE_SPEED * FORMS[g.form].speed * g.k.speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
+  if (g.ride !== 'plane') { g.vy = 0; g.y += (MIN_Y - g.y) * 0.12; } // down to the surface, and there it stays
+  g.speed += (BASE_SPEED * FORMS[g.form].speed * g.k.speed * R.speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
 
   g.safe = Math.max(0, g.safe - DT); g.boost = Math.max(0, g.boost - DT); g.cool -= DT;
 
@@ -436,6 +465,10 @@ export function step(g: Sky, inp: Input) {
     it.z -= dz;
     if (it.kind === 'core' && it.z < 80) { it.x += (g.x - it.x) * 0.03; it.y += (g.y - it.y) * 0.03; } // it homes in: nobody should fly a level without an upgrade
   }
+  if (g.ride !== 'plane') { // what floats above comes down to the road, bombs too
+    for (const it of g.items) if (it.z < 80) it.y += (g.y - it.y) * 0.05;
+    for (const m of g.mines) if (m.z < 90 && m.id % 2) m.y += (g.y - m.y) * 0.03;
+  }
   const got = g.items.filter((it) => near(it, it.kind === 'star' ? 2.2 : 3.6));
   g.items = g.items.filter((it) => it.z > -2 && !got.includes(it));
   for (const it of got) take(g, it); // after the filter: the portal clears the sky
@@ -461,7 +494,7 @@ export function step(g: Sky, inp: Input) {
     for (let i = 0; i < 10; i++) launch(g, (i - 4.5) * 0.9, 1.5);
     emit(g, 'blast');
   }
-  if (g.cool <= 0 && !g.win) { const f = FORMS[g.form]; g.cool = GUN_EVERY; bolt(g, g.x, g.y, f.hit * g.k.gun, f.barrels); emit(g, 'gun', undefined, f.barrels); }
+  if (g.cool <= 0 && !g.win) { const f = FORMS[g.form]; g.cool = GUN_EVERY; bolt(g, g.x, g.y, f.hit * g.k.gun * R.hit, f.barrels, 0, tilt(g)); emit(g, 'gun', undefined, f.barrels); }
   if (inp.missile && !g.cd.missile) {
     g.cd.missile = every('missile');
     if (g.ammo) { g.ammo--; launch(g, g.ammo % 2 ? 1 : -1, MISSILE_HIT); emit(g, 'fire'); } else emit(g, 'empty');
