@@ -435,39 +435,40 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
       </div>
       <div className={`relative w-full select-none overflow-hidden bg-[#2350a8] ${full ? 'min-h-0 flex-1' : 'aspect-[4/5] rounded-xl border-4 border-white shadow-xl sm:aspect-video'}`}>
         <div ref={hostRef} className="absolute inset-0" data-testid="sky" />
-        <div className="pointer-events-none absolute inset-0 p-3 text-white [text-shadow:0_2px_4px_rgba(20,15,50,.65)]">
+        <div className={`pointer-events-none absolute inset-0 text-white [text-shadow:0_2px_4px_rgba(20,15,50,.65)] ${touch ? 'p-2' : 'p-3'}`}>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-lg leading-none sm:text-2xl" role="img" aria-label={`Còn ${hud.hp} trên ${MAX_HP} tim`}>{'❤️'.repeat(Math.max(0, hud.hp))}<span className="opacity-35 grayscale">{'❤️'.repeat(MAX_HP - Math.max(0, hud.hp))}</span></div>
+              <div className={`leading-none ${touch ? 'text-sm' : 'text-lg sm:text-2xl'}`} role="img" aria-label={`Còn ${hud.hp} trên ${MAX_HP} tim`}>{'❤️'.repeat(Math.max(0, hud.hp))}<span className="opacity-35 grayscale">{'❤️'.repeat(MAX_HP - Math.max(0, hud.hp))}</span></div>
               <div className="mt-1.5 w-fit rounded-lg bg-[#1f2048]/60 px-2 py-1">
-              <div className="text-sm font-black sm:text-base">{hud.ride === 'plane' ? plane.emoji : RIDES[hud.ride].emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
-              <div className="text-sm font-black sm:text-base">🧑‍✈️ {pilot}{hud.mom > 0 && ` · 👩 ${hud.mom}s`}{hud.dad > 0 && ` · 👨 ${hud.dad}s`}</div>
+              <div className={`font-black ${touch ? 'text-[11px] leading-tight' : 'text-sm sm:text-base'}`}>{hud.ride === 'plane' ? plane.emoji : RIDES[hud.ride].emoji} {plane.name}{hud.form > 0 && <span className="text-[#ffd23f]"> · CẤP {hud.form}</span>}</div>
+              <div className={`font-black ${touch ? 'text-[11px] leading-tight' : 'text-sm sm:text-base'}`}>🧑‍✈️ {pilot}{hud.mom > 0 && ` · 👩 ${hud.mom}s`}{hud.dad > 0 && ` · 👨 ${hud.dad}s`}</div>
               </div>
               {hud.boost > 0 && <><div className="mt-1 text-sm font-black">⚡ X2</div><Bar pct={(hud.boost / BOOST_SEC) * 100} color="#ffb03d" /></>}
             </div>
             <div className="text-right">
-              <div className="text-2xl font-black tabular-nums sm:text-4xl">{hud.score.toLocaleString('vi-VN')}{hud.combo > 1 && <span className="ml-2 text-lg text-[#ffd23f] sm:text-2xl">x{hud.combo}</span>}</div>
+              <div className={`font-black tabular-nums ${touch ? 'text-lg leading-none' : 'text-2xl sm:text-4xl'}`}>{hud.score.toLocaleString('vi-VN')}{hud.combo > 1 && <span className={`ml-2 text-[#ffd23f] ${touch ? 'text-sm' : 'text-lg sm:text-2xl'}`}>x{hud.combo}</span>}</div>
               <div className="mb-1 mt-0.5 flex items-center justify-end gap-1" role="img" aria-label={`Đợt ${Math.min(hud.wave + 1, lv.fights.length)} trên ${lv.fights.length}`}>
                 {lv.fights.map((f, i) => f.boss ? <span key={i} className={`text-sm leading-none ${i < hud.wave ? 'opacity-40' : ''}`}>{FOES[f.kind].emoji}</span> : <i key={i} className={`h-2.5 w-2.5 rounded-full border border-white ${i < hud.wave ? 'bg-[#ffd23f]' : 'bg-black/30'}`} />)}
               </div>
-              <div className={`ml-auto w-fit rounded-lg px-2 py-0.5 text-base font-black tabular-nums sm:text-xl ${hud.ammo > 2 ? 'bg-[#1f2048]/60' : 'bg-[#d62418]'}`} aria-label={`Còn ${hud.ammo} tên lửa tầm nhiệt`}>
+              <div className={`ml-auto w-fit rounded-lg px-2 py-0.5 font-black tabular-nums ${touch ? 'text-xs' : 'text-base sm:text-xl'} ${hud.ammo > 2 ? 'bg-[#1f2048]/60' : 'bg-[#d62418]'}`} aria-label={`Còn ${hud.ammo} tên lửa tầm nhiệt`}>
                 🚀 {hud.ammo}/{MAX_AMMO}
               </div>
               <div className="mt-1 flex items-center justify-end gap-1 text-sm font-black" role="img" aria-label={`Tuyệt chiêu ${Math.floor((hud.power / POWER_MAX) * 100)}%`}>💥<Bar pct={(hud.power / POWER_MAX) * 100} color={hud.power >= POWER_MAX ? '#ffd23f' : '#ff7a4a'} /></div>
             </div>
           </div>
-          {hud.foe && (
-            <div className="absolute inset-x-0 top-[116px] flex justify-center sm:top-3">
-              <div className="w-3/5 max-w-sm text-center text-sm font-black">
+          {/* a phone keeps every message in one small stack at the top, clear of the flight */}
+          <div className={`absolute inset-x-0 flex flex-col items-center gap-1 ${touch ? 'top-[92px] landscape:top-1.5' : 'top-[116px] sm:top-3'}`}>
+            {hud.foe && (
+              <div className={`text-center font-black ${touch ? 'w-1/2 max-w-60 text-[11px] leading-tight landscape:w-2/5' : 'w-3/5 max-w-sm text-sm'}`}>
                 {hud.foe.emoji} {hud.foe.name}
-                <div className="mt-1 h-3 overflow-hidden rounded-full border-2 border-white bg-black/40"><div className="h-full bg-[#ff4d3d] transition-[width]" style={{ width: `${hud.foe.pct}%` }} /></div>
+                <div className={`overflow-hidden rounded-full border-white bg-black/40 ${touch ? 'h-1.5 border' : 'mt-1 h-3 border-2'}`}><div className="h-full bg-[#ff4d3d] transition-[width]" style={{ width: `${hud.foe.pct}%` }} /></div>
               </div>
-            </div>
-          )}
-          <div className={`absolute inset-x-0 flex flex-col items-center gap-2 ${full && touch ? 'bottom-[220px] landscape:bottom-20' : 'bottom-20 sm:bottom-24'}`}>
-            {planet && <NoteCard key={planet.id} note={planet} />}
+            )}
+            {touch && note && <NoteCard key={note.id} note={note} small />}
+            {touch && planet && <NoteCard key={planet.id} note={planet} small />}
           </div>
-          {note && <div className="absolute inset-x-0 top-[38%] flex justify-center sm:top-[24%]"><NoteCard key={note.id} note={note} /></div>}
+          {!touch && planet && <div className="absolute inset-x-0 bottom-20 flex justify-center sm:bottom-24"><NoteCard key={planet.id} note={planet} /></div>}
+          {!touch && note && <div className="absolute inset-x-0 top-[38%] flex justify-center sm:top-[24%]"><NoteCard key={note.id} note={note} /></div>}
         </div>
         {!paused && (
           <div className={`absolute inset-x-0 flex select-none justify-center gap-1 sm:gap-1.5 ${full && touch ? 'bottom-[150px] landscape:bottom-2 lg:gap-3' : 'bottom-2 sm:gap-3'}`}>
@@ -543,11 +544,11 @@ function Rate({ n, big = false }: { n: number; big?: boolean }) {
   return <span className={big ? 'text-4xl' : 'text-sm'} role="img" aria-label={`${n} trên 3 sao`}>{[1, 2, 3].map((i) => <span key={i} className={i <= n ? '' : 'opacity-30 grayscale'}>⭐</span>)}</span>;
 }
 
-function NoteCard({ note }: { note: Note }) {
+function NoteCard({ note, small = false }: { note: Note; small?: boolean }) {
   return (
-    <div role="status" className="w-fit max-w-[88%] rounded-2xl bg-[#1f2048]/75 px-5 py-2.5 text-center motion-safe:animate-[sky-pop_.25s_ease-out]">
-      <p className="text-lg font-black sm:text-2xl">{note.big}</p>
-      {note.small && <p className="text-sm font-bold sm:text-base">{note.small}</p>}
+    <div role="status" className={`w-fit bg-[#1f2048]/75 text-center motion-safe:animate-[sky-pop_.25s_ease-out] ${small ? 'max-w-[92%] rounded-lg px-2.5 py-1 leading-tight landscape:max-w-[46%]' : 'max-w-[88%] rounded-2xl px-5 py-2.5'}`}>
+      <p className={`font-black ${small ? 'text-xs' : 'text-lg sm:text-2xl'}`}>{note.big}</p>
+      {note.small && <p className={`font-bold ${small ? 'text-[11px]' : 'text-sm sm:text-base'}`}>{note.small}</p>}
     </div>
   );
 }
