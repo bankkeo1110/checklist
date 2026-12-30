@@ -28,6 +28,8 @@ function loadAlbum(): number[] {
     return Array.isArray(a) ? PLANETS.map((_, i) => i).filter((i) => a.includes(i)) : [];
   } catch { return []; }
 }
+/** Every ground shape a level has a use for. */
+const shapesOf = (level: number): Ride[] => (['water', 'land'] as const).flatMap((t) => (LEVELS[level].ground === t || LEVELS[level].ground === 'mix' ? ridesOf(t).slice(1) : []));
 const progressKey = (pilot: string) => `sky_progress_v1_${pilot}`; // each child has their own campaign, even on a shared tablet
 function loadProgress(pilot: string): Progress {
   const none: Progress = { rate: LEVELS.map(() => 0), at: null };
@@ -53,6 +55,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Bắn 2 nòng song song, mạnh hơn', 'Đại bác vai, thêm giáp và cánh · bắn 3 nòng', 'Cánh năng lượng, pháo điện từ · bắn 4 nòng'][e.n], sec: 2.8 };
     case 'morph': return { big: '✨ BIẾN HÌNH! ✨', small: '', sec: 0.9 };
     case 'ride': { const r = RIDES[g.ride]; return { big: `${r.emoji} ${r.name.toUpperCase()}!`, small: r.text, sec: 1.8 }; }
+    case 'shore': { const r = RIDES[nextRide(g)]; return { big: g.terrain === 'water' ? '🌊 RA TỚI BIỂN!' : '🛣️ VÀO ĐẤT LIỀN!', small: `Bấm nút ${r.emoji} hoặc phím T để hóa ${r.name.toLowerCase()}`, sec: 2.2 }; }
     case 'core': return { big: '🔷 LÕI BIẾN HÌNH TỚI RỒI!', small: `Bay vào cột sáng xanh để lên cấp ${formAfter(g.level, g.cores + 1)}`, sec: 2.6 };
     case 'heart': return { big: '💖 +2 tim', sec: 1.4 };
     case 'mom': return { big: '👩 Mẹ lên máy bay!', small: `“Mẹ bay cùng ${who} nhé!” — mẹ đi cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây`, sec: 3.2 };
@@ -159,7 +162,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
       setStage('result');
     };
     noteT = 3; setNote({ id: ++noteId, big: `${LEVELS[level].emoji} CHẶNG ${level + 1}: ${LEVELS[level].name}`, small: g.wave ? `Bay tiếp từ đợt ${g.wave + 1}` : LEVELS[level].blurb, sec: 3 });
-    let hint = ridesOf(level).length > 1; // tell the child once what the ground is good for
+    let hint = true; // tell the child once what the ground is good for
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -180,7 +183,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         if (e.t === 'planet' && !preview) { save(ALBUM_KEY, JSON.stringify(g.visited)); setAlbum([...g.visited]); }
       }
       if (g.ride !== 'plane') hint = false;
-      if (hint && g.cores && !g.morph && noteT <= 0 && !g.tour) { hint = false; noteT = 4; const r = RIDES[nextRide(g)]; setNote({ id: ++noteId, big: `${r.emoji} ${LEVELS[level].ground === 'water' ? 'BÊN DƯỚI LÀ BIỂN' : 'BÊN DƯỚI LÀ MẶT ĐẤT'}!`, small: `Bấm nút ${r.emoji} Đổi dạng hoặc phím T để hóa ${r.name.toLowerCase()}`, sec: 4 }); }
+      if (hint && g.cores && !g.morph && noteT <= 0 && !g.tour) { hint = false; noteT = 4; const r = RIDES[nextRide(g)]; setNote({ id: ++noteId, big: `${r.emoji} ${g.terrain === 'water' ? 'BÊN DƯỚI LÀ BIỂN' : 'BÊN DƯỚI LÀ MẶT ĐẤT'}!`, small: `Bấm nút ${r.emoji} Đổi dạng hoặc phím T để hóa ${r.name.toLowerCase()}`, sec: 4 }); }
       if (noteT > 0 && (noteT -= dt) <= 0) setNote(null);
       if (planetT > 0 && (planetT -= dt) <= 0) setPlanet(null);
       if ((hudT -= dt) <= 0) { hudT = 0.1; setHud(hudOf(g)); }
@@ -333,18 +336,16 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
           )}
           <p className="text-2xl font-black">{lv.emoji} Chặng {level + 1}: {lv.name}</p>
           <p className="font-semibold">{lv.blurb} · 2 trùm: {FOES[lv.mid.kind].emoji} {lv.mid.name}, {FOES[lv.boss.kind].emoji} {lv.boss.name}</p>
-          {ridesOf(level).length > 1 && (
             <div className="mx-auto mt-2 flex w-fit max-w-full items-center gap-3 rounded-xl bg-black/30 px-3 py-1.5">
-              <span className="text-left text-sm font-black">{lv.ground === 'water' ? '🌊 Map có biển' : '🛣️ Map có mặt đất'}<br /><span className="text-[#ffd98a]">Đổi dạng giữa trận:</span></span>
-              {ridesOf(level).slice(1).map((r) => (
+              <span className="text-left text-sm font-black">{lv.ground === 'water' ? '🌊 Map biển' : lv.ground === 'land' ? '🛣️ Map mặt đất' : '🌊🛣️ Biển xen đất liền'}<br /><span className="text-[#ffd98a]">Đổi dạng giữa trận:</span></span>
+              {shapesOf(level).map((r) => (
                 <span key={r} className="text-center text-xs font-black">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data URL drawn on this device */}
-                  {photos?.[`${plane.id}-${r}`] ? <img src={photos[`${plane.id}-${r}`]} alt="" className="aspect-[3/2] w-24 object-contain sm:w-32" /> : <span className="block text-4xl">{RIDES[r].emoji}</span>}
+                  {photos?.[`${plane.id}-${r}`] ? <img src={photos[`${plane.id}-${r}`]} alt="" className="aspect-[3/2] w-16 object-contain sm:w-28" /> : <span className="block text-4xl">{RIDES[r].emoji}</span>}
                   {RIDES[r].emoji} {RIDES[r].name}
                 </span>
               ))}
             </div>
-          )}
           {progress.at?.level === level && <p className="text-sm font-black">⏯️ Bay tiếp từ đợt {progress.at.wave + 1}</p>}
           <button onClick={start} className="mt-3 rounded-full bg-[#ffb01f] px-10 py-3 text-lg font-black text-[#171c33] shadow-lg">▶ Cất cánh với {plane.name}</button>
         </div>
@@ -359,7 +360,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
                 <span className="text-xs font-black">CHẶNG {i + 1}</span>
                 <span className="text-3xl">{open(i) ? l.emoji : '🔒'}</span>
                 <span className="text-sm font-black leading-tight">{l.name}</span>
-                {l.ground && <span className="text-[11px] font-black">{ridesOf(i).slice(1).map((r) => RIDES[r].emoji).join(' ')}</span>}
+                <span className="text-[11px] font-black">{shapesOf(i).map((r) => RIDES[r].emoji).join(' ')}</span>
                 {open(i) ? <Rate n={progress.rate[i]} /> : <span className="text-[11px] font-bold">Hạ trùm chặng {i} để mở</span>}
               </button>
             ))}
@@ -398,7 +399,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
             ['🟠', 'Tăng tốc X2', `Nhanh gấp đôi, bất tử và nhân đôi điểm trong ${BOOST_SEC} giây.`],
             ['🔷', 'Lõi biến hình', 'Mỗi chặng có đúng 2 lõi trong cột sáng xanh: một lõi lúc cất cánh, một lõi sau trùm giữa. Chặng 1–2 lên cấp 1 rồi cấp 2, từ chặng 3 lên cấp 2 rồi cấp 3, giữ tới hết chặng.'],
             ['🔫', 'Súng bắn thẳng', 'Tự bắn liên tục, đạn bay thẳng theo tâm ngắm, không bao giờ hết. Mỗi cấp biến hình thêm một nòng và mạnh hơn.'],
-            ['🚤', 'Đổi dạng theo địa hình', 'Chặng 2, 3, 7 có biển: hóa thuyền chiến. Chặng 4, 5, 6, 10 có mặt đất: hóa siêu xe hoặc robot. Các dạng này chạy sát mặt đất, pháo tự ngẩng lên bắn, con chỉ cần lái trái phải.'],
+            ['🚤', 'Đổi dạng theo địa hình', 'Chặng 2 là biển: hóa thuyền chiến. Chặng 3 là mặt đất: hóa siêu xe hoặc robot. Các chặng khác xen kẽ, qua bờ biển là tự đổi dạng. Các dạng này chạy sát mặt đất, pháo tự ngẩng lên bắn, con chỉ cần lái trái phải.'],
             ['🌌', 'Cổng Ngân Hà', 'Bay ra vũ trụ, mỗi chuyến ghé 4 hành tinh.'],
             ['👩', 'Đón mẹ', `Mẹ bay cùng ${RIDE_SEC} giây, hồi 1 tim mỗi ${MOM_EVERY} giây.`],
             ['👨', 'Đón ba', `Ba bay cùng ${RIDE_SEC} giây, tự ngắm bắn thêm khi có kẻ địch.`],
@@ -470,11 +471,11 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
         </div>
         {!paused && (
           <div className={`absolute inset-x-0 flex select-none justify-center gap-1 sm:gap-1.5 ${full && touch ? 'bottom-[150px] landscape:bottom-2 lg:gap-3' : 'bottom-2 sm:gap-3'}`}>
-            {SKILLS.filter((s) => (!touch || s.id !== 'missile') && (s.id !== 'shift' || lv.ground)).map((s) => {
+            {SKILLS.filter((s) => (!touch || s.id !== 'missile')).map((s) => {
               const left = (s.id === 'missile' && !hud.ammo) || (s.id === 'shift' && hud.tour) ? 1 : s.id === 'blast' ? 1 - hud.power / POWER_MAX : hud.cd[s.id] / s.every, ready = left <= 0;
               return (
                 <button key={s.id} {...hold(s.id)} tabIndex={-1} aria-label={`${s.name}${touch ? '' : `, phím ${s.key}`}${ready ? '' : ', đang hồi'}`}
-                  className={`relative ${lv.ground ? 'h-12 w-12' : 'h-14 w-14'} touch-none rounded-full border-2 text-white shadow-lg sm:h-14 sm:w-14 md:h-16 md:w-16 ${ready ? (s.id === 'blast' ? 'border-white bg-[#ff7a1f] motion-safe:animate-pulse' : s.id === 'shift' ? 'border-white bg-[#0f9f7a]' : 'border-white bg-[#4b3aa8]') : 'border-white/50 bg-[#1f2048]/80'}`}>
+                  className={`relative h-12 w-12 touch-none rounded-full border-2 text-white shadow-lg sm:h-14 sm:w-14 md:h-16 md:w-16 ${ready ? (s.id === 'blast' ? 'border-white bg-[#ff7a1f] motion-safe:animate-pulse' : s.id === 'shift' ? 'border-white bg-[#0f9f7a]' : 'border-white bg-[#4b3aa8]') : 'border-white/50 bg-[#1f2048]/80'}`}>
                   {!ready && <span className="absolute inset-0 rounded-full" style={{ background: `conic-gradient(#7a68e0aa ${(1 - left) * 360}deg, transparent 0)` }} />}
                   <span className={`relative block text-xl leading-none sm:text-2xl ${ready ? '' : 'opacity-60'}`}>{s.id === 'shift' ? RIDES[hud.next].emoji : s.emoji}</span>
                   <span className="relative block text-[8.5px] font-black leading-tight sm:text-[9.5px] [text-shadow:0_1px_2px_#0008]">{s.id === 'shield' ? 'Khiên' : s.id === 'shift' ? RIDES[hud.next].name : s.name}</span>

@@ -2,7 +2,7 @@
 // Pure logic — skyScene.ts draws it in 3D and scripts/check-sky.ts plays it headless.
 // Everything lives in the plane's frame: x right, y up, z = distance ahead of the plane.
 
-import { LEVELS } from './levels';
+import { LEVELS, type Terrain } from './levels';
 
 export const DT = 1 / 60;
 export const BOUND_X = 12, MIN_Y = -5, MAX_Y = 7;
@@ -26,7 +26,7 @@ export const SKILLS = [
   { id: 'shield', code: 'KeyZ', key: 'Z', emoji: '🛡️', name: 'Khiên phản đạn', every: 15, text: `Khiên năng lượng ${SHIELD_SEC} giây, đạn địch chạm vào bị bắn ngược lại.` },
   { id: 'zap', code: 'KeyF', key: 'F', emoji: '⚡', name: 'Sét chuỗi', every: 13, text: 'Sét đánh cùng lúc tới 5 kẻ địch hoặc quả bom phía trước.' },
   { id: 'blast', code: 'KeyX', key: 'X', emoji: '💥', name: 'Tuyệt chiêu', every: 0, text: 'Gom sao và bắn trúng để đầy thanh. Tung ra: xóa sạch đạn địch, phóng 10 tên lửa.' },
-  { id: 'shift', code: 'KeyT', key: 'T', emoji: '🔁', name: 'Đổi dạng', every: 4, text: 'Chỉ ở map có biển hoặc mặt đất. Trên biển: hóa thuyền chiến. Trên đất: hóa siêu xe, bấm nữa thành robot, bấm nữa về máy bay.' },
+  { id: 'shift', code: 'KeyT', key: 'T', emoji: '🔁', name: 'Đổi dạng', every: 4, text: 'Trên biển: hóa thuyền chiến. Trên đất: hóa siêu xe, bấm nữa thành robot, bấm nữa về máy bay.' },
 ] as const;
 export type SkillId = (typeof SKILLS)[number]['id'];
 const every = (id: SkillId) => SKILLS.find((s) => s.id === id)!.every;
@@ -55,8 +55,10 @@ export const RIDES: Record<Ride, { name: string; emoji: string; speed: number; t
   robot: { name: 'Robot', emoji: '🤖', speed: 0.85, turn: 0.8, hit: 1.08, text: 'Chậm mà chắc, bắn mạnh nhất' },
 };
 /** In the order the key goes through them. */
-export const ridesOf = (level: number): Ride[] => (LEVELS[level].ground === 'water' ? ['plane', 'boat'] : LEVELS[level].ground === 'land' ? ['plane', 'car', 'robot'] : ['plane']);
-export const nextRide = (g: Sky): Ride => { const all = ridesOf(g.level); return all[(all.indexOf(g.ride) + 1) % all.length]; };
+export const ridesOf = (t: Terrain): Ride[] => (t === 'water' ? ['plane', 'boat'] : ['plane', 'car', 'robot']);
+/** Sea or land under a given fight; mixed levels take turns. */
+export const terrainAt = (level: number, wave: number): Terrain => { const t = LEVELS[level].ground; return t !== 'mix' ? t : (level + wave) % 2 ? 'land' : 'water'; };
+export const nextRide = (g: Sky): Ride => { const all = ridesOf(g.terrain); return all[(all.indexOf(g.ride) + 1) % all.length]; };
 /** Changing shape plays the upgrade scene this many times faster. */
 export const SHIFT_RATE = 2.8;
 
@@ -135,7 +137,7 @@ export interface Beam { id: number; up: boolean; at: number; t: number; from: Fo
 export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean; shift?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride' | 'shore';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -145,6 +147,8 @@ export interface Sky {
   hp: number; safe: number; ammo: number; cool: number;
   /** Index into FORMS. */
   ride: Ride;
+  /** What is below now, how far ahead the coast is (0 = none in sight), and what to become on the next land. */
+  terrain: Terrain; shore: number; wheels: 'car' | 'robot';
   form: number; morph: number; morphRate: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
   items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; bolts: Bolt[]; shots: Shot[]; beams: Beam[];
@@ -172,7 +176,7 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
   return {
     k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, gun: 0.79 + p.load * 0.07 },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: START_AMMO, cool: 0,
-    form: formAfter(level, cores), morph: 0, morphRate: 1, ride: 'plane', boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    form: formAfter(level, cores), morph: 0, morphRate: 1, ride: 'plane', terrain: terrainAt(level, wave), shore: 0, wheels: 'car', boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
     items: [], mines: [], foes: [], missiles: [], bolts: [], shots: [], beams: [],
     level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0, shift: 0 }, strikeT: 7, win: 0, done: false, toured: false,
     calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, cores,
@@ -331,7 +335,7 @@ function stepFight(g: Sky) {
   if (won) gain(g, 200);
   g.cleared++; g.foes = []; g.shots = []; g.beams = []; g.fight = null; g.calm = FOE_EVERY; g.specialT = 1;
   if (f.last) { g.win = WIN_SEC; g.mines = []; gain(g, 1000); emit(g, 'win'); }
-  else if (!g.tour) g.wave++;
+  else if (!g.tour) { g.wave++; if (terrainAt(g.level, g.wave) !== g.terrain) g.shore = SHORE; }
   if (f.boss && !f.last) { g.hp = Math.min(MAX_HP, g.hp + 2); gain(g, 500); emit(g, 'half'); }
 }
 
@@ -349,6 +353,12 @@ function stepBeams(g: Sky) {
   g.beams = g.beams.filter((b) => b.t < BEAM_WARN + BEAM_BURN);
 }
 
+/** The coast comes in sight this far ahead once a fight is over. */
+const SHORE = 190;
+function reshape(g: Sky, to: Ride) {
+  g.ride = to; if (to === 'car' || to === 'robot') g.wheels = to;
+  g.morph = MORPH_SEC; g.morphRate = SHIFT_RATE; g.roll = g.loop = 0; emit(g, 'shift');
+}
 function stepTour(g: Sky) {
   const tr = g.tour;
   if (!tr) return;
@@ -419,17 +429,17 @@ export function step(g: Sky, inp: Input) {
   if (g.over || g.done) return;
   if (g.morph > 0) { // nothing else moves
     const was = g.morph; g.morph = Math.max(0, was - DT * g.morphRate);
-    if (was > MORPH_SEC - MORPH_BURST && g.morph <= MORPH_SEC - MORPH_BURST) emit(g, g.morphRate > 1 ? 'ride' : 'form', undefined, g.morphRate > 1 ? ridesOf(g.level).indexOf(g.ride) : g.form);
+    if (was > MORPH_SEC - MORPH_BURST && g.morph <= MORPH_SEC - MORPH_BURST) emit(g, g.morphRate > 1 ? 'ride' : 'form', undefined, g.form);
     if (!g.morph) g.shield = Math.max(g.shield, g.morphRate > 1 ? 0.6 : 1.2); // shots left hanging in front of the plane must not land at once
     return;
   }
   g.t += DT;
   if (g.win && (g.win -= DT) <= 0) { g.win = 0; g.done = true; return; }
 
-  if (inp.shift && !g.cd.shift && !g.tour && !g.win && LEVELS[g.level].ground) {
-    g.ride = nextRide(g); g.cd.shift = every('shift'); g.morph = MORPH_SEC; g.morphRate = SHIFT_RATE; g.roll = g.loop = 0;
+  if (inp.shift && !g.cd.shift && !g.tour && !g.win) {
+    reshape(g, nextRide(g)); g.cd.shift = every('shift');
     if (g.ride === 'plane') g.vy = 26; // lifts off
-    emit(g, 'shift'); return;
+    return;
   }
   stepTricks(g, inp);
   if (inp.roll && !g.cd.roll && !g.loop) { g.roll = ROLL_SEC; g.cd.roll = ROLL_EVERY; emit(g, 'roll', undefined, inp.dx < 0 ? -1 : 1); }
@@ -447,6 +457,10 @@ export function step(g: Sky, inp: Input) {
   if (g.over) return;
 
   const dz = g.speed * DT;
+  if (g.shore && (g.shore -= dz) <= 0) { // a boat grows wheels on the beach, a car a keel
+    g.shore = 0; g.terrain = g.terrain === 'water' ? 'land' : 'water';
+    if (g.ride !== 'plane') reshape(g, g.terrain === 'water' ? 'boat' : g.wheels); else emit(g, 'shore');
+  }
   if ((g.waveIn -= dz) <= 0) spawnWave(g);
   // specials wait for calm sky, and only one is on its way at a time
   if (!g.fight && !g.tour && !g.win && !g.items.some((i) => i.kind !== 'star' && i.kind !== 'ammo') && (g.specialT -= DT) <= 0) {

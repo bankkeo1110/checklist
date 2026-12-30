@@ -4,6 +4,7 @@ import { armor, ball, blobGeo, box, buildIsland, cone, geo, mat, part, tube } fr
 
 export type Scenery = 'isle' | 'spire' | 'ice' | 'volcano' | 'city' | 'glow' | 'fort' | 'rocks';
 export type Weather = 'rain' | 'snow' | 'embers' | 'spores';
+type Paint = [deep: string, high: string, glow: string];
 export interface World {
   top: string; mid: string; low: string; sun: string; light: string; tone: string; shade: string;
   dir: [number, number, number]; night: number; scenery: Scenery; weather?: Weather;
@@ -13,21 +14,21 @@ export interface World {
   bossTurn?: number;
   /** How strongly bright things glow. */
   bloom: number;
-  /** The surface below, where the level has one: dark part, light part, and the colour of its foam, cracks or lane lights. */
-  ground?: [deep: string, high: string, glow: string];
+  /** The sea and the land below: dark part, light part, and the colour of the foam, or of the lane lights and cracks. */
+  sea: Paint; land: Paint;
 }
 
 export const WORLDS: World[] = [
-  { top: '#2350a8', mid: '#7d9fd8', low: '#ffc98a', sun: '#fff2c4', light: '#ffc9a0', tone: '#b594cb', shade: '#6f62a8', dir: [-0.62, 0.17, -0.77], night: 0, scenery: 'isle', bloom: 0.32 },
-  { top: '#1c74d4', mid: '#69bdf0', low: '#c4e9fb', sun: '#fffdf0', light: '#eef6ff', tone: '#a9caee', shade: '#6d9ad8', dir: [0.5, 0.42, -0.75], ground: ['#0a5fa8', '#35c3d6', '#ffffff'], night: 0, scenery: 'isle', bloom: 0.22 },
-  { top: '#0c1620', mid: '#22384a', low: '#4d7480', sun: '#bfe0e6', light: '#7a98a6', tone: '#3f5868', shade: '#1b2935', dir: [0.35, 0.3, -0.89], ground: ['#0b1c26', '#2c505c', '#a9cbd2'], night: 0.35, scenery: 'spire', weather: 'rain', bloom: 0.6 },
-  { top: '#0d2f66', mid: '#2f74b5', low: '#a9dcf0', sun: '#ffffff', light: '#dcf3fb', tone: '#8fc3de', shade: '#467aad', dir: [-0.45, 0.22, -0.86], ground: ['#5d9cc9', '#d9f1fb', '#7ff0ff'], night: 0.45, scenery: 'ice', weather: 'snow', aurora: '#3dffc0', bossTurn: 0.52, bloom: 0.3 },
-  { top: '#1c070c', mid: '#5a1418', low: '#ff6a24', sun: '#ffd27a', light: '#b5452c', tone: '#5e1f24', shade: '#260b12', dir: [0.2, 0.08, -0.98], ground: ['#14080a', '#38191c', '#ff5a14'], night: 0.25, scenery: 'volcano', weather: 'embers', bossTurn: 0.04, bloom: 0.65 },
-  { top: '#080524', mid: '#2a1258', low: '#d0389a', sun: '#ffe9f7', light: '#9a63d8', tone: '#4a2f8c', shade: '#1c1347', dir: [0.55, 0.36, -0.75], ground: ['#0b0820', '#1f1648', '#35e0ff'], night: 1, scenery: 'city', bloom: 0.7 },
-  { top: '#021420', mid: '#063a48', low: '#1fa88f', sun: '#d6fff0', light: '#3f9f94', tone: '#175663', shade: '#08262f', dir: [-0.5, 0.4, -0.77], ground: ['#02222c', '#0a5a5e', '#35ffd0'], night: 1, scenery: 'glow', weather: 'spores', aurora: '#3d8bff', bossTurn: 0.55, bloom: 0.75 },
-  { top: '#060414', mid: '#0a0722', low: '#141034', sun: '#fff0d0', light: '#c9b79a', tone: '#5f5668', shade: '#1d1a30', dir: [-0.6, 0.3, -0.74], night: 1, scenery: 'rocks', neb: '#2c1a10', bloom: 0.6 },
-  { top: '#0a0322', mid: '#1a0638', low: '#3a1050', sun: '#ffd9f6', light: '#d9a0e0', tone: '#6a3a86', shade: '#241036', dir: [0.6, 0.35, -0.72], night: 1, scenery: 'rocks', neb: '#8a1d92', bossTurn: 0.12, bloom: 0.8 },
-  { top: '#050204', mid: '#2a060b', low: '#b3121a', sun: '#ff5a3c', light: '#7a2028', tone: '#36101a', shade: '#12060c', dir: [0.05, 0.24, -0.97], ground: ['#0a0507', '#241015', '#ff2a1f'], night: 0.7, scenery: 'fort', weather: 'embers', bloom: 0.8 },
+  { top: '#2350a8', mid: '#7d9fd8', low: '#ffc98a', sun: '#fff2c4', light: '#ffc9a0', tone: '#b594cb', shade: '#6f62a8', dir: [-0.62, 0.17, -0.77], sea: ['#24407f', '#e08a78', '#fff0dc'], land: ['#4a3a5c', '#b98a86', '#ffd08a'], night: 0, scenery: 'isle', bloom: 0.32 },
+  { top: '#1c74d4', mid: '#69bdf0', low: '#c4e9fb', sun: '#fffdf0', light: '#eef6ff', tone: '#a9caee', shade: '#6d9ad8', dir: [0.5, 0.42, -0.75], sea: ['#0a5fa8', '#35c3d6', '#ffffff'], land: ['#5f8f5a', '#d8c890', '#ffffff'], night: 0, scenery: 'isle', bloom: 0.22 },
+  { top: '#0c1620', mid: '#22384a', low: '#4d7480', sun: '#bfe0e6', light: '#7a98a6', tone: '#3f5868', shade: '#1b2935', dir: [0.35, 0.3, -0.89], sea: ['#0b1c26', '#2c505c', '#a9cbd2'], land: ['#141d24', '#33464f', '#8fe6ff'], night: 0.35, scenery: 'spire', weather: 'rain', bloom: 0.6 },
+  { top: '#0d2f66', mid: '#2f74b5', low: '#a9dcf0', sun: '#ffffff', light: '#dcf3fb', tone: '#8fc3de', shade: '#467aad', dir: [-0.45, 0.22, -0.86], sea: ['#0f4a80', '#58b6d8', '#ffffff'], land: ['#5d9cc9', '#d9f1fb', '#7ff0ff'], night: 0.45, scenery: 'ice', weather: 'snow', aurora: '#3dffc0', bossTurn: 0.52, bloom: 0.3 },
+  { top: '#1c070c', mid: '#5a1418', low: '#ff6a24', sun: '#ffd27a', light: '#b5452c', tone: '#5e1f24', shade: '#260b12', dir: [0.2, 0.08, -0.98], sea: ['#2a0a08', '#7a1c0c', '#ff6a1a'], land: ['#14080a', '#38191c', '#ff5a14'], night: 0.25, scenery: 'volcano', weather: 'embers', bossTurn: 0.04, bloom: 0.65 },
+  { top: '#080524', mid: '#2a1258', low: '#d0389a', sun: '#ffe9f7', light: '#9a63d8', tone: '#4a2f8c', shade: '#1c1347', dir: [0.55, 0.36, -0.75], sea: ['#0a0830', '#3a1f7a', '#ff5ad0'], land: ['#0b0820', '#1f1648', '#35e0ff'], night: 1, scenery: 'city', bloom: 0.7 },
+  { top: '#021420', mid: '#063a48', low: '#1fa88f', sun: '#d6fff0', light: '#3f9f94', tone: '#175663', shade: '#08262f', dir: [-0.5, 0.4, -0.77], sea: ['#02222c', '#0a5a5e', '#35ffd0'], land: ['#062028', '#124a4c', '#6affc8'], night: 1, scenery: 'glow', weather: 'spores', aurora: '#3d8bff', bossTurn: 0.55, bloom: 0.75 },
+  { top: '#060414', mid: '#0a0722', low: '#141034', sun: '#fff0d0', light: '#c9b79a', tone: '#5f5668', shade: '#1d1a30', dir: [-0.6, 0.3, -0.74], sea: ['#0a1030', '#2a4a8a', '#9fd0ff'], land: ['#15111c', '#3b3140', '#ffb45a'], night: 1, scenery: 'rocks', neb: '#2c1a10', bloom: 0.6 },
+  { top: '#0a0322', mid: '#1a0638', low: '#3a1050', sun: '#ffd9f6', light: '#d9a0e0', tone: '#6a3a86', shade: '#241036', dir: [0.6, 0.35, -0.72], sea: ['#1a0638', '#7a2a9e', '#ff9af0'], land: ['#12061f', '#3a1a52', '#ff6ae8'], night: 1, scenery: 'rocks', neb: '#8a1d92', bossTurn: 0.12, bloom: 0.8 },
+  { top: '#050204', mid: '#2a060b', low: '#b3121a', sun: '#ff5a3c', light: '#7a2028', tone: '#36101a', shade: '#12060c', dir: [0.05, 0.24, -0.97], sea: ['#150a2c', '#4b2468', '#ffa04a'], land: ['#0a0507', '#241015', '#ff2a1f'], night: 0.7, scenery: 'fort', weather: 'embers', bloom: 0.8 },
 ];
 
 type V3 = [number, number, number];

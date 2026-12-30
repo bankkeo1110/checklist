@@ -124,13 +124,12 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       e.set(rnd(0, 6), rnd(0, 6), 0);
       lists[Math.floor(Math.random() * 4)].push(new THREE.Matrix4().compose(v3.set(x, y, z), q.setFromEuler(e), s3.set(s, s * flat, s)));
     };
-    if (!W.ground) for (let i = 0; i < 105; i++) puff(rnd(-190, 190), rnd(-33, -23), rnd(-CHUNK, 0), rnd(13, 24), 0.75);
     for (let i = 0; i < 11; i++) { // towers on both sides, never in the flying lane
-      const side = i % 2 ? 1 : -1, x = side * (W.ground ? rnd(110, 210) : rnd(48, 170)), z = rnd(-CHUNK, 0), h = rnd(12, 40); // over sea and land they are far-off banks of cloud
+      const side = i % 2 ? 1 : -1, x = side * rnd(110, 210), z = rnd(-CHUNK, 0), h = rnd(12, 40);
       for (let k = 0; k < 8; k++) { const f = k / 8; puff(x + rnd(-14, 14) * (1.1 - f), -20 + h * f, z + rnd(-12, 12) * (1.1 - f), rnd(9, 15) * (1.15 - f * 0.55), 1); }
     }
     for (let i = 0; i < 7; i++) {
-      const x = (i % 2 ? 1 : -1) * rnd(24, 60), y = W.ground ? rnd(9, 22) : rnd(-12, 16), z = rnd(-CHUNK, 0), n = 4;
+      const x = (i % 2 ? 1 : -1) * rnd(24, 60), y = rnd(9, 22), z = rnd(-CHUNK, 0), n = 4;
       for (let k = 0; k < n; k++) puff(x + (k - n / 2) * 3.6, y + rnd(-0.8, 0.8), z + rnd(-2, 2), rnd(2.4, 4.4), 0.7);
     }
     lists.forEach((l, i) => {
@@ -138,7 +137,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       l.forEach((mm, k) => im.setMatrixAt(k, mm)); im.frustumCulled = false; chunk.add(im);
     });
     for (let i = 0; i < 3; i++) {
-      const o = buildScenery(W.scenery, ci * 3 + i); o.position.set(((ci + i) % 2 ? 1 : -1) * rnd(24, 40), W.ground ? GROUND_Y - 0.3 : rnd(-10, -3), -CHUNK * (0.15 + i * 0.33)); chunk.add(o);
+      const o = buildScenery(W.scenery, ci * 3 + i); o.position.set(((ci + i) % 2 ? 1 : -1) * rnd(24, 40), lv.space ? rnd(-10, -3) : GROUND_Y - 0.3, -CHUNK * (0.15 + i * 0.33)); chunk.add(o);
     }
     if (W.scenery === 'isle' && ci !== 1) { const ship = buildAirship(); ship.position.set((ci ? 1 : -1) * rnd(34, 48), rnd(9, 17), -CHUNK * 0.8); ship.rotation.y = rnd(-0.6, 0.6); ship.name = 'ship'; chunk.add(ship); }
     if (lv.space) for (const o of chunk.children) if (o instanceof THREE.InstancedMesh) o.visible = false; // only the rocks are left out there
@@ -146,42 +145,44 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     return chunk;
   });
 
-  // ── the sea, or a road through ice, lava, neon or steel: one plane, painted in the shader and scrolled there ──
-  const land = lv.ground === 'land', g3 = (W.ground ?? ['#000', '#000', '#000']).map(col);
+  // ── the sea and the land, one plane painted and scrolled in the shader; `edge` is the coast between them ──
+  const [s1, s2, s3c, l1, l2, l3] = [...W.sea, ...W.land].map((c) => ({ value: col(c) })), nocturnal = W.night > 0.5;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1300), new THREE.ShaderMaterial({
-    uniforms: { ...u, scroll: { value: 0 }, a: { value: g3[0] }, b: { value: g3[1] }, g: { value: g3[2] }, lamp: { value: W.night > 0.5 || W.scenery === 'volcano' ? 1.6 : 0.95 } },
+    transparent: !!lv.space, uniforms: { ...u, scroll: { value: 0 }, edge: { value: 1e5 }, back: { value: 0 }, front: { value: 0 }, s1, s2, s3: s3c, l1, l2, l3, lamp: { value: nocturnal || W.scenery === 'volcano' ? 1.6 : 0.95 } },
     vertexShader: 'varying vec3 w; void main(){ vec4 k = modelMatrix * vec4(position, 1.); w = k.xyz; gl_Position = projectionMatrix * viewMatrix * k; }',
-    fragmentShader: `varying vec3 w; uniform vec3 a, b, g, low, mid, top, sun, dir; uniform float scroll, time, flash, lamp; ${NOISE}
+    fragmentShader: `varying vec3 w; uniform vec3 s1, s2, s3, l1, l2, l3, low, mid, top, sun, dir; uniform float scroll, time, flash, lamp, edge, back, front; ${NOISE}
       float wave(vec2 p){ return n3(vec3(p * vec2(.16, .1), time * .7)) + .5 * n3(vec3(p * .42 + time * .3, time * 1.1)) + .22 * n3(vec3(p * 1.3, time * 1.7)); }
       void main(){
         vec2 p = vec2(w.x, w.z - scroll); vec3 v = normalize(cameraPosition - w); float d = distance(cameraPosition, w), near = 1. - smoothstep(30., 260., d); vec3 c, glow = vec3(0.);
-        ${land ? `
-        float side = abs(p.x), road = 1. - smoothstep(14.6, 14.9, side), px = fwidth(p.x) + .02, pz = fwidth(p.y) + .02;
-        float rough = n3(vec3(p * .06, 2.)) * .6 + n3(vec3(p * .31, 5.)) * .4, grain = n3(vec3(p * 2.2, 1.)) * near;
-        float crack = 1. - smoothstep(0., .035 + px * .02, abs(n3(vec3(p * .11, 9.)) - .5)); crack *= smoothstep(.35, .6, n3(vec3(p * .03, 4.)));
-        vec3 wild = mix(a, b, smoothstep(.25, .75, rough)) * (.86 + .28 * grain);
-        vec3 deck = mix(a, b, .3 + .16 * rough) * (.9 + .16 * grain);
-        float joint = 1. - smoothstep(.06, .06 + pz * 1.5, abs(fract(p.y / 18.) - .5) * 18.); deck *= 1. - joint * .4 * near;
-        c = mix(wild, deck, road);
-        float edge = 1. - smoothstep(.22, .22 + px * 1.5, abs(side - 14.2)), lane = (1. - smoothstep(.11, .11 + px * 1.5, abs(side - 4.7))) * step(.45, fract(p.y / 11.));
-        float arrow = (1. - smoothstep(.2, .2 + px * 2., abs(fract((p.y + side * 1.4) / 46.) - .5) * 46. - .5)) * step(side, 2.6);
-        glow = g * lamp * (edge + lane * .75 + arrow * .55 + crack * (1. - road) * 1.1);
-        vec3 r = reflect(-v, vec3(0., 1., 0.)); c += mix(low, mid, smoothstep(0., .4, r.y)) * pow(1. - v.y, 5.) * .5 * road; // a wet shine on the road
-        ` : `
-        float e = .35 + d * .012, h = wave(p), hx = wave(p + vec2(e, 0.)), hz = wave(p + vec2(0., e));
-        vec3 n = normalize(vec3((h - hx) / e * (.5 + near), 1., (h - hz) / e * (.5 + near)));
-        float f = .04 + .96 * pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n);
-        vec3 sky = mix(low, mid, smoothstep(.02, .3, r.y)); sky = mix(sky, top, smoothstep(.3, .9, r.y));
-        c = mix(mix(a, b, smoothstep(.55, 1.25, h)), sky, min(.8, f)) + sun * pow(max(dot(r, normalize(dir)), 0.), 160.) * .8;
-        float foam = smoothstep(1.2, 1.36, h + .16 * n3(vec3(p * 2.6, time))) * near;
-        ${W.night > 0.5 ? 'glow = g * (foam * .9 + pow(n3(vec3(p * .07, time * .25)), 5.) * 2.2 * near);' : 'c = mix(c, g, foam * .8);'}
-        `}
+        float px = fwidth(p.x) + .02, pz = fwidth(p.y) + .02, coast = w.z - edge + (n3(vec3(w.x * .07, 3., 0.)) - .5) * 16., shore = abs(coast);
+        if ((coast > 0. ? back : front) > .5) {
+          float side = abs(p.x), road = 1. - smoothstep(14.6, 14.9, side);
+          float rough = n3(vec3(p * .06, 2.)) * .6 + n3(vec3(p * .31, 5.)) * .4, grain = n3(vec3(p * 2.2, 1.)) * near;
+          float crack = 1. - smoothstep(0., .035 + px * .02, abs(n3(vec3(p * .11, 9.)) - .5)); crack *= smoothstep(.35, .6, n3(vec3(p * .03, 4.)));
+          vec3 wild = mix(l1, l2, smoothstep(.25, .75, rough)) * (.86 + .28 * grain);
+          vec3 deck = mix(l1, l2, .3 + .16 * rough) * (.9 + .16 * grain);
+          float joint = 1. - smoothstep(.06, .06 + pz * 1.5, abs(fract(p.y / 18.) - .5) * 18.); deck *= 1. - joint * .4 * near;
+          c = mix(wild, deck, road);
+          float rail = 1. - smoothstep(.22, .22 + px * 1.5, abs(side - 14.2)), lane = (1. - smoothstep(.11, .11 + px * 1.5, abs(side - 4.7))) * step(.45, fract(p.y / 11.));
+          float arrow = (1. - smoothstep(.2, .2 + px * 2., abs(fract((p.y + side * 1.4) / 46.) - .5) * 46. - .5)) * step(side, 2.6);
+          glow = l3 * lamp * (rail + lane * .75 + arrow * .55 + crack * (1. - road) * ${W.night > 0.2 ? '1.1' : '.0'});
+          vec3 r = reflect(-v, vec3(0., 1., 0.)); c += mix(low, mid, smoothstep(0., .4, r.y)) * pow(1. - v.y, 5.) * .5 * road; // a wet shine on the road
+          float beach = 1. - smoothstep(4., 11., shore); c = mix(c, mix(l2, vec3(.93, .84, .66), ${nocturnal ? '.15' : '.6'}) * (.85 + .2 * grain), beach); glow *= 1. - beach;
+        } else {
+          float e = .35 + d * .012, h = wave(p), hx = wave(p + vec2(e, 0.)), hz = wave(p + vec2(0., e));
+          vec3 n = normalize(vec3((h - hx) / e * (.5 + near), 1., (h - hz) / e * (.5 + near)));
+          float f = .04 + .96 * pow(1. - max(dot(n, v), 0.), 4.); vec3 r = reflect(-v, n);
+          vec3 sky = mix(low, mid, smoothstep(.02, .3, r.y)); sky = mix(sky, top, smoothstep(.3, .9, r.y));
+          c = mix(mix(s1, s2, smoothstep(.55, 1.25, h)), sky, min(${W.scenery === 'fort' ? '.35' : '.8'}, f)) + sun * pow(max(dot(r, normalize(dir)), 0.), 160.) * .8;
+          float surf = (1. - smoothstep(0., 3.5, abs(shore - 2.5 - sin(time * 2.) * 1.2))), foam = max(smoothstep(1.2, 1.36, h + .16 * n3(vec3(p * 2.6, time))) * near, surf);
+          ${nocturnal || W.scenery === 'volcano' ? 'glow = s3 * (foam * .9 + pow(n3(vec3(p * .07, time * .25)), 5.) * 2.2 * near);' : 'c = mix(c, s3, foam * .8);'}
+        }
         c = min(c, vec3(1.)) + glow * (1. - smoothstep(120., 420., d)) + flash * .2;
-        gl_FragColor = vec4(mix(c, low, smoothstep(130., 620., d)), 1.);
+        ${lv.space ? 'gl_FragColor = vec4(c, (1. - smoothstep(20., 62., abs(w.x))) * (1. - smoothstep(130., 330., d))); // a ribbon through the stars' : 'gl_FragColor = vec4(mix(c, low, smoothstep(130., 620., d)), 1.);'}
         #include <colorspace_fragment>
       }`,
   }));
-  ground.rotation.x = -Math.PI / 2; ground.frustumCulled = false; ground.visible = !!W.ground; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.frustumCulled = false; ground.renderOrder = -1; scene.add(ground);
   const shade = buildShadow(); shade.visible = false; scene.add(shade);
 
   // ── sparks (smoke, fire, glitter) ──
@@ -365,7 +366,7 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
     }
   }
 
-  let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0, loopUp = 1, lookY = 1.2;
+  let time = 0, scroll = 0, shake = 0, space = lv.space ? 1 : 0, flash = 0, slow = 0, frames = 0, loopUp = 1, lookY = 1.2, coast = 1e5;
   const camPos = new THREE.Vector3(0, 3, 11), look = new THREE.Vector3();
 
   // the straight cannon: a row of glowing rounds per volley
@@ -425,7 +426,10 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
 
     // clouds
     world.visible = lv.space || space < 0.97; world.position.y = lv.space ? 0 : -space * space * 90;
-    ground.visible = !!W.ground && space < 0.97; ground.position.set(g.x, GROUND_Y + world.position.y, -560); ground.material.uniforms.scroll.value = scroll;
+    ground.visible = lv.space || space < 0.97; ground.position.set(g.x, GROUND_Y + world.position.y, -560);
+    if (g.shore) coast = -g.shore; else if (coast < 60) coast += g.speed * dt; // it stays drawn until it is behind the camera
+    const gu = ground.material.uniforms, onLand = g.terrain === 'land';
+    gu.scroll.value = scroll; gu.edge.value = coast < 60 ? coast : 1e5; gu.front.value = +(g.shore ? !onLand : onLand); gu.back.value = +(g.shore ? onLand : !onLand);
     chunks.forEach((c, i) => {
       c.position.z = ((scroll + i * CHUNK) % (CHUNK * CHUNKS)) - CHUNK * (CHUNKS - 1) + 30;
       for (const o of c.children) if (o.name === 'ship') o.position.y += Math.sin(time * 0.6 + i) * 0.006;
@@ -469,10 +473,10 @@ export function createSky(host: HTMLElement, model: PlaneDef = PLANES[0], pilotN
       for (const [o, k] of [[veil, light], [column, light], [floor, light * 0.7], [gate, smooth((at - 0.3) / 0.25) * smooth((MORPH_BURST + 0.25 - at) / 0.25)], [nova, at - MORPH_BURST]] as const) { o.visible = k > 0.01; o.material.uniforms.k.value = k; o.material.uniforms.t.value = at; }
       if (done > 0 && done < 1) { const a = rnd(0, 6.283); v3.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0).applyQuaternion(gate.quaternion).add(gate.position); spark(v3.x, v3.y, v3.z, 1, '#' + aura.getHexString(), 5, 0.4, 0.35); }
     }
-    if (low && !landed && g.y < MIN_Y + 0.4 && !still) { landed = true; shock(g.x, GROUND_Y + 0.4, 0, 7, land ? '#ffe2b0' : '#e8fbff'); spark(g.x, GROUND_Y + 0.3, 0, 40, land ? '#d8c4a8' : '#f2fdff', 13, 1.5, 0.7); shake = 0.45; }
+    if (low && !landed && g.y < MIN_Y + 0.4 && !still) { landed = true; shock(g.x, GROUND_Y + 0.4, 0, 7, onLand ? '#ffe2b0' : '#e8fbff'); spark(g.x, GROUND_Y + 0.3, 0, 40, onLand ? '#d8c4a8' : '#f2fdff', 13, 1.5, 0.7); shake = 0.45; }
     if (low && landed && !still && !lift) for (const s of [-1, 1]) { // wake, or dust and sparks off the tyres
       if (g.ride === 'boat') { spark(g.x + s * 1.1, GROUND_Y + 0.25, 2.6, 1, '#f2fdff', 4.5, 1.5, 0.5); if (Math.random() < 0.5) spark(g.x + s * 1.2, GROUND_Y + 0.3, -1.6, 1, '#d6f4ff', 3.5, 0.8, 0.35); }
-      else if (Math.random() < (g.ride === 'car' ? 0.25 + Math.abs(g.vx) * 0.05 : 0.12)) spark(g.x + s * (g.ride === 'car' ? 1.4 : 0.5), GROUND_Y + 0.2, g.ride === 'car' ? 2 : 0.4, 1, Math.abs(g.vx) > 12 ? '#ffc25a' : W.ground![1], 3, 0.9, 0.4);
+      else if (Math.random() < (g.ride === 'car' ? 0.25 + Math.abs(g.vx) * 0.05 : 0.12)) spark(g.x + s * (g.ride === 'car' ? 1.4 : 0.5), GROUND_Y + 0.2, g.ride === 'car' ? 2 : 0.4, 1, Math.abs(g.vx) > 12 ? '#ffc25a' : W.land[1], 3, 0.9, 0.4);
     }
     shade.visible = ground.visible && !inSpace; if (shade.visible) { const h = p.position.y - GROUND_Y, k = Math.max(0, 1 - h / 15); shade.position.set(p.position.x, GROUND_Y + 0.06, p.position.z); shade.scale.set(2.4 + h * 0.1, 1, 3.6 + h * 0.1); (shade.material as THREE.ShaderMaterial).uniforms.k.value = 0.6 * k; }
     if (low) nameTag?.position.set(p.position.x, p.position.y - 0.75, 3.6); else nameTag?.position.set(p.position.x, p.position.y - 1.75, 1); // below the plane, clear of whatever flies in
