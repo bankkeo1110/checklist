@@ -11,6 +11,7 @@ import { planePhotos } from './skyPlanes';
 import { buildRide } from './skyRides';
 import { clockText, useParentGift, usePauseWhenHidden, usePlayClock } from './playClock';
 import { createSky } from './skyScene';
+import { useFullScreen } from './useFullScreen';
 
 type Stage = 'menu' | 'play' | 'result' | 'over' | 'nogl';
 interface Hud { hp: number; ammo: number; score: number; form: number; boost: number; foe: { name: string; emoji: string; pct: number } | null; mom: number; dad: number; wave: number; combo: number; power: number; cd: Sky['cd']; ride: Ride; next: Ride; tour: boolean; way: number }
@@ -109,8 +110,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const [progress, setProgress] = useState<Progress>({ rate: LEVELS.map(() => 0), at: null });
   const [level, setLevel] = useState(0);
   const [touch, setTouch] = useState(false);
-  const [full, setFull] = useState(false);
-  const wantFull = useRef<boolean | null>(null); // the last choice, kept for the next flight; phones start full
+  const { full, goFull, enter, toggle } = useFullScreen(stage === 'play', touch);
   const [hud, setHud] = useState<Hud>(() => hudOf(newSky()));
   const [note, setNote] = useState<Note | null>(null);
   const [planet, setPlanet] = useState<Note | null>(null); // on its own line, so a space fight cannot wipe the fact
@@ -196,28 +196,6 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     return () => { cancelAnimationFrame(raf); scene.dispose(); setNote(null); setPlanet(null); };
   }, [stage, preview, planeId, pilot, level]);
 
-  /** The game covers the page by itself; the browser's own full screen comes on top where there is one (not on iPhone). */
-  const goFull = useCallback((on: boolean) => {
-    wantFull.current = on; setFull(on);
-    if (on) document.documentElement.requestFullscreen?.().catch(() => {});
-    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  }, []);
-  useEffect(() => {
-    if (stage !== 'play') return;
-    // Esc leaves full screen on a computer. A tablet can drop out from a swipe while steering, so there the game stays large.
-    const onChange = () => { if (!document.fullscreenElement && !touch) { wantFull.current = false; setFull(false); } };
-    document.addEventListener('fullscreenchange', onChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', onChange); setFull(false);
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    };
-  }, [stage, touch]);
-  useEffect(() => {
-    if (!full) return;
-    const was = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = was; };
-  }, [full]);
-
   const press = useCallback((key: SkillId) => { keys.current[key] = true; }, []); // the flight loop lets go of it itself
 
   // keyboard
@@ -228,7 +206,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     };
     const on = (v: boolean) => (e: KeyboardEvent) => {
       if (v && !e.repeat && (e.code === 'KeyP' || e.code === 'Escape')) { setPaused((p) => !p); return; }
-      if (v && !e.repeat && e.code === 'KeyM') { goFull(!wantFull.current); return; }
+      if (v && !e.repeat && e.code === 'KeyM') { toggle(); return; }
       const key = map[e.code];
       if (!key) return;
       e.preventDefault(); if (e.repeat) return;
@@ -237,7 +215,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
     const down = on(true), up = on(false);
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
-  }, [stage, goFull, press]);
+  }, [stage, toggle, press]);
 
   const moveStick = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), R = r.width / 2;
@@ -262,7 +240,7 @@ export default function SkyGame({ pilot, preview = false }: { pilot: string; pre
   const start = () => {
     if (!preview && getCredit() <= 0) { setStage('over'); return; }
     setResult(null); setPaused(false); setStage('play');
-    if (wantFull.current ?? touch) goFull(true); // inside the tap, or the browser refuses
+    enter();
   };
 
   if (secondsLeft === null) return <p className="text-center font-semibold text-gray-500">Đang tải…</p>;

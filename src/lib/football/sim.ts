@@ -6,6 +6,9 @@ export const VW = 640, VH = 360;          // what the camera shows
 export const W = 960, H = 560;            // the whole pitch
 export const GY1 = H / 2 - 62, GY2 = H / 2 + 62;
 const MX = 12, MY = 14;
+/** Penalty box: depth from the goal line, half its width, and where the spot is. */
+export const BOX_D = 130, BOX_HW = 145, SPOT = 96;
+export const BAR = 38;                    // height of the crossbar
 export const CHARGE_FULL = 40;
 export const MATCH_SECONDS = 300;
 
@@ -100,15 +103,16 @@ export interface Difficulty {
   myKi: number;     // how fast your ki bar fills
   allySpd: number;  // your AI team-mates' speed
   allyAggro: number;// how hard your team-mates fight for the ball
+  ref: number;      // 0…1 how strict the referee is with your side
 }
 
 export const DIFFICULTIES: Difficulty[] = [
   { id: 'de', name: 'Dễ', emoji: '😊', blurb: 'Đối thủ chạy chậm và ít sút, cú sút của bạn tự nhắm vào góc trống.',
-    cpu: 0.8, aggro: 0.4, theirGk: 1.15, myGk: 0.65, shot: 1.05, aim: 0.6, myKi: 1.6, allySpd: 1.1, allyAggro: 1.7 },
+    cpu: 0.8, aggro: 0.4, theirGk: 1.15, myGk: 0.65, shot: 1.05, aim: 0.6, myKi: 1.6, allySpd: 1.1, allyAggro: 1.7, ref: 0.5 },
   { id: 'vua', name: 'Vừa', emoji: '😐', blurb: 'Đối thủ đá rắn hơn, trợ giúp nhắm bóng ít đi. Phải biết chuyền và xoạc.',
-    cpu: 0.9, aggro: 0.7, theirGk: 1.05, myGk: 0.85, shot: 1, aim: 0.4, myKi: 1.3, allySpd: 1.04, allyAggro: 1.2 },
+    cpu: 0.9, aggro: 0.7, theirGk: 1.05, myGk: 0.85, shot: 1, aim: 0.4, myKi: 1.3, allySpd: 1.04, allyAggro: 1.2, ref: 0.8 },
   { id: 'kho', name: 'Khó', emoji: '😤', blurb: 'Luật chơi gốc: đối thủ lì đòn, thủ môn bắt giỏi, không có trợ giúp nhắm bóng.',
-    cpu: 1, aggro: 1, theirGk: 0.95, myGk: 1, shot: 1, aim: 0, myKi: 1, allySpd: 1, allyAggro: 1 },
+    cpu: 1, aggro: 1, theirGk: 0.95, myGk: 1, shot: 1, aim: 0, myKi: 1, allySpd: 1, allyAggro: 1, ref: 1 },
 ];
 export const DEFAULT_DIFFICULTY = 0;
 
@@ -145,6 +149,7 @@ export interface P {
   x: number; y: number; vx: number; vy: number; fx: number; fy: number;
   down: number; cd: number; charge: number; slide: number; hold: number; hx: number; hy: number;
   react: number; dive: number; safe: number; kickT: number; sprint: boolean;
+  yellow: number;
 }
 export interface Sup { kind: SupKind; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; rolled: boolean }
 export interface Ball {
@@ -153,12 +158,31 @@ export interface Ball {
 }
 export interface Msg { text: string; ttl: number; max: number; color: string }
 export interface Ev { t: string; x: number; y: number; side?: Side; color?: string; kind?: SupKind }
+/** The referee has blown: `card` 0 = a word, 1 = yellow, 2 = second yellow, 3 = straight red. */
+export interface Foul { p: P; q: P; card: 0 | 1 | 2 | 3; pen: boolean; x: number; y: number }
+/** A shot from a dead ball: one taker against the keeper (and the wall on a free kick). */
+export interface Dead {
+  kind: 'pen' | 'free'; side: Side; p: P; gk: P; wall: P[]; x: number; y: number;
+  stage: 'aim' | 'run' | 'fly' | 'end'; t: number; fly: number;
+  ay: number; az: number;                 // aim: sideways from the middle of the goal, and height
+  charge: number; power: number; curve: number;
+  dive: { y: -1 | 0 | 1; up: boolean; t: number } | null;
+  out: 'goal' | 'save' | 'miss' | 'post' | 'wall' | null;
+}
+export interface Shootout { res: [boolean[], boolean[]] }
+export const SO_ROUNDS = 3;
+export const RUN_UP = 30;
+/** How long a team plays a man short after a red card, in seconds of play; then a substitute comes on. */
+export const SHORT_SEC = 60;
 export interface Game {
   ps: P[]; ball: Ball; score: [number, number]; ctl: P; kick: number; freeze: number;
-  phase: 'play' | 'goal' | 'full'; phaseT: number; lastGoal: Side; scorer: P | null;
+  phase: 'play' | 'goal' | 'foul' | 'dead' | 'full'; phaseT: number; lastGoal: Side; scorer: P | null;
   msgs: Msg[]; ev: Ev[]; frame: number; prevShoot: boolean; prevPass: boolean;
-  ki: [number, number]; sups: [number, number]; awake: [number, number]; stamina: number; time: number; golden: boolean; goldenT: number; shotCd: [number, number];
+  ki: [number, number]; sups: [number, number]; awake: [number, number]; stamina: number; time: number; shotCd: [number, number];
   level: Level; ally: Level; diff: Difficulty;
+  foul: Foul | null; dead: Dead | null; so: Shootout | null;
+  cards: { yellow: [number, number]; red: [number, number] };
+  bench: { side: Side; role: number; t: number }[];
 }
 export interface Input { dx: number; dy: number; shoot: boolean; pass: boolean; tackle: boolean; sprint: boolean }
 export const emptyInput = (): Input => ({ dx: 0, dy: 0, shoot: false, pass: false, tackle: false, sprint: false });
@@ -197,7 +221,7 @@ export function newGame(mine: number[], theirs: number[], level = 0, difficulty 
       ps.push({
         side, gk: i === 0, ch: i === 0 ? (gkCh < 0 ? 0 : gkCh) : team[(HOME.length - 1 - i) % team.length] ?? 0, role: i,
         x, y: hy, vx: 0, vy: 0, fx: dirOf(side), fy: 0, down: 0, cd: 0, charge: 0, slide: 0, hold: 0, hx: x, hy,
-        react: -1, dive: 0, safe: 0, kickT: 0, sprint: false,
+        react: -1, dive: 0, safe: 0, kickT: 0, sprint: false, yellow: 0,
       });
     });
   });
@@ -205,7 +229,8 @@ export function newGame(mine: number[], theirs: number[], level = 0, difficulty 
     ps, ball: { x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: null, ks: 0, noPick: 0, noP: null, sup: null, shot: false, pass: false },
     score: [0, 0], ctl: ps[4], kick: 0, freeze: 0, phase: 'play', phaseT: 0, lastGoal: 0, scorer: null,
     msgs: [], ev: [], frame: 0, prevShoot: false, prevPass: false,
-    ki: [30, 0], sups: [0, 0], awake: [0, 0], shotCd: [0, 0], stamina: 100, time: seconds * 60, golden: false, goldenT: 0,
+    ki: [30, 0], sups: [0, 0], awake: [0, 0], shotCd: [0, 0], stamina: 100, time: seconds * 60,
+    foul: null, dead: null, so: null, cards: { yellow: [0, 0], red: [0, 0] }, bench: [],
     level: scaleFoe(LEVELS[clamp(level, 0, LEVELS.length - 1)], diff), ally: scaleAlly(diff, level), diff,
   };
   kickoff(g, 0);
@@ -218,7 +243,7 @@ const foesOf = (g: Game, p: P) => g.ps.filter((q) => q.side !== p.side && !q.gk 
 /** Everyone back to their spot; `side` takes the kick-off with its striker on the ball. */
 function kickoff(g: Game, side: Side) {
   for (const p of g.ps) Object.assign(p, { x: p.hx, y: p.hy, vx: 0, vy: 0, fx: dirOf(p.side), fy: 0, down: 0, slide: 0, charge: 0, hold: 0, cd: 0, react: -1, dive: 0, safe: 40 });
-  const st = g.ps.find((p) => p.side === side && p.role === 4)!;
+  const st = field(g, side).sort((a, c) => c.role - a.role)[0]; // the striker, or whoever is left up front
   st.x = W / 2 - dirOf(side) * 10; st.y = H / 2;
   Object.assign(g.ball, { x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, owner: st, ks: side, noPick: 0, noP: null, sup: null, shot: false, pass: false });
   if (side === 0) g.ctl = st;
@@ -268,7 +293,7 @@ function special(g: Game, p: P) {
   g.ball.sup = { kind, x0: p.x, y0: p.y, x1: gx + dirOf(p.side) * 6, y1, t: 0, dur: Math.max(14, Math.hypot(gx - p.x, y1 - p.y) / sp), rolled: false };
   Object.assign(g.ball, { owner: null, ks: p.side, noPick: 0, noP: p, shot: false, pass: false, vz: 0 });
   g.ki[p.side] = 0; p.cd = 30; p.charge = 0; p.kickT = 16; p.fx = dirOf(p.side); p.fy = 0;
-  g.freeze = 26;
+  g.freeze = 54;
   say(g, meta.name, meta.color, 90);
   emit(g, 'super', p, { color: meta.color, side: p.side, kind });
   awaken(g, p.side, p);
@@ -378,7 +403,7 @@ function decide(g: Game, p: P, presser: P | undefined, cover: P | undefined): Ac
   if (carrier.gk) return shift(0.4, -20);
   if (p === presser) {
     const d = dist(p, carrier);
-    return { mx: carrier.x + carrier.vx * 6 - p.x, my: carrier.y + carrier.vy * 6 - p.y, tackle: d < 30 && d > 12 && p.cd <= 0 && Math.random() < cfg.tackleP };
+    return { mx: carrier.x + carrier.vx * 6 - p.x, my: carrier.y + carrier.vy * 6 - p.y, tackle: d < 30 && d > 12 && p.cd <= 0 && Math.random() < cfg.tackleP * (inBox(p.side, p) ? 0.35 : 1) }; // nobody dives in rashly in their own box
   }
   if (p === cover) {
     const own = { x: goalX(p.side === 0 ? 1 : 0), y: H / 2 };
@@ -457,7 +482,9 @@ function act(g: Game, p: P, a: Act, human: boolean, inp: Input | null) {
     const reach = 12 + CHARS[p.ch].tac;
     for (const q of g.ps) {
       if (q.side === p.side || q.down > 0 || q.gk || dist(p, q) > reach) continue;
+      const fouled = isFoul(g, p, q);
       q.down = 50; q.vx = p.fx * 2; q.vy = p.fy * 2; emit(g, 'tackle', q);
+      if (fouled) { callFoul(g, p, q, fouled); return; }
       if (b.owner === q) { b.owner = p; p.safe = 30; p.hold = 0; addKi(g, p.side, 16); }
     }
   } else if (still && !p.gk && carrier && carrier.side !== p.side && !carrier.gk && carrier.safe <= 0 && dist(p, carrier) < 13
@@ -465,6 +492,204 @@ function act(g: Game, p: P, a: Act, human: boolean, inp: Input | null) {
     b.owner = p; p.safe = 30; p.hold = 0; carrier.cd = 20; addKi(g, p.side, 12); emit(g, 'steal', p);
   }
   if (b.owner === p && p.gk) p.hold++; else p.hold = 0;
+}
+
+/** Is this spot in the penalty box that `side` defends? */
+const inBox = (side: Side, at: Pt) => Math.abs(at.x - (W - goalX(side))) < BOX_D && Math.abs(at.y - H / 2) < BOX_HW;
+
+/** A slide from behind, or on someone nowhere near the ball, is usually a foul. */
+function isFoul(g: Game, p: P, q: P): 'behind' | 'late' | 'clumsy' | null {
+  const b = g.ball;
+  if (b.sup || b.shot) return null;       // let a shot play out
+  const strict = p.side === 0 ? g.diff.ref : 0.85;
+  if (b.owner !== q) return dist(q, b) > 45 && Math.random() < 0.3 * strict ? 'late' : null;
+  const behind = p.fx * q.fx + p.fy * q.fy > 0.6;
+  if (Math.random() >= (behind ? 0.16 : 0.03) * strict * (inBox(p.side, q) ? 4 : 1)) return null;
+  return behind ? 'behind' : 'clumsy';
+}
+
+function callFoul(g: Game, p: P, q: P, how: 'behind' | 'late' | 'clumsy') {
+  const pen = inBox(p.side, q), s = p.side;
+  const canGo = field(g, s).length > 3;   // one man short at most, or it stops being a match
+  let card: Foul['card'] = 0;
+  if (canGo && pen && how === 'behind' && Math.random() < 0.12) card = 3;
+  else if (Math.random() < (how === 'clumsy' ? 0.15 : 0.32) + (pen ? 0.2 : 0)) card = p.yellow ? (canGo ? 2 : 0) : 1;
+  if (card === 1 || card === 2) { p.yellow++; g.cards.yellow[s]++; }
+  if (card >= 2) g.cards.red[s]++;
+  g.foul = { p, q, card, pen, x: q.x, y: q.y };
+  g.phase = 'foul'; g.phaseT = card ? 150 : pen ? 100 : 60;
+  Object.assign(g.ball, { owner: null, vx: 0, vy: 0, vz: 0, z: 0, pass: false, shot: false });
+  for (const o of g.ps) { o.slide = 0; o.charge = 0; }
+  emit(g, 'foul', q, { side: s });
+  const who = CHARS[p.ch].name;
+  if (card) { say(g, card === 1 ? `THẺ VÀNG: ${who}!` : card === 2 ? `2 THẺ VÀNG = THẺ ĐỎ: ${who}!` : `THẺ ĐỎ: ${who}!`, card === 1 ? '#ffe14d' : '#ff6b6b', 140); emit(g, card === 1 ? 'yellow' : 'red', p, { side: s }); }
+  else say(g, pen ? 'PHẠT ĐỀN!' : 'PHẠM LỖI!', '#ffffff', 80);
+}
+
+/** The card has been shown: send the player off if need be, then restart with a penalty or a free kick. */
+function afterFoul(g: Game) {
+  const { p, q, card, pen, x, y } = g.foul!;
+  g.foul = null; g.phase = 'play';
+  if (card >= 2) {
+    g.ps = g.ps.filter((o) => o !== p);
+    g.bench.push({ side: p.side, role: p.role, t: SHORT_SEC * 60 });
+    if (g.ctl === p) g.ctl = field(g, 0)[0];
+  }
+  const side = q.side, toGoal = Math.abs(goalX(side) - x);
+  if (pen) {
+    say(g, 'PHẠT ĐỀN!', '#ffe14d', 90);
+    return setDead(g, 'pen', field(g, side).sort((a, c) => CHARS[c.ch].pow - CHARS[a.ch].pow)[0]);
+  }
+  if (toGoal < 330) return setDead(g, 'free', q, clamp(x, 40, W - 40), clamp(y, 60, H - 60));
+  // too far out to shoot: a quick restart with everyone backed off
+  q.down = 0; q.vx = q.vy = 0; q.fx = dirOf(side); q.fy = 0; q.safe = 60; q.cd = 0;
+  for (const o of g.ps) {
+    o.vx = o.vy = 0; o.down = 0;
+    const d = dist(o, q);
+    if (o.side !== side && !o.gk && d < 90) { o.x = clamp(q.x + dirOf(side) * 90, MX, W - MX); o.y = clamp(o.y + Math.sign(o.y - q.y || 1) * 30, MY, H - MY); }
+  }
+  g.ball.owner = q; g.ball.ks = side; g.kick = 45;
+  if (side === 0) g.ctl = q;
+}
+
+function setDead(g: Game, kind: Dead['kind'], p: P, x = goalX(p.side) - dirOf(p.side) * SPOT, y = H / 2) {
+  const side = p.side, dir = dirOf(side), gx = goalX(side), gk = g.ps.find((o) => o.gk && o.side !== side)!;
+  const l = Math.hypot(gx - x, H / 2 - y), ux = (gx - x) / l, uy = (H / 2 - y) / l;
+  for (const o of g.ps) Object.assign(o, { vx: 0, vy: 0, down: 0, slide: 0, charge: 0, cd: 0, react: -1, dive: 0, safe: 0, hold: 0, kickT: 0, sprint: false });
+  const foes = field(g, side === 0 ? 1 : 0), mates = field(g, side).filter((o) => o !== p);
+  const wall = kind === 'free' ? foes.slice(0, Math.min(3, foes.length - 1)) : [];
+  wall.forEach((o, i) => { const k = (i - (wall.length - 1) / 2) * 14; Object.assign(o, { x: x + ux * 70 - uy * k, y: y + uy * 70 + ux * k, fx: -ux, fy: -uy }); });
+  // everybody else waits outside the box — on the halfway line in a shoot-out
+  const line = g.so ? W / 2 + dir * 20 : gx - dir * (kind === 'free' ? 64 : BOX_D + 34);
+  [...mates, ...foes.filter((o) => !wall.includes(o))].forEach((o, i) => {
+    const s = i % 2 ? 1 : -1, off = (kind === 'free' ? 110 : 62) + Math.floor(i / 2) * 30;
+    Object.assign(o, { x: clamp(line - dir * (i % 3) * 8, MX, W - MX), y: H / 2 + s * off, fx: dir, fy: 0 });
+  });
+  for (const o of g.ps) if (o.gk && o !== gk) Object.assign(o, { x: o.hx, y: H / 2, fx: dirOf(o.side), fy: 0 });
+  Object.assign(gk, { x: gx - dir * 5, y: H / 2, fx: -dir, fy: 0 });
+  Object.assign(p, { x: x - ux * 30, y: y - uy * 30, fx: ux, fy: uy });
+  Object.assign(g.ball, { x, y, z: 0, vx: 0, vy: 0, vz: 0, owner: null, ks: side, noP: p, noPick: 0, sup: null, shot: false, pass: false });
+  g.dead = { kind, side, p, gk, wall, x, y, stage: 'aim', t: 0, fly: 1, ay: 0, az: 12, charge: 0, power: 0, curve: 0, dive: null, out: null };
+  g.phase = 'dead';
+  if (side === 0) g.ctl = p;
+  emit(g, kind, p, { side });
+}
+
+/** Aim, run up, flight, result. The kid takes their own side's kicks and dives for the other side's. */
+function stepDead(g: Game, d: Dead, inp: Input | null) {
+  const b = g.ball, human = inp !== null, gx = goalX(d.side), cfg = cfgOf(g, d.p);
+  d.t++;
+  for (const o of g.ps) { if (o.kickT > 0) o.kickT--; if (o !== d.p) { o.vx *= 0.8; o.vy *= 0.8; } }
+  if (d.dive) d.dive.t++;
+
+  if (d.stage === 'aim') {
+    let go = false;
+    if (human && d.side === 0) {
+      d.ay = clamp(d.ay + inp.dx * 1.7, -58, 58); d.az = clamp(d.az - inp.dy, 3, 35);
+      if (inp.shoot && (d.charge > 0 || !g.prevShoot)) d.charge = Math.min(60, d.charge + 1);
+      else if (d.charge > 0) go = true;
+      if (d.t > 720) { d.charge = Math.max(d.charge, 30); go = true; } // no stalling
+      d.power = Math.max(0.2, d.charge / CHARGE_FULL);
+    } else if (d.t > 80) {
+      const wild = Math.random() < 0.16 - cfg.kiRate * 0.1;
+      d.ay = Math.random() < 0.14 ? rnd(-10, 10) : (Math.random() < 0.5 ? -1 : 1) * (wild ? rnd(64, 74) : rnd(26, 54));
+      d.az = wild ? rnd(10, 48) : d.kind === 'free' ? rnd(14, 32) : rnd(4, 30);
+      d.power = rnd(0.6, 1); go = true;
+    }
+    if (go) {
+      if (d.kind === 'free') d.curve = (d.ay < 0 ? -1 : 1) * 24;
+      d.stage = 'run'; d.t = 0;
+    }
+  } else if (d.stage === 'run') {
+    const k = Math.min(1, d.t / RUN_UP), px = d.p.x, py = d.p.y;
+    d.p.x = d.x - d.p.fx * (30 - 22 * k); d.p.y = d.y - d.p.fy * (30 - 22 * k); d.p.vx = d.p.x - px; d.p.vy = d.p.y - py;
+    if (k >= 1) {
+      const help = human && d.side === 0 ? 1 - g.diff.aim : 1;
+      d.az += Math.max(0, d.power - 1) * 60 * help;          // leaning back: too much power sails over
+      if (human && d.side === 0) d.ay += rnd(-5, 5) * help;
+      const f = Math.min(1, d.power);
+      d.fly = Math.max(12, Math.round(Math.hypot(gx - d.x, H / 2 + d.ay - d.y) / (d.kind === 'pen' ? 3.2 + 1.9 * f : 5 + 2 * f)));
+      d.p.kickT = 16; d.p.vx = d.p.vy = 0; d.stage = 'fly'; d.t = 0;
+      emit(g, d.power > 0.75 ? 'bigkick' : 'kick', d.p);
+      if (!(human && d.gk.side === 0)) {
+        const gcfg = cfgOf(g, d.gk), side = Math.abs(d.ay) < 18 ? 0 : (Math.sign(d.ay) as -1 | 1);
+        const reads = Math.random() < 0.62 - gcfg.gkReact * 0.02 + (f < 0.5 ? 0.25 : 0) + (d.kind === 'free' ? 0.12 : 0);
+        const wrong = ([-1, 0, 1] as const).filter((v) => v !== side);
+        d.dive = { y: reads ? side : wrong[Math.floor(Math.random() * 2)], up: d.az > 20 && Math.random() < 0.55, t: 0 };
+      }
+    }
+  }
+  // the kid in goal: commit to a side any time from just before the kick
+  if (human && d.gk.side === 0 && ((d.stage === 'run' && d.t > RUN_UP - 9) || d.stage === 'fly') && (!d.dive || d.dive.t < 6)) {
+    const y = Math.abs(inp.dx) > 0.3 ? (Math.sign(inp.dx) as -1 | 1) : 0, up = inp.dy < -0.3;
+    if (!d.dive) { if (y || up) d.dive = { y, up, t: 0 }; } else { if (!d.dive.y) d.dive.y = y; d.dive.up ||= up; }
+  }
+
+  if (d.stage === 'fly') {
+    const k = Math.min(1, d.t / d.fly), px = b.x, py = b.y, arc = Math.sin(Math.PI * k);
+    b.x = d.x + (gx - d.x) * k; b.y = d.y + (H / 2 + d.ay - d.y) * k + arc * d.curve;
+    b.z = Math.max(0, d.az * k + arc * (d.kind === 'free' ? 10 + d.az * 0.9 : 3));
+    b.vx = b.x - px; b.vy = b.y - py;
+    const w = d.wall.find((o) => Math.abs(b.x - o.x) < Math.abs(b.vx) && Math.abs(b.y - o.y) < 9 && b.z < 28);
+    if (w) { d.out = 'wall'; b.vx *= -0.35; b.vy = rnd(-2.5, 2.5); emit(g, 'save', w); say(g, 'TRÚNG HÀNG RÀO!', '#9fe8ff', 50); }
+    else if (k >= 1) {
+      const off = Math.abs(d.ay), { y: hand, wide, lo, hi } = keeperReach(g, d);
+      if ((Math.abs(off - GY2 + H / 2) < 4 && b.z < BAR + 2) || (off < GY2 - H / 2 && Math.abs(b.z - BAR) < 2)) {
+        d.out = 'post'; b.vx *= -0.5; b.vy = rnd(-2.5, 2.5); emit(g, 'post', b); say(g, b.z > BAR - 3 ? 'XÀ NGANG!' : 'CỘT DỌC!', '#ffffff', 60);
+      } else if (off > GY2 - H / 2 || b.z > BAR) { d.out = 'miss'; emit(g, 'miss', b, { side: d.side }); say(g, b.z > BAR ? 'VỌT XÀ!' : 'RA NGOÀI!', '#ffffff', 60); }
+      else if (Math.abs(b.y - hand) < wide && b.z >= lo && b.z < hi) { d.out = 'save'; b.vx = b.vy = 0; emit(g, 'save', d.gk, { side: d.gk.side }); say(g, 'CẢN PHÁ!!!', '#9fe8ff', 70); }
+      else {
+        d.out = 'goal';
+        if (!g.so) { g.dead = null; b.noP = d.p; goal(g, d.side); return; }
+        emit(g, 'pengoal', b, { side: d.side }); say(g, 'VÀO!!!', d.side === 0 ? '#ffe14d' : '#ff8a8a', 60);
+      }
+    }
+    if (d.out) { d.stage = 'end'; d.t = 0; }
+  } else if (d.stage === 'end') {
+    if (d.out === 'save') { const h = keeperReach(g, d); b.y = h.y; b.x = d.gk.x; }
+    else { const inNet = d.out === 'goal' ? 15 : 60; b.x = clamp(b.x + b.vx, -inNet, W + inNet); b.y = clamp(b.y + b.vy, 6, H - 6); b.vx *= 0.9; b.vy *= 0.9; b.vz -= 0.28; b.z = Math.max(0, b.z + b.vz); }
+    const live = !g.so && (d.out === 'post' || d.out === 'wall');
+    if (d.t < (live ? 3 : 75)) return;
+    b.vz = 0; g.dead = null; g.phase = 'play';
+    if (g.so) { g.so.res[d.side].push(d.out === 'goal'); return nextKick(g); }
+    b.x = clamp(b.x, 2, W - 2);
+    if (live) { b.noP = d.p; b.noPick = 6; return; }
+    d.gk.y = H / 2; b.z = 0; b.vx = b.vy = 0; b.owner = d.gk; d.gk.hold = 0; // goal kick, or the keeper throws it out
+  }
+}
+
+/** Where the keeper's gloves are during a dead-ball shot, and how much of the goal they cover. */
+export function keeperReach(g: Game, d: Dead): { y: number; wide: number; lo: number; hi: number } {
+  const v = d.dive, k = v ? Math.min(1, v.t / 11) : 0, kid = d.gk.side === 0 ? 1 / g.diff.myGk : 1;
+  if (!v) return { y: H / 2, wide: 15 * kid, lo: 0, hi: 28 };
+  return { y: H / 2 + v.y * 44 * k, wide: (v.y ? 23 : 19) * kid, lo: v.up ? 13 : 0, hi: v.up ? 40 : 24 };
+}
+
+const goals = (r: boolean[]) => r.filter(Boolean).length;
+/** Three kicks each, then sudden death. */
+function nextKick(g: Game) {
+  const [a, b] = g.so!.res, lead = goals(a) - goals(b), leftA = Math.max(0, SO_ROUNDS - a.length), leftB = Math.max(0, SO_ROUNDS - b.length);
+  const early = a.length < SO_ROUNDS || b.length < SO_ROUNDS;
+  if (early ? lead > leftB || -lead > leftA : a.length === b.length && lead !== 0) return endMatch(g);
+  const side: Side = a.length > b.length ? 1 : 0, team = field(g, side).sort((x, y) => y.role - x.role);
+  setDead(g, 'pen', team[g.so!.res[side].length % team.length]);
+}
+
+/** Who won, shoot-out included; null = still level. */
+export function winner(g: Game): Side | null {
+  const lead = g.score[0] - g.score[1] || (g.so ? goals(g.so.res[0]) - goals(g.so.res[1]) : 0);
+  return lead > 0 ? 0 : lead < 0 ? 1 : null;
+}
+
+/** A minute after a red card a fresh player comes on from the touchline. */
+function subsOn(g: Game) {
+  for (const s of g.bench) if (--s.t <= 0) {
+    const team = g.ps.filter((o) => o.side === s.side).map((o) => o.ch), ch = CHARS.findIndex((_, i) => !team.includes(i));
+    const [hx, hy] = HOME[s.role], x = s.side === 0 ? hx : W - hx;
+    g.ps.push({ side: s.side, gk: false, ch: Math.max(0, ch), role: s.role, x, y: MY, vx: 0, vy: 0, fx: 0, fy: 1, down: 0, cd: 0, charge: 0, slide: 0, hold: 0, hx: x, hy, react: -1, dive: 0, safe: 0, kickT: 0, sprint: false, yellow: 0 });
+    say(g, `${CHARS[Math.max(0, ch)].name} VÀO SÂN!`, s.side === 0 ? '#9fe8ff' : '#ffb3b3', 60);
+  }
+  g.bench = g.bench.filter((s) => s.t > 0);
 }
 
 function endMatch(g: Game) {
@@ -568,18 +793,25 @@ export function step(g: Game, inp: Input | null) {
     // ball rolls into the net, scorer runs off celebrating
     const b = g.ball; b.x = clamp(b.x + b.vx, -14, W + 14); b.y += b.vy; b.vx *= 0.9; b.vy *= 0.9; b.z = Math.max(0, b.z + (b.vz -= 0.28));
     for (const p of g.ps) { p.vx *= 0.85; p.vy *= 0.85; if (p.down > 0) p.down--; }
-    if (g.scorer) { const s = g.scorer; s.fx = -dirOf(s.side); s.fy = 0; s.vx = s.fx * 1.6; s.x = clamp(s.x + s.vx, MX, W - MX); }
-    if (--g.phaseT <= 0) { if (g.golden) endMatch(g); else kickoff(g, g.lastGoal === 0 ? 1 : 0); }
+    if (g.scorer) { const s = g.scorer; s.fx = -dirOf(s.side); s.fy = 0; s.vx = g.phaseT > 90 ? s.fx * 1.6 : 0; s.x = clamp(s.x + s.vx, MX, W - MX); }
+    if (--g.phaseT <= 0) kickoff(g, g.lastGoal === 0 ? 1 : 0);
     return;
   }
+  if (g.phase === 'foul') {
+    for (const p of g.ps) { p.vx *= 0.85; p.vy *= 0.85; if (p.down > 0 && p !== g.foul!.q) p.down--; }
+    if (--g.phaseT <= 0) afterFoul(g);
+    g.prevShoot = !!inp?.shoot; g.prevPass = !!inp?.pass;
+    return;
+  }
+  if (g.phase === 'dead') { stepDead(g, g.dead!, inp); g.prevShoot = !!inp?.shoot; g.prevPass = !!inp?.pass; return; }
   if (g.kick > 0) { if (--g.kick === 0) emit(g, 'whistle', g.ball); g.prevShoot = !!inp?.shoot; g.prevPass = !!inp?.pass; return; }
 
-  if (!g.golden) {
-    if (--g.time <= 0) {
-      if (g.score[0] === g.score[1]) { g.golden = true; g.goldenT = 40 * 60; say(g, 'BÀN THẮNG VÀNG!', '#ffe14d', 120); emit(g, 'whistle', g.ball); }
-      else return endMatch(g);
-    }
-  } else if (--g.goldenT <= 0) return endMatch(g);
+  if (--g.time <= 0) {
+    if (g.score[0] !== g.score[1]) return endMatch(g);
+    g.so = { res: [[], []] }; say(g, 'LUÂN LƯU!', '#ffe14d', 120); emit(g, 'whistle', g.ball);
+    return nextKick(g);
+  }
+  subsOn(g);
 
   addKi(g, 0, 0.04); addKi(g, 1, 0.04);
   if (g.shotCd[0] > 0) g.shotCd[0]--;
@@ -603,6 +835,7 @@ export function step(g: Game, inp: Input | null) {
   for (const p of g.ps) {
     const human = p === g.ctl && inp !== null;
     act(g, p, human ? { mx: inp!.dx, my: inp!.dy } : decide(g, p, presser[p.side], cover[p.side]), human, inp);
+    if (g.phase !== 'play') return; // the whistle has gone
   }
   g.prevShoot = !!inp?.shoot; g.prevPass = !!inp?.pass;
 

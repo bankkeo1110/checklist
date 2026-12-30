@@ -1,8 +1,7 @@
-// Canvas renderer for the football reward game: scrolling camera, cartoon sprites, particles, HUD.
-import { CHARS, CHARGE_FULL, GY1, GY2, H, SUPERS, VH, VW, W, type Char, type Ev, type Game, type P } from '@/lib/football/sim';
+// Flat fallback for devices without WebGL (see footballScene.ts for the 3D one): scrolling camera, cartoon sprites, particles.
+import { BAR, CHARS, CHARGE_FULL, GY1, GY2, H, SUPERS, VH, VW, W, keeperReach, type Char, type Ev, type Game, type P } from '@/lib/football/sim';
 
-export const MY_SHIRT = '#2563eb';
-const GK_SHIRT = ['#f59e0b', '#f472b6'];
+const MY_SHIRT = '#2563eb', GK_SHIRT = ['#f59e0b', '#f472b6'];
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; grav: number }
 export interface View {
@@ -393,62 +392,18 @@ function drawPlayer(ctx: CanvasRenderingContext2D, g: Game, p: P, v: View, awayC
   }
 }
 
-function hud(ctx: CanvasRenderingContext2D, g: Game, v: View) {
-  const lv = g.level;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  // scoreboard
-  ctx.fillStyle = 'rgba(15,23,42,.86)'; ctx.beginPath(); ctx.roundRect(VW / 2 - 150, 6, 300, 28, 10); ctx.fill();
-  ctx.fillStyle = MY_SHIRT; ctx.beginPath(); ctx.roundRect(VW / 2 - 146, 10, 76, 20, 7); ctx.fill();
-  ctx.fillStyle = lv.color; ctx.beginPath(); ctx.roundRect(VW / 2 + 54, 10, 92, 20, 7); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
-  ctx.fillText('BẠN', VW / 2 - 108, 20.5); ctx.fillText(`${lv.emoji} ${lv.name.replace('Đội ', '')}`, VW / 2 + 100, 20.5);
-  ctx.font = 'bold 18px sans-serif'; ctx.fillText(`${g.score[0]}`, VW / 2 - 52, 21); ctx.fillText(`${g.score[1]}`, VW / 2 + 38, 21);
-  const sec = Math.max(0, Math.ceil(g.time / 60));
-  ctx.font = 'bold 13px sans-serif'; ctx.fillStyle = g.golden ? '#ffe14d' : sec <= 10 ? '#ff8a8a' : '#e2e8f0';
-  ctx.fillText(g.golden ? 'VÀNG' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, VW / 2 - 7, 21);
-
-  // difficulty badge
-  ctx.fillStyle = 'rgba(15,23,42,.7)'; ctx.beginPath(); ctx.roundRect(8, 8, 74, 22, 8); ctx.fill();
-  ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(`Mức: ${g.diff.name}`, 45, 19.5);
-
-  // ki + stamina
-  const bar = (x: number, y: number, w: number, h: number, f: number, color: string) => {
-    ctx.fillStyle = 'rgba(15,23,42,.8)'; ctx.beginPath(); ctx.roundRect(x - 2, y - 2, w + 4, h + 4, 5); ctx.fill();
-    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, Math.max(0.01, w * f), h, 3); ctx.fill();
-  };
-  const full = g.ki[0] >= 100, blink = full && v.tick % 30 < 18;
-  bar(34, VH - 20, 120, 9, g.ki[0] / 100, full ? (blink ? '#fff7ae' : '#ffb703') : '#f59e0b');
-  bar(34, VH - 33, 120, 5, g.stamina / 100, '#4ade80');
-  ctx.textAlign = 'left'; ctx.font = 'bold 11px sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#0f172a';
-  const label = (t: string, x: number, y: number, color: string) => { ctx.strokeText(t, x, y); ctx.fillStyle = color; ctx.fillText(t, x, y); };
-  label('KI', 12, VH - 15, '#ffe14d'); label('🏃', 12, VH - 31, '#fff');
-  if (full) label('⚡ Giữ SÚT thật lâu = TUYỆT CHIÊU!', 162, VH - 15, blink ? '#fff' : '#ffe14d');
-  bar(VW - 80, 40, 66, 5, g.ki[1] / 100, g.ki[1] >= 100 ? '#ff6b6b' : '#fca5a5');
-  // awakening stage of each side: three diamonds
-  const pips = (x: number, y: number, n: number, on: string) => {
-    for (let i = 0; i < 3; i++) { ctx.fillStyle = i < n ? on : 'rgba(15,23,42,.7)'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + i * 13, y - 5.5); ctx.lineTo(x + i * 13 + 5, y); ctx.lineTo(x + i * 13, y + 5.5); ctx.lineTo(x + i * 13 - 5, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  };
-  label('THỨC TỈNH', 12, VH - 47, '#fff'); pips(82, VH - 47.5, g.awake[0], '#ffe14d');
-  pips(VW - 40, 54, g.awake[1], '#ff6b6b');
-
-  // radar
-  const rw = 96, rh = 56, rx = VW - rw - 8, ry = VH - rh - 8;
-  ctx.fillStyle = 'rgba(15,23,42,.6)'; ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, 6); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx + rw / 2, ry); ctx.lineTo(rx + rw / 2, ry + rh); ctx.stroke();
-  for (const p of g.ps) { ctx.fillStyle = p === g.ctl ? '#ffe14d' : p.side === 0 ? '#60a5fa' : '#f87171'; disc(ctx, rx + (p.x / W) * rw, ry + (p.y / H) * rh, p === g.ctl ? 2.6 : 2); }
-  ctx.fillStyle = '#fff'; disc(ctx, rx + clamp(g.ball.x / W, 0, 1) * rw, ry + (g.ball.y / H) * rh, 1.8);
-
-  // announcements
-  ctx.textAlign = 'center';
-  g.msgs.forEach((m, i) => {
-    const age = m.max - m.ttl, s = 1 + Math.max(0, 1 - age / 9) * 0.7;
-    ctx.save(); ctx.translate(VW / 2, 92 + i * 40); ctx.scale(s, s); ctx.globalAlpha = Math.min(1, m.ttl / 14);
-    ctx.font = '900 34px sans-serif'; ctx.lineWidth = 7; ctx.strokeStyle = '#0f172a'; ctx.lineJoin = 'round';
-    ctx.strokeText(m.text, 0, 0); ctx.fillStyle = m.color; ctx.fillText(m.text, 0, 0); ctx.restore();
-  });
-  if (g.kick > 0 && g.phase === 'play') { ctx.font = '900 26px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = '#0f172a'; ctx.strokeText('SẴN SÀNG…', VW / 2, 150); ctx.fillStyle = '#fff'; ctx.fillText('SẴN SÀNG…', VW / 2, 150); }
-  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+/** The goal seen from the spot: where the shot is aimed and where the keeper is. */
+function goalView(ctx: CanvasRenderingContext2D, g: Game) {
+  const d = g.dead!, S = 3, cx = VW / 2, base = 240, half = (GY2 - GY1) / 2, k = keeperReach(g, d);
+  ctx.fillStyle = 'rgba(15,60,30,.92)'; ctx.fillRect(cx - 230, 90, 460, 190);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; for (let i = -half; i <= half; i += 12) { ctx.beginPath(); ctx.moveTo(cx + i * S, base); ctx.lineTo(cx + i * S, base - BAR * S); ctx.stroke(); }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.strokeRect(cx - half * S, base - BAR * S, half * 2 * S, BAR * S);
+  drawChar(ctx, CHARS[d.gk.ch], cx + (k.y - H / 2) * S, base - 40 - (d.dive?.up ? 30 : 0), { fx: 0, fy: 1, shirt: GK_SHIRT[d.gk.side], gk: true, tick: g.frame, dive: d.dive?.y || 0 }, 2.6);
+  if (d.stage === 'aim' ? d.side === 0 : true) {
+    const f = d.stage === 'fly' ? 1 - Math.min(1, d.t / d.fly) : 0, y = d.stage === 'fly' ? g.ball.y - H / 2 : d.ay, z = d.stage === 'fly' ? g.ball.z : d.az;
+    if (d.stage === 'aim' || (d.stage === 'run' && (d.side === 0 || g.diff.aim >= 0.6))) { ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx + y * S, base - z * S, 11, 0, Math.PI * 2); ctx.stroke(); }
+    else if (d.stage !== 'run') { ctx.fillStyle = '#fff'; disc(ctx, cx + y * S, base - z * S + f * 60, 9 + f * 16); }
+  }
 }
 
 export function draw(ctx: CanvasRenderingContext2D, g: Game, v: View, scale: number) {
@@ -490,5 +445,5 @@ export function draw(ctx: CanvasRenderingContext2D, g: Game, v: View, scale: num
   ctx.restore();
 
   if (v.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${v.flash / 28})`; ctx.fillRect(0, 0, VW, VH); v.flash--; }
-  hud(ctx, g, v);
+  if (g.dead) goalView(ctx, g);
 }
