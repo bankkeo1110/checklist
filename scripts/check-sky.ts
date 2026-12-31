@@ -1,7 +1,8 @@
 // Headless check for the sky game: `npx tsx scripts/check-sky.ts`
 // A clumsy child, a handy one, an expert and one who never touches the controls fly every level
 // for real, so the ten levels keep getting harder and none of them is a wall.
-import { BEAM_WARN, BOUND_X, CORES, DT, FOE_EVERY, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, MORPH_SEC, PLANETS, POWER_MAX, RIDE_SEC, TOUR_STOPS, newSky, rating, ridesOf, step, terrainAt, topForm, tourStops, type EvType, type Ride, type Sky } from '../src/lib/sky/sim';
+import { above, aside, climb, heading, height } from '../src/lib/sky/path';
+import { BEAM_WARN, BOUND_X, CORES, DT, FOE_EVERY, LOCK, MAX_AMMO, MAX_HP, MAX_Y, MIN_Y, MORPH_SEC, PLANETS, POWER_MAX, RIDE_SEC, SHIFT_RATE, START_AMMO, TOUR_STOPS, inRock, newSky, rating, ridesOf, step, terrainAt, topForm, tourStops, type EvType, type Ride, type Sky } from '../src/lib/sky/sim';
 import { LEVELS } from '../src/lib/sky/levels';
 import { PLANES, STAT_TOTAL } from '../src/lib/sky/planes';
 
@@ -16,6 +17,7 @@ const HANDY: Pilot = { react: 11, err: 1.8, fire: 0.01, trick: 0.02 };
 const PRO: Pilot = { react: 4, err: 0.4, fire: 1, trick: 0.5 };
 const IDLE: Pilot = { react: 60, err: 0, fire: 0, trick: 0, idle: true };
 
+const crashes: number[] = [];
 function fly(p: Pilot, level: number, plane = PLANES[0], ride?: Ride) {
   const g = newSky([], plane, level), n: Partial<Record<EvType, number>> = {}, gaps: number[] = [];
   let dx = 0, dy = 0, lastEnd = 0, dry = 0, top = 0;
@@ -30,6 +32,8 @@ function fly(p: Pilot, level: number, plane = PLANES[0], ride?: Ride) {
       if (danger) { tx = g.x + (danger.x > g.x ? -5 : 5); ty = g.y + (danger.y > g.y ? -4 : 4); scared = danger.z < 12; }
       if (wall?.up) tx = wall.at + (g.x < wall.at && wall.at > -BOUND_X + 4 || wall.at > BOUND_X - 4 ? -5 : 5);
       if (wall && !wall.up) ty = wall.at + (g.y < wall.at && wall.at > MIN_Y + 3 || wall.at > MAX_Y - 3 ? -4 : 4);
+      const crag = g.crags.find((c) => c.z > -5 && c.z < 75 + p.react * 2);
+      if (crag && !danger) { if (crag.kind === 'gorge' || g.ride !== 'plane') { if (crag.kind !== 'arch') tx = crag.x; } else ty = crag.kind === 'ridge' ? crag.y + 2.6 : crag.y - 2.6; }
       dx = tx + (Math.random() * 2 - 1) * p.err - g.x; dy = ty + (Math.random() * 2 - 1) * p.err - g.y;
       if (Math.hypot(dx, dy) < 0.6) dx = dy = 0;
     }
@@ -43,6 +47,7 @@ function fly(p: Pilot, level: number, plane = PLANES[0], ride?: Ride) {
     }
     sane(g);
   }
+  crashes.push(n.crash ?? 0);
   return { g, n, gaps, top, dry: dry / g.t };
 }
 function sane(g: Sky) {
@@ -70,6 +75,7 @@ for (const [name, p] of [['vụng', KID], ['khá', HANDY], ['giỏi', PRO]] as c
       for (const gap of r.gaps) check(gap > FOE_EVERY - 0.1 && gap < FOE_EVERY + 22, `a foe came after ${gap.toFixed(1)}s of calm`);
     }
     console.log(`${name.padEnd(5)} chặng ${String(l + 1).padStart(2)} · thắng ${String(Math.round((won.length / RUNS) * 100)).padStart(3)}% · ${avg((won.length ? won : runs).map((r) => r.g.t)).toFixed(0).padStart(3)}s · trúng đòn ${avg(runs.map((r) => r.g.hits)).toFixed(1)} · hết đạn ${(avg(runs.map((r) => r.dry)) * 100).toFixed(0)}% · ${won.length ? avg(won.map((r) => rating(r.g))).toFixed(1) : '-'}★`);
+    console.log(`      tông núi ${avg(crashes.splice(0)).toFixed(1)} lần`);
     return won.length / RUNS;
   });
 }
@@ -78,7 +84,7 @@ check(wins['khá'][0] >= 0.9 && wins['khá'][9] <= 0.6, 'a handy child should fi
 check(wins['giỏi'].every((w) => w >= 0.6), 'an expert must be able to finish every level');
 check(avg(wins['khá'].slice(0, 3)) > avg(wins['khá'].slice(7)) + 0.1 && avg(wins['vụng'].slice(0, 3)) > avg(wins['vụng'].slice(7)) + 0.4, 'the campaign does not get harder');
 check(Array.from({ length: 10 }, () => fly(IDLE, 0)).every((r) => r.g.over), 'doing nothing must not win');
-for (const k of ['boost', 'heart', 'form', 'gun', 'ping', 'half', 'fire', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap', 'shift', 'ride', 'shore']) check(seen.has(k), `"${k}" never happens`);
+for (const k of ['boost', 'heart', 'form', 'gun', 'ping', 'half', 'fire', 'mom', 'dad', 'care', 'bye', 'ammo', 'empty', 'portal', 'planet', 'tourend', 'foehit', 'foedown', 'boom', 'rage', 'roll', 'power', 'blast', 'beam', 'burn', 'win', 'morph', 'core', 'loop', 'shield', 'block', 'zap', 'shift', 'ride', 'shore', 'crag', 'crash']) check(seen.has(k), `"${k}" never happens`);
 
 tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) === topForm(l), `level ${l + 1} can be won without reaching upgrade ${topForm(l)}`));
 
@@ -89,6 +95,24 @@ tiers.forEach((t, l) => check(Math.min(...t) === topForm(l) && Math.max(...t) ==
   while (g.morph > 0) { step(g, idle); n++; check(still() === was, 'the world moved during a transformation'); }
   step(g, idle);
   check(g.form === 1 && Math.abs(n / 60 - MORPH_SEC) < 0.05 && still() !== was, `the transformation took ${n / 60}s`);
+}
+
+{ // a robot fires a pair for one round, and folds slowly enough to be watched
+  const g = newSky([], PLANES[0], 2); g.ride = 'robot'; g.y = MIN_Y; step(g, { dx: 0, dy: 0, missile: true });
+  check(g.missiles.length === 2 && g.ammo === START_AMMO - 1 && g.missiles[0].x < g.x && g.missiles[1].x > g.x, 'a robot must fire from both hands');
+  g.missiles = []; step(g, { dx: 0, dy: 0, shift: true }); let n = 0, lock = 0; while (g.morph > 0) { step(g, { dx: 0, dy: 0 }); n++; if (g.ev.some((e) => e.t === 'ride')) lock = n; }
+  check(Math.abs(n / 60 - MORPH_SEC / SHIFT_RATE) < 0.05 && Math.abs(lock / 60 - LOCK / SHIFT_RATE) < 0.05, `the change of shape took ${n / 60}s`);
+}
+{ // the way: what lies ahead matches where the plane then is; every mountain has an opening in reach, on the ground too
+  for (let d = 0; d < 5000; d += 37) {
+    check(height(d) >= 0 && Math.abs(climb(d)) < 0.3 && Math.abs(heading(d)) < 0.7, `the way is too steep at ${d}`);
+    check(Math.abs(above(d, 60) - (height(d + 60) - height(d) - 60 * climb(d))) < 1e-6 && aside(d, 0) === 0, 'the way does not add up');
+  }
+  for (const kind of ['gorge', 'ridge', 'arch'] as const) for (const [x, y] of [[-7, -2], [7, 2], [0, 0]]) {
+    const c = { id: 1, kind, x, y, z: 0 }; let air = 0, road = 0;
+    for (let i = -BOUND_X; i <= BOUND_X; i += 0.5) { if (!inRock(c, i, MIN_Y, 9)) road++; for (let j = MIN_Y; j <= MAX_Y; j += 0.5) if (!inRock(c, i, j, 9)) air++; }
+    check(road >= 6 && air > 60, `no way through a ${kind}`);
+  }
 }
 
 // every shape a level offers must be a fair way to fly it, and never the only one

@@ -54,6 +54,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
   switch (e.t) {
     case 'boost': return { big: '⚡ TĂNG TỐC X2!', small: 'Bất tử và nhân đôi điểm — cứ húc thẳng!', sec: 2 };
     case 'form': return { big: `${FORMS[e.n].emoji} BIẾN HÌNH CẤP ${e.n}: ${FORMS[e.n].name.toUpperCase()}!`, small: ['', 'Bắn 2 nòng song song, mạnh hơn', 'Đại bác vai, thêm giáp và cánh · bắn 3 nòng', 'Cánh năng lượng, pháo điện từ · bắn 4 nòng'][e.n], sec: 2.8 };
+    case 'crag': return { big: '⛰️ NÚI ĐÁ PHÍA TRƯỚC!', small: 'Bay theo hàng sao qua khe núi, tông vào là mất tim', sec: 3 };
     case 'morph': return { big: '✨ BIẾN HÌNH! ✨', small: '', sec: 0.9 };
     case 'ride': { const r = RIDES[g.ride]; return { big: `${r.emoji} ${r.name.toUpperCase()}!`, small: r.text, sec: 1.8 }; }
     case 'shore': { const r = RIDES[nextRide(g)]; return { big: g.terrain === 'water' ? '🌊 RA TỚI BIỂN!' : '🛣️ VÀO ĐẤT LIỀN!', small: `Bấm nút ${r.emoji} hoặc phím T để hóa ${r.name.toLowerCase()}`, sec: 2.2 }; }
@@ -82,7 +83,7 @@ function noteFor(e: Ev, who: string, g: Sky): Omit<Note, 'id'> | null {
 }
 const SOUND: Partial<Record<Ev['t'], () => void>> = {
   star: sfx.coin, boost: sfx.power, morph: sfx.morph, shift: sfx.shift, ride: sfx.unleash, form: sfx.unleash, heart: sfx.correct, care: sfx.correct, ammo: sfx.power, empty: sfx.wrong, bye: sfx.magic, mom: sfx.goal, dad: sfx.goal, portal: sfx.magic, planet: sfx.magic, warn: sfx.alarm,
-  foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, fire: sfx.missile, gun: sfx.gun,
+  foehit: sfx.thud, foedown: sfx.boom, cleared: () => { sfx.goal(); sfx.cheer(); }, boom: sfx.boom, hit: sfx.wrong, crash: sfx.boom, fire: sfx.missile, gun: sfx.gun,
   rage: sfx.alarm, power: sfx.magic, blast: () => { sfx.boom(); sfx.power(); }, roll: sfx.whoosh, loop: sfx.loop, shield: sfx.shield, zap: sfx.zap, block: sfx.post, burn: sfx.laser, win: () => { sfx.boom(); sfx.alarm(); }, finish: () => { sfx.goal(); sfx.cheer(); sfx.unleash(); },
 };
 

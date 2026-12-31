@@ -72,10 +72,12 @@ export function buildRide(ride: Ride, tier: number, c: PlaneDef): Plane {
     part(torso, ball(), mat(lit, 2.2), [0, 0.1, -0.68], [0.22, 0.22, 0.12]); part(torso, ring(0.16), metal('#f0b63a'), [0, 0.1, -0.7], 0.28);
     both((s) => {
       hull(torso, 'bot-shoulder', [[-0.55, 0.22, 0.22], [0, 0.46, 0.44], [0.55, 0.26, 0.26]], acc, [s * 1.28, 0.52, 0]);
-      hull(torso, 'bot-arm', [[-0.24, 0.16, 0.36], [0.24, 0.16, 0.36]], steel, [s * 1.36, -0.05, 0]);
-      hull(torso, 'bot-fore', [[-1.15, 0.16, 0.16], [-0.5, 0.29, 0.29], [0.45, 0.33, 0.32], [0.7, 0.16, 0.16]], main, [s * 1.4, -0.5, -0.35]);
-      for (const o of [-0.12, 0.12]) gun(torso, s * 1.4 + o, -0.5, -1.75, 1.1, '#ffcf5a', 0.075);
-      bar(torso, lit, [s * 1.7, -0.48, -0.3], [0.05, 0.1, 0.8], [0, 0, 0], 1.9);
+      const arm = new THREE.Group(); arm.name = 'arm'; arm.position.set(s * 1.4, 0.4, 0); torso.add(arm); // kicks back when its missile leaves
+      hull(arm, 'bot-arm', [[-0.24, 0.16, 0.36], [0.24, 0.16, 0.36]], steel, [0, -0.45, 0]);
+      hull(arm, 'bot-fore', [[-1.15, 0.16, 0.16], [-0.5, 0.29, 0.29], [0.45, 0.33, 0.32], [0.7, 0.16, 0.16]], main, [0, -0.9, -0.35]);
+      for (const o of [-0.12, 0.12]) gun(arm, o, -0.95, -1.75, 1.1, '#ffcf5a', 0.075);
+      part(arm, tube(), dark, [0, -0.46, -0.75], [0.24, 1.5, 0.24], [HALF, 0, 0]); part(arm, ball(), mat('#e4473f', 0.6), [0, -0.46, -1.5], [0.17, 0.17, 0.4]); // the missile in its tube
+      bar(arm, lit, [s * 0.3, -0.88, -0.3], [0.05, 0.1, 0.8], [0, 0, 0], 1.9);
       engine(torso, flame, s * 0.42, 0.18, 1, 0.28, '#6fe6ff', 0.5);
       part(torso, blade('bot-crest', [[0, 0, -0.1, 0.35, 0.06], [0.75, 0, 0.3, 0.5, 0.02]]), acc, [s * 0.4, 0.95, 0.05], 1, [0, 0, HALF - s * 0.35]);
     });

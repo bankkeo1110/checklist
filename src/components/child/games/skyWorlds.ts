@@ -1,5 +1,6 @@
 // The ten skies of the campaign (same order as LEVELS): colours, scenery and weather.
 import * as THREE from 'three';
+import { CRAG_DEEP, NOTCH, type Crag } from '@/lib/sky/sim';
 import { armor, ball, blobGeo, box, buildIsland, cone, geo, mat, part, tube } from './skyModels';
 
 export type Scenery = 'isle' | 'spire' | 'ice' | 'volcano' | 'city' | 'glow' | 'fort' | 'rocks';
@@ -102,5 +103,34 @@ export function buildBoulder(id: number): THREE.Group {
   const g = new THREE.Group();
   buildRock(g, [0, 0, 0], 1.75, id);
   for (let i = 0; i < 4; i++) part(g, box(), mat('#ff5a1f', 1.6), [Math.cos(i * 1.6 + id) * 1.3, Math.sin(i * 2.1 + id) * 1.2, Math.sin(i + id) * 0.9], [0.16, 0.95, 0.16], [i, i * 2, id]);
+  return g;
+}
+
+/** The mountains across the way. Rock starts just outside what sim.ts counts as a crash; `rim` marks the edge of the opening, which glows. */
+export function buildCrag(c: Crag, half: number, m: THREE.Material): THREE.Group {
+  const g = new THREE.Group(), seed = c.id % 3, H = 90, W = 60, D = CRAG_DEEP * 2 + 5;
+  const n = (a: number, b: number) => Math.sin(a * 1.7 + seed * 2.1) * Math.cos(b * 1.3 + seed) * 0.6 + Math.sin(a * 3.9 + b * 2.7 + seed) * 0.4;
+  const rock = (key: string, w: number, segs: number, rows: number, bend: (p: THREE.Vector3) => number) => geo(`crag-${key}${seed}`, () => {
+    const k = new THREE.BoxGeometry(w, H, D, segs, rows, 5), a = k.attributes.position as THREE.BufferAttribute, rim = new Float32Array(a.count), v = new THREE.Vector3();
+    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); rim[i] = bend(v); a.setXYZ(i, v.x, v.y, v.z); }
+    k.setAttribute('rim', new THREE.BufferAttribute(rim, 1)); return k;
+  });
+  const sides = (key: string, top: (x: number) => number, gap: number, y: number) => {
+    const o = rock(key, W, 20, 26, (v) => { // the box becomes a cliff: inner face at x = 0, foot far below, a ragged top
+      const x = v.x + W / 2, brink = v.z > D * 0.45, up = v.y / H + 0.5, peak = top(x) - Math.max(0, x - 42) ** 1.5, rim = Math.max(0, 1 - x / 3) * (up > 0.7 ? 1 : 0);
+      v.y = -70 + (peak + 70) * up + n(x * 0.5, v.z * 0.4) * 0.5 * up;
+      v.z = v.z * (1.35 - up * 0.6) + n(x * 0.3, v.y * 0.25) * 1.6;
+      v.x = x + Math.max(0, n(v.y * 0.35, v.z * 0.5) + 0.4) * 1.1 + Math.max(0, v.y) * 0.1;
+      return key === 'ridge' ? Math.max(rim, brink && up > 0.97 && x < 24 ? 1 : 0) : rim;
+    });
+    for (const s of [-1, 1]) part(g, o, m, [s * gap, y, 0], [s, 1, 1]);
+  };
+  if (c.kind === 'gorge') sides('gorge', (x) => 15 + n(x * 0.22, 1) * 7 + Math.min(12, x * 0.4), half + 0.5, 0);
+  else if (c.kind === 'ridge') sides('ridge', (x) => n(x * 0.5, 2) * 0.5 + Math.max(0, x - 20) * 0.7, NOTCH + 0.5, c.y - 0.9);
+  else part(g, rock('arch', 110, 44, 7, (v) => { // a bridge of rock: the feet stand clear of the lane
+    const up = v.y / H + 0.5, foot = Math.abs(v.x) > 16.5, low = foot ? -80 : Math.max(0, n(v.x * 0.4, v.z * 0.4)) * 0.8, top = 9 + n(v.x * 0.2, 3) * 4 + Math.abs(v.x) * 0.12 - Math.max(0, Math.abs(v.x) - 38) ** 1.4;
+    v.y = low + (top - low) * up; v.z = v.z * (foot ? 1.1 : 1) + n(v.x * 0.3, v.y * 0.3) * 1.3;
+    return !foot && up < 0.08 ? 1 : 0;
+  }), m, [-c.x, c.y + 0.8, 0]);
   return g;
 }

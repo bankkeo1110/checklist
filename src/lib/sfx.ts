@@ -71,7 +71,8 @@ export const sfx = {
   unleash: () => { sweep(900, 50, 0.7, "square", 0.1); noise(0.6, 0.25); [523, 659, 784, 1047].forEach((f) => tone(f, 0.05, 1, "triangle", 0.09)); },
   zap: () => { sweep(2400, 90, 0.45, "square", 0.07); noise(0.3, 0.2); },
   shield: () => { sweep(220, 900, 0.5, "sine", 0.16); tone(1320, 0.12, 0.5, "sine", 0.08); },
-  shift: () => { noise(0.25, 0.15); [180, 240, 320, 430, 580].forEach((f, i) => { tone(f, i * 0.09, 0.08, "square", 0.07); }); sweep(120, 1400, 0.7, "sawtooth", 0.06); },
+  shift: () => { noise(0.25, 0.15); [180, 240, 320, 430, 580].forEach((f, i) => { tone(f, i * 0.09, 0.08, "square", 0.07); }); sweep(120, 1400, 0.7, "sawtooth", 0.06);
+    for (let i = 0; i < 13; i++) { tone(130 + (i % 4) * 55, 0.6 + i * 0.25, 0.05, "square", 0.09); tone(1900 - (i % 3) * 420, 0.63 + i * 0.25, 0.09, "triangle", 0.05); } }, // parts clanking into place,
   loop: () => { sweep(240, 1300, 0.6, "triangle", 0.1); noise(0.9, 0.08); },
   laser: () => sweep(1500, 160, 0.4, "sawtooth", 0.06),
   whoosh: () => sweep(300, 1100, 0.25, "triangle", 0.09),

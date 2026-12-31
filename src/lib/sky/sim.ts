@@ -3,6 +3,7 @@
 // Everything lives in the plane's frame: x right, y up, z = distance ahead of the plane.
 
 import { LEVELS, type Terrain } from './levels';
+import { bend, climb } from './path';
 
 export const DT = 1 / 60;
 export const BOUND_X = 12, MIN_Y = -5, MAX_Y = 7;
@@ -53,15 +54,15 @@ export const RIDES: Record<Ride, { name: string; emoji: string; speed: number; t
   plane: { name: 'Máy bay', emoji: '✈️', speed: 1, turn: 1, hit: 1, text: 'Bay lượn tự do lên xuống' },
   boat: { name: 'Thuyền chiến', emoji: '🚤', speed: 1.15, turn: 1.1, hit: 0.85, text: 'Lướt sóng, tháp pháo tự ngẩng lên bắn' },
   car: { name: 'Siêu xe', emoji: '🏎️', speed: 1.4, turn: 1.4, hit: 0.9, text: 'Nhanh nhất, lách đạn cực gắt' },
-  robot: { name: 'Robot', emoji: '🤖', speed: 0.85, turn: 0.8, hit: 1.08, text: 'Chậm mà chắc, bắn mạnh nhất' },
+  robot: { name: 'Robot', emoji: '🤖', speed: 0.85, turn: 0.8, hit: 1.08, text: 'Chậm mà chắc, phóng tên lửa từ cả hai tay' },
 };
 /** In the order the key goes through them. */
 export const ridesOf = (t: Terrain): Ride[] => (t === 'water' ? ['plane', 'boat'] : ['plane', 'car', 'robot']);
 /** Sea or land under a given fight; mixed levels take turns. */
 export const terrainAt = (level: number, wave: number): Terrain => { const t = LEVELS[level].ground; return t !== 'mix' ? t : (level + wave) % 2 ? 'land' : 'water'; };
 export const nextRide = (g: Sky): Ride => { const all = ridesOf(g.terrain); return all[(all.indexOf(g.ride) + 1) % all.length]; };
-/** Changing shape plays the upgrade scene this many times faster. */
-export const SHIFT_RATE = 2.8;
+/** Changing shape is slower than an upgrade: every part is seen folding into place. LOCK is when the last one snaps in. */
+export const SHIFT_RATE = 0.75, LOCK = 2.95;
 
 /** An upgrade stops the world while a ring of light rebuilds the plane; at MORPH_BURST light floods the screen and clears again. */
 export const MORPH_SEC = 3.4, MORPH_BURST = 2.2;
@@ -126,6 +127,12 @@ const SPECIAL_EVERY = 5;
 const CRATE_EVERY = 24;
 
 interface Thing { id: number; x: number; y: number; z: number }
+/** Rock across the way with one opening: a gorge open around x, a ridge to fly over (y) or slip through a notch at x, an arch to dive under (y). */
+export interface Crag extends Thing { kind: 'gorge' | 'ridge' | 'arch' }
+export const CRAG_FAR = 240, CRAG_DEEP = 5, NOTCH = 3.2;
+export const gorgeHalf = (level: number) => 4.6 - level * 0.12;
+export const inRock = (c: Crag, x: number, y: number, level: number) =>
+  c.kind === 'gorge' ? Math.abs(x - c.x) > gorgeHalf(level) : c.kind === 'ridge' ? y < c.y && Math.abs(x - c.x) > NOTCH : y > c.y;
 export interface Item extends Thing { kind: ItemKind }
 export interface Mine extends Thing { vx: number; vy: number }
 export interface Foe extends Thing { kind: FoeKind; hp: number; t: number; phase: number }
@@ -138,7 +145,7 @@ export interface Beam { id: number; up: boolean; at: number; t: number; from: Fo
 export interface Input { dx: number; dy: number; missile?: boolean; roll?: boolean; loop?: boolean; shield?: boolean; zap?: boolean; blast?: boolean; shift?: boolean }
 
 export type EvType = 'star' | 'boost' | 'form' | 'heart' | 'mom' | 'dad' | 'care' | 'bye' | 'ammo' | 'empty' | 'portal' | 'planet' | 'tourend' | 'warn'
-  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'finish' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride' | 'shore';
+  | 'foehit' | 'foedown' | 'cleared' | 'escaped' | 'boom' | 'hit' | 'fire' | 'over' | 'rage' | 'roll' | 'power' | 'blast' | 'beam' | 'burn' | 'win' | 'finish' | 'gun' | 'ping' | 'half' | 'morph' | 'core' | 'loop' | 'shield' | 'block' | 'zap' | 'shift' | 'ride' | 'shore' | 'crag' | 'crash';
 export interface Ev { t: EvType; x: number; y: number; z: number; n: number }
 
 export interface Sky {
@@ -152,6 +159,8 @@ export interface Sky {
   terrain: Terrain; shore: number; wheels: 'car' | 'robot';
   form: number; morph: number; morphRate: number; boost: number;
   score: number; stars: number; downed: number; cleared: number;
+  /** Distance flown along the winding way (path.ts), and how much of its winding is felt: 0 in space and at the finish. */
+  dist: number; wind: number; crags: Crag[]; cragged: number;
   items: Item[]; mines: Mine[]; foes: Foe[]; missiles: Missile[]; bolts: Bolt[]; shots: Shot[]; beams: Beam[];
   calm: number; fight: { kind: FoeKind; name: string; boss: boolean; last: boolean; rage: boolean; t: number; reload: number; maxHp: number; turn: number; burst: number } | null;
   /** Index into LEVELS, and how many of its fights are behind us (two of them are bosses). */
@@ -180,6 +189,7 @@ export function newSky(visited: number[] = [], p: { spd: number; turn: number; l
     k: { speed: 0.88 + p.spd * 0.04, turn: 0.79 + p.turn * 0.07, gun: 0.79 + p.load * 0.07 },
     t: 0, x: 0, y: 0, vx: 0, vy: 0, speed: BASE_SPEED, hp: MAX_HP, safe: 2, ammo: START_AMMO, cool: 0,
     form: formAfter(level, cores), morph: 0, morphRate: 1, ride: 'plane', terrain: terrainAt(level, wave), shore: 0, wheels: 'car', boost: 0, score: 0, stars: 0, downed: 0, cleared: 0,
+    dist: 0, wind: 0, crags: [], cragged: 0,
     items: [], mines: [], foes: [], missiles: [], bolts: [], shots: [], beams: [],
     level, wave, hits: 0, combo: 0, power: 0, roll: 0, loop: 0, shield: 0, cd: { missile: 0, roll: 0, loop: 0, shield: 0, zap: 0, shift: 0 }, strikeT: 7, win: 0, done: false, toured: false, gate: 0, way: wave / LEVELS[level].fights.length * TO_GATE,
     calm: FOE_EVERY, fight: null, spaceFights: 0, crateT: 14, waveIn: 30, specialT: 2.5, special: 0, cores,
@@ -214,7 +224,20 @@ function add(g: Sky, kind: ItemKind, x: number, y: number, z: number) {
   g.items.push({ id: g.nextId++, kind, x: clamp(x, -BOUND_X + 1, BOUND_X - 1), y: clamp(y, MIN_Y + 1, MAX_Y - 1), z });
 }
 
+/** Mountains only between fights, every other wave, with a line of stars through the opening. */
+function spawnCrag(g: Sky): boolean {
+  if (g.tour || g.fight || g.win || g.wind < 0.9 || g.calm * g.speed < CRAG_FAR + 30 || g.crags.some((c) => c.z > CRAG_FAR - 100)) return false;
+  const slope = climb(g.dist + CRAG_FAR), kind = g.ride !== 'plane' ? 'gorge' : slope > 0.08 ? 'ridge' : slope < -0.08 ? 'arch' : 'gorge';
+  const x = rnd(-7, 7), y = kind === 'ridge' ? rnd(-0.5, 2) : kind === 'arch' ? rnd(-2, 0.5) : 0;
+  g.crags.push({ id: g.nextId++, kind, x, y, z: CRAG_FAR });
+  for (let i = -3; i <= 3; i++) add(g, 'star', x, kind === 'ridge' ? y + 2.6 : kind === 'arch' ? y - 2.4 : rnd(-1, 1), CRAG_FAR + i * 6);
+  if (!g.cragged++) emit(g, 'crag');
+  g.waveIn = 62;
+  return true;
+}
+
 function spawnWave(g: Sky) {
+  if (spawnCrag(g)) return;
   const x = rnd(-8, 8), y = rnd(-3, 5), pick = Math.random();
   if (pick < 0.35) for (let i = 0; i < 7; i++) add(g, 'star', x + Math.sin(i * 0.7) * 4, y, FAR + i * 6);
   else if (pick < 0.7) for (let i = 0; i < 8; i++) add(g, 'star', x + Math.cos((i * Math.PI) / 4) * 3.2, y + Math.sin((i * Math.PI) / 4) * 3.2, FAR + 10);
@@ -239,7 +262,7 @@ function startFight(g: Sky) {
 
 function startTour(g: Sky) {
   g.tour = { t: 0, stops: tourStops(g.visited), passed: 0 }; g.toured = true; g.ride = 'plane'; // no road out there
-  g.items = []; g.mines = []; g.shots = []; g.beams = []; g.waveIn = 60; g.calm = Math.max(g.calm, 5);
+  g.items = []; g.mines = []; g.crags = []; g.shots = []; g.beams = []; g.waveIn = 60; g.calm = Math.max(g.calm, 5);
   emit(g, 'portal');
 }
 
@@ -378,8 +401,8 @@ function stepTour(g: Sky) {
   emit(g, 'tourend');
 }
 
-function launch(g: Sky, side: number, hit: number) {
-  g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y - 0.3, z: 1, vx: side * 14, vy: 4, vz: 45, target: pickTarget(g), life: 3, hit });
+function launch(g: Sky, side: number, hit: number, hand = false) {
+  g.missiles.push({ id: g.nextId++, x: g.x + side * 1.4, y: g.y + (hand ? 1.3 : -0.3), z: hand ? 2.4 : 1, vx: side * (hand ? 7 : 14), vy: hand ? 1 : 4, vz: 45, target: pickTarget(g), life: 3, hit });
 }
 
 function stepFamily(g: Sky) {
@@ -442,8 +465,9 @@ export function step(g: Sky, inp: Input) {
   if (g.over || g.done) return;
   if (g.morph > 0) { // nothing else moves
     const was = g.morph; g.morph = Math.max(0, was - DT * g.morphRate);
-    if (was > MORPH_SEC - MORPH_BURST && g.morph <= MORPH_SEC - MORPH_BURST) emit(g, g.morphRate > 1 ? 'ride' : 'form', undefined, g.form);
-    if (!g.morph) g.shield = Math.max(g.shield, g.morphRate > 1 ? 0.6 : 1.2); // shots left hanging in front of the plane must not land at once
+    const shift = g.morphRate !== 1, at = MORPH_SEC - (shift ? LOCK : MORPH_BURST);
+    if (was > at && g.morph <= at) emit(g, shift ? 'ride' : 'form', undefined, g.form);
+    if (!g.morph) g.shield = Math.max(g.shield, g.morphRate !== 1 ? 0.6 : 1.2); // shots left hanging in front of the plane must not land at once
     return;
   }
   g.t += DT;
@@ -458,7 +482,9 @@ export function step(g: Sky, inp: Input) {
   if (inp.roll && !g.cd.roll && !g.loop) { g.roll = ROLL_SEC; g.cd.roll = ROLL_EVERY; emit(g, 'roll', undefined, inp.dx < 0 ? -1 : 1); }
   const R = RIDES[g.ride], dash = (g.roll > 0 ? 1.9 : 1) * R.turn, l = Math.max(1, Math.hypot(inp.dx, inp.dy));
   g.vx += ((inp.dx / l) * STEER * g.k.turn * dash - g.vx) * 0.14; g.vy += ((inp.dy / l) * STEER * g.k.turn * 0.8 * dash - g.vy) * 0.14;
-  g.x = clamp(g.x + g.vx * DT, -BOUND_X, BOUND_X); g.y = clamp(g.y + g.vy * DT, MIN_Y, MAX_Y);
+  g.wind += ((g.tour || g.win ? 0 : 1) - g.wind) * 0.02;
+  const push = clamp(bend(g.dist) * g.wind * g.speed * 30, -6, 6) * (g.fight ? 0.35 : 1); // a bend carries the plane outwards: steer into it
+  g.x = clamp(g.x + (g.vx - push) * DT, -BOUND_X, BOUND_X); g.y = clamp(g.y + g.vy * DT, MIN_Y, MAX_Y);
   if (g.ride !== 'plane') { g.vy = 0; g.y += (MIN_Y - g.y) * 0.12; } // down to the surface, and there it stays
   g.speed += (BASE_SPEED * FORMS[g.form].speed * g.k.speed * R.speed * (g.boost > 0 ? 2 : 1) - g.speed) * 0.06;
 
@@ -469,7 +495,7 @@ export function step(g: Sky, inp: Input) {
   stepBeams(g);
   if (g.over) return;
 
-  const dz = g.speed * DT;
+  const dz = g.speed * DT; g.dist += dz;
   if (g.gate && (g.gate -= dz) <= 0) { g.gate = 0; g.way = 1; emit(g, 'finish'); }
   g.way = Math.max(g.way, wayFlown(g));
   if (g.shore && (g.shore -= dz) <= 0) { // a boat grows wheels on the beach, a car a keel
@@ -478,7 +504,7 @@ export function step(g: Sky, inp: Input) {
   }
   if ((g.waveIn -= dz) <= 0) spawnWave(g);
   // specials wait for calm sky, and only one is on its way at a time
-  if (!g.fight && !g.tour && !g.win && !g.items.some((i) => i.kind !== 'star' && i.kind !== 'ammo') && (g.specialT -= DT) <= 0) {
+  if (!g.fight && !g.tour && !g.win && !g.items.some((i) => i.kind !== 'star' && i.kind !== 'ammo') && !g.crags.some((c) => Math.abs(c.z - FAR) < 25) && (g.specialT -= DT) <= 0) {
     if (g.cores < (g.wave > midFight(g.level) ? CORES : 1)) { add(g, 'core', rnd(-6, 6), rnd(-2, 4), FAR); emit(g, 'core'); } else {
     const skip: Partial<Record<ItemKind, boolean>> = { mom: g.mom > 0, dad: g.dad > 0, portal: g.toured || LEVELS[g.level].space }; // aboard already; one trip a level
     while (skip[SPECIALS[g.special % SPECIALS.length]]) g.special++;
@@ -487,7 +513,7 @@ export function step(g: Sky, inp: Input) {
     g.specialT = SPECIAL_EVERY;
   }
 
-  if ((g.crateT -= DT) <= 0 && !g.items.some((i) => i.kind === 'ammo')) { add(g, 'ammo', rnd(-7, 7), rnd(-3, 5), FAR); g.crateT = CRATE_EVERY; }
+  if ((g.crateT -= DT) <= 0 && !g.crags.some((c) => Math.abs(c.z - FAR) < 25) && !g.items.some((i) => i.kind === 'ammo')) { add(g, 'ammo', rnd(-7, 7), rnd(-3, 5), FAR); g.crateT = CRATE_EVERY; }
 
   const near = (p: Thing, r: number) => Math.abs(p.z) < dz + 1 && Math.hypot(p.x - g.x, p.y - g.y) < r;
   for (const it of g.items) {
@@ -501,6 +527,11 @@ export function step(g: Sky, inp: Input) {
   const got = g.items.filter((it) => near(it, it.kind === 'star' ? 2.2 : 3.6));
   g.items = g.items.filter((it) => it.z > -2 && !got.includes(it));
   for (const it of got) take(g, it); // after the filter: the portal clears the sky
+
+  for (const c of g.crags) c.z -= dz;
+  const wall = g.crags.find((c) => Math.abs(c.z) < CRAG_DEEP && inRock(c, g.x, g.y, g.level));
+  if (wall) { emit(g, 'crash', undefined, 0); hurt(g); } // it bursts, so one mountain costs one heart
+  g.crags = g.crags.filter((c) => c !== wall && c.z > -30);
 
   for (const m of g.mines) { m.z -= dz; m.x += m.vx * DT; m.y += m.vy * DT; }
   const bumped = g.mines.filter((m) => near(m, 2));
@@ -526,7 +557,11 @@ export function step(g: Sky, inp: Input) {
   if (g.cool <= 0 && !g.win) { const f = FORMS[g.form]; g.cool = GUN_EVERY; bolt(g, g.x, g.y, f.hit * g.k.gun * R.hit, f.barrels, 0, tilt(g)); emit(g, 'gun', undefined, f.barrels); }
   if (inp.missile && !g.cd.missile) {
     g.cd.missile = every('missile');
-    if (g.ammo) { g.ammo--; launch(g, g.ammo % 2 ? 1 : -1, MISSILE_HIT); emit(g, 'fire'); } else emit(g, 'empty');
+    if (!g.ammo) emit(g, 'empty');
+    else { // a robot spends one round on a pair, one from each hand
+      g.ammo--; emit(g, 'fire');
+      if (g.ride === 'robot') for (const s of [-1, 1]) launch(g, s, MISSILE_HIT * 0.6, true); else launch(g, g.ammo % 2 ? 1 : -1, MISSILE_HIT);
+    }
   }
   stepBolts(g);
   for (const m of g.missiles) {
