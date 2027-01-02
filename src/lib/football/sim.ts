@@ -170,7 +170,7 @@ export interface Dead {
   out: 'goal' | 'save' | 'miss' | 'post' | 'wall' | null;
 }
 export interface Shootout { res: [boolean[], boolean[]] }
-export const SO_ROUNDS = 3;
+export const SO_ROUNDS = 5;
 export const RUN_UP = 30;
 /** How long a team plays a man short after a red card, in seconds of play; then a substitute comes on. */
 export const SHORT_SEC = 60;
@@ -666,7 +666,7 @@ export function keeperReach(g: Game, d: Dead): { y: number; wide: number; lo: nu
 }
 
 const goals = (r: boolean[]) => r.filter(Boolean).length;
-/** Three kicks each, then sudden death. */
+/** SO_ROUNDS kicks each, then sudden death. */
 function nextKick(g: Game) {
   const [a, b] = g.so!.res, lead = goals(a) - goals(b), leftA = Math.max(0, SO_ROUNDS - a.length), leftB = Math.max(0, SO_ROUNDS - b.length);
   const early = a.length < SO_ROUNDS || b.length < SO_ROUNDS;
